@@ -71,11 +71,12 @@ npm run dev
 
 | 変数 | 既定 | 意味 |
 |---|---|---|
-| `SESSION_SIGNING_KEYS` | なし | セッション署名鍵。JSON オブジェクト `{"<keyId>":"<secret>"}`。セッションを扱う処理で初めて検証され、未設定・不正なら fail-closed（起動自体は止めない）。鍵 ID に数字だけの名前は使えない |
+| `SESSION_SIGNING_KEYS` | なし | セッション署名鍵。JSON オブジェクト `{"<keyId>":"<secret>"}`。セッションを扱う処理で初めて検証され、未設定・不正なら fail-closed（起動自体は止めない）。鍵 ID に数字だけの名前は使えない。secret は 32 バイト以上（短いと不正扱い。生成例 `openssl rand -base64 32`） |
 | `SESSION_ACTIVE_KEY_ID` | なし | 署名に使う鍵 ID。鍵が 2 つ以上なら必須 |
 | `SESSION_TTL_MS` | 604800000（7 日） | セッション有効期間 |
 | `PBKDF2_ITERATIONS` | 600000 | パスワードハッシュの反復回数 |
-| `LOGIN_RATE_LIMIT_WINDOW_MS` / `LOGIN_RATE_LIMIT_MAX` | 900000 / 5 | ログイン失敗のレート制限 |
+| `LOGIN_RATE_LIMIT_WINDOW_MS` / `LOGIN_RATE_LIMIT_MAX` | 900000 / 5 | ログイン失敗のレート制限（`(email, IP)` 単位）。現パスワード検証（ユーザー単位）も同じ値 |
+| `LOGIN_RATE_LIMIT_ACCOUNT_MAX` | 20 | email 単位・全 IP 合算のログイン失敗上限（窓は `LOGIN_RATE_LIMIT_WINDOW_MS`。SC-28） |
 | `SYNC_RATE_LIMIT_WINDOW_MS` / `SYNC_RATE_LIMIT_MAX` | 60000 / 120 | 同期 API のレート制限 |
 | `OBSERVATION_RETENTION_MS` | 7776000000（90 日） | 観測の保持期間 |
 | `IDENTITY_TTL_MS` | 7776000000（90 日） | identity の stale 判定期間 |

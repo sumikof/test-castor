@@ -23,3 +23,9 @@ Void はページアクション（`pages/**` の POST/PUT/PATCH/DELETE）に対
 ## 影響（意図的な仕様変更）
 - `X-CSRF-Token` を送らない Cookie 認証 API 呼び出しは、Origin がなければ（＝ブラウザ以外）許可される。ブラウザ起点の偽装要求は従来どおり拒否される。
 - 回帰スイートの CSRF 関連 AC（AC-011/026/139 等）は「クロスオリジン Origin・`Sec-Fetch-Site: cross-site` で 403、Origin 無しは許可」に置き換える（`docs/migration/feature-mapping.md`）。
+
+## 実装時の補足（2026-12-05、SEC-01）
+「Bearer トークンを伴う要求」の判定は `src/server/auth/bearer.ts` の `bearerTokenOf()`（`Authorization: Bearer <token>`、区切りは空白 1 個）
+だけで行い、Origin 検査の免除（`middleware/03.api-origin.ts`）・セッション解決（`middleware/04.session.ts`）・API ガードが同じ関数を使う。
+以前は免除側だけが `Bearer\s+` を受け付けており、`Bearer<TAB>x` で Origin 検査を飛ばしたうえ Cookie で認証できた。
+また `Bearer` スキームの `Authorization` を送った要求は、解析できない形でも Cookie にフォールバックせず 401 `invalid token` とする（`presentsBearer()`）。

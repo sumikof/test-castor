@@ -194,7 +194,8 @@ TMS Web Service（ハブ）と衛星サービス（Discovery等）間のテス�
 **D1 制約への対応:**
 - 1 INSERT 文あたり ≤16 行（D1 の bind パラメータ上限）
 - 1 chunk リクエストあたり ≤500 観測（`max_chunk_size` で通知）
-- 観測全体のバイトサイズは Zod で上限検証（D1 行サイズ 2MB 上限）
+- 1 chunk リクエストの本文は ≤10 MiB（10,485,760 バイト）。超えると 413（SC-27）。観測が大きいときは件数を減らして分割する
+- 観測全体のバイトサイズは Zod で上限検証（D1 行サイズ 2MB 上限）。`source_ref` は 10 KiB 以内（SC-29）
 
 **スライディング失効:**
 
@@ -518,8 +519,9 @@ JOIN SyncSession ss ON ss.token = o.sync_token
 | 同一 origin の active セッションが存在 | 409 | `DUPLICATE_SYNC_SESSION` | 既存セッションの commit/失効を待つ |
 | セッション失効 | 410 | `SESSION_EXPIRED` | 新しい start から再開 |
 | トークンのプロジェクト不一致 | 403 | `CROSS_TENANT` | 設定を見直す |
-| レートリミット超過 | 429 | `RATE_LIMITED` | `Retry-After` ヘッダに従う |
+| レートリミット超過 | 429 | `RATE_LIMITED`（`message`: `too many sync requests`） | `Retry-After` ヘッダに従う |
 | chunk サイズ超過 | 422 | `VALIDATION_FAILED` | `max_chunk_size` 以下に分割 |
+| chunk 本文が 10 MiB 超（SC-27） | 413 | `VALIDATION_FAILED` | 1 chunk の観測数を減らして分割 |
 | OCC 競合（commit 内部） | — | — | 発生しない（commit はシステム操作で OCC 非対象） |
 
 ---

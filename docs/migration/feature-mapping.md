@@ -8,7 +8,7 @@
 
 目次
 1. 旧 → 新 対応表（API 31 + 新規 1、UI ルート 35 + 静的、モジュール・運用物）
-2. 意図的な仕様変更一覧（SC-01..SC-25）
+2. 意図的な仕様変更一覧（SC-01..SC-29）
 3. AC 差分表と回帰テストの変更点
 4. データ保全（テーブル単位）
 5. 他文書への指摘（要修正）
@@ -327,6 +327,36 @@ URL・`data-testid`・リダイレクト先・フラッシュ文言は維持す�
 - 影響: JS 無効の利用者が誤入力から守られる。
 - AC: 新規 AC-183。
 
+### SC-27 リクエスト本文のサイズ上限（セキュリティ FIX、SEC-03）
+- 内容: `/api/*` の POST/PUT/PATCH/DELETE の本文に上限を設ける（`middleware/03.body-limit.ts`）。`/api/v1/auth/*`・`/api/v1/setup` は 64 KiB、
+  同期 chunk（`/api/v1/projects/:pid/sync/:token/chunk`）は **10 MiB**、その他は 1 MiB。超過は **413**、封筒は `code: VALIDATION_FAILED`（`retryable:false`）、
+  `message: "request body too large"`、`details: [{path:"", msg:"request body exceeds <N> bytes"}]`。`Content-Length` が上限超なら本文を読まずに拒否し、
+  `Content-Length` の無い（chunked）本文は読みながら数えて上限を超えた時点で拒否する。ページアクション（`/api` 以外）は `Content-Length` が 1 MiB 超なら素の 413。
+- エラーコードの選択: 新しいコード（例 `PAYLOAD_TOO_LARGE`）は足さない。`ERROR_CODES` は契約上の列挙で、クライアントが `code` で分岐しているため。
+  「入力が受け付けられない・再試行しても無駄」という意味は `VALIDATION_FAILED` と同じで、HTTP ステータス 413 と `details` で理由を示す。
+- 上限の根拠: 旧スキーマ上の chunk の最大は 500 観測 × observed 256 KiB = 125 MiB で、Worker isolate のメモリ 128 MB（文字列 + パース結果）に収まらず、
+  1 要求で isolate ごと落とせた（SEC-03）。10 MiB は 500 観測なら平均約 20 KiB / 観測（実際の観測は title・GWT・数行の parameters で数 KiB）。
+  テストケース作成の最大（title 200・GWT 各 10,000 文字・parameters 100 KiB・metadata 10 KiB・source_ref 10 KiB）はエスケープ込みでも 1 MiB に十分収まる。
+  回帰スイートの上限系テスト（parameters 100 KiB、observed 256 KiB など）はすべて通る。
+- 影響: 1 chunk が 10 MiB を超える衛星は 413 になる。`max_chunk_size`（500）は変えないので、大きい観測を送る衛星は 1 chunk の件数を減らす。`docs/sync-protocol.md` に追記。
+- AC: 新規 AC-200。
+
+### SC-28 ログインに account 単位の失敗上限を追加（セキュリティ強化、SEC-04）
+- 内容: `(email, IP)` ごとの失敗 5 回 / 15 分（旧仕様、維持）に加え、**email ごと・全 IP 合算**の失敗 `LOGIN_RATE_LIMIT_ACCOUNT_MAX`（既定 20）回 /
+  `LOGIN_RATE_LIMIT_WINDOW_MS`（既定 15 分）。超えるとその email へのログインは全 IP から 429 `RATE_LIMITED` + `Retry-After`（正しいパスワードでも）。
+  成功は計上しない。どちらかの上限で拒否された要求はもう一方にも計上しない。あわせて、試行はパスワード検証前に予約する（SEC-02、ADR-0008 補足 2）。
+- 理由: IP を変えながら（IPv6 /64、ボットネット）1 アカウントを総当たりすると、旧仕様では天井が無かった。
+- 影響: 旧実装より厳しい。第三者が 15 分に 20 回失敗させると、その間は正規ユーザーもログインできない（窓 1 つ分）。閾値は環境変数で調整できる。
+- AC: AC-015 は不変。新規 AC-201。
+
+### SC-29 入力の長さ・サイズ上限の追加（セキュリティ FIX、SEC-05）
+- 内容: `PATCH /api/v1/auth/password` の `current_password` を 1〜128 文字（他のパスワード欄と同じ）。`source_ref`（テストケース作成・同期の observed とトップレベル）を
+  JSON で 10 KiB（10,240 バイト。metadata と同じ）以内。bulk の `ids` の各要素を 1〜64 文字（ID は UUID の 36 文字。件数上限 100 は旧仕様のまま）。違反は 422 `VALIDATION_FAILED`。
+- 理由: 旧スキーマは無制限で、20 MB の `current_password` がハッシュされ（失敗として計上）、5 MB の `source_ref` が保存され（本番 D1 では 2 MB の値上限で 500）、
+  1 MB × 100 個の id が `errors[]` にそのまま返された（約 100 MB の応答）。
+- 影響: 既存データ・正規のクライアントには影響しない（パスワードは設定時から 128 文字以内、ID は UUID、source_ref は file/line/commit 程度）。
+  上限を超える `source_ref` を送っていた衛星は 422 になる。ログイン**画面**の入力上限は UI 側（Frontend）の担当。
+- AC: 新規 AC-202。
 
 ### 2.1 既知バグ（feature-inventory §7.2）の扱いの最終決定
 
@@ -417,6 +447,9 @@ URL・`data-testid`・リダイレクト先・フラッシュ文言は維持す�
 | AC-197 | cron（`/__void/scheduled` で手動起動）が AC-167〜171 の処理を行い、`incremental_vacuum` は実行しない。maintenance CLI は存在しない | SC-11 |
 | AC-198 | レート制限の窓が終わったキーの DO ストレージは消去される（DB/DO テストで検証） | SC-07 |
 | AC-199 | 旧 UI POST URL（例 `POST /projects`、`POST /projects/:pid/testcases/:id/status`、`POST /profile`）は 4xx で、データは変わらない | SC-04 |
+| AC-200 | 20 MB の本文の `POST /api/v1/auth/login`（`Content-Length` 付き・chunked とも）→ 413、封筒 `VALIDATION_FAILED`、`retryable:false`。テストケース作成の上限ぎりぎりの本文（parameters 100 KiB 等）は従来どおり 201/422。10 MiB 超の sync chunk → 413 | SC-27 |
+| AC-201 | 1 つの email に 5 つの IP から計 20 回失敗した後、別の IP からの試行は（正しいパスワードでも）429 `RATE_LIMITED` + `Retry-After`。別の email は影響なし。同時に 40 本送った失敗ログインのうちパスワードが評価されるのは 5 本以下 | SC-28 |
+| AC-202 | `current_password` 129 文字 → 422。`source_ref` 10,241 バイト → 422。bulk の id 65 文字 → 422（入力は応答に含まれない） | SC-29 |
 
 #### 判断のみで期待値が変わらない AC
 - AC-065（不正 cursor → 先頭ページ）: KEEP（SC-24）。

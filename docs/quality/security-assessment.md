@@ -8,7 +8,8 @@
   (org B, admin, project, API token) inserted directly into the local D1 file, because `POST /api/v1/setup` only
   creates one organization.
 - Repeatable probes: `tests/security/probe.sh` starts its own fresh dev server and prints PASS/FAIL per check
-  (exit code = number of FAILs). On this commit it gives 4 FAILs: SEC-01, SEC-02, SEC-03 and SEC-06.
+  (exit code = number of FAILs). On the assessed commit it gave 4 FAILs: SEC-01, SEC-02, SEC-03 and SEC-06. After the
+  remediation (§6) every probe passes.
 
 ## 1. Summary
 
@@ -354,10 +355,50 @@ A non-JSON content type is treated as `{}` and gives 422 (no content-type confus
 
 ```sh
 export PATH=/opt/node24/bin:$PATH
-tests/security/probe.sh          # fresh dev server; current result: 4 FAIL (SEC-01, SEC-02, SEC-03, SEC-06)
+tests/security/probe.sh          # fresh dev server + production preview; after §6: 26 PASS, 0 FAIL
 npm audit --omit=dev; npm audit  # 11 (7 high, 4 moderate) — see SEC-14
 ```
 
 Only one `vite dev` can run per checkout (Vite's command lock), so stop any running dev server first. The script
 backs up and restores `.void/local-d1.json`. Cross-organization IDOR checks need a second organization inserted
 into the dev D1 SQLite file (see §3.2); they are not in the probe script.
+
+---
+
+## 6. Remediation (2026-12-05, branch `claude/sec-fixes`)
+
+Each fix was written test-first: the new unit/DB tests failed on the assessed code and pass after the fix.
+
+| ID | Status | Fix | Evidence |
+|---|---|---|---|
+| SEC-01 | **Fixed** | One bearer parser, `src/server/auth/bearer.ts` (`bearerTokenOf`, re-exported by `guards.ts`), used by the CSRF exemption in `middleware/03.api-origin.ts`, by `middleware/04.session.ts` and by the guards. A request whose `Authorization` scheme is `Bearer` is authenticated by the token only: a header that does not parse (`Bearer<TAB>x`, `Bearer`, `Bearer `) is `401 invalid token` and never falls back to the cookie (`presentsBearer`). Other schemes (`Basic …`) are ignored as before. ADR-0006 note added. | `tests/unit/middleware.test.ts` "malformed bearer header … does not skip the origin check"; `tests/db/auth-session.test.ts` "a malformed bearer header never falls back to the session cookie". Probe: `PASS SEC-01 Bearer<TAB> + cookie cross-origin not accepted (403)`, `PASS SEC-01 malformed bearer + cookie (same origin) → 401`. |
+| SEC-02 | **Fixed** | Reserve, then verify: `reserveLoginAttempt` / `reservePasswordAttempt` (`src/server/rate-limit.ts`) count the attempt atomically in the DO (`hit`) **before** PBKDF2 and answer 429 once the window is full; a correct password gives the slot back with the new DO RPC `release()` (`durable-objects/rate-limiter.ts`, `releaseStep`). Only failures stay counted, successes neither count nor reset (legacy). Applies to login (API and page, both call `login()`) and to current-password checks (API and profile page, `changeOwnPassword()`). ADR-0008 note added. | `tests/unit/rate-limiter.test.ts` (releaseStep, `release()`); `tests/db/auth-session.test.ts`: 40 parallel wrong logins → exactly 5 `invalid` + 35 `rate_limited`, 40 parallel wrong current passwords → 5 + 35 (the in-memory DO stand-in serializes calls like a real DO's input gate), parallel correct logins not limited, successes give their slot back. Dev server burst: probe `PASS SEC-02 parallel login burst limited (5 of 40 evaluated)` (assessed code: 38 of 40). |
+| SEC-03 | **Fixed** | `middleware/03.body-limit.ts`: `/api/*` writes are capped at 64 KiB (`/api/v1/auth/*`, `/api/v1/setup`), 10 MiB (sync chunk) and 1 MiB (everything else). A `Content-Length` over the limit is refused without reading; a chunked body is counted while streaming and refused at the limit (hono/body-limit). Answer: **413** with the standard envelope, code `VALIDATION_FAILED` (no new error code: `ERROR_CODES` is a client-facing enum), `details:[{path:"",msg:"request body exceeds N bytes"}]`. Page actions: `Content-Length` over 1 MiB → plain 413. The sync-chunk cap (legacy schema maximum was 500 × 256 KiB = 125 MiB) is an intentional change, **SC-27** (`docs/migration/feature-mapping.md`, `docs/sync-protocol.md`, `docs/api-reference.md`). | `tests/unit/middleware.test.ts` "03.body-limit (SEC-03)" (7 tests: per-family limits, Content-Length, chunked stream, pass-through, page actions). Probe: `PASS SEC-03 20 MB unauthenticated body rejected (413)`, `PASS SEC-03 20 MB chunked body (no Content-Length) rejected (413)`, `PASS SEC-03 413 uses the error envelope`. Regression limit tests (parameters 100 KiB, observed 256 KiB, …) pass. |
+| SEC-04 | **Fixed** | Second login limiter keyed by email alone: `LOGIN_RATE_LIMIT_ACCOUNT_MAX` failures (default 20) per `LOGIN_RATE_LIMIT_WINDOW_MS` from all addresses. A request refused by either limiter gives back the slot it took from the other. Intentional change **SC-28**. IPv6 /64 normalisation of `clientIp` was not done (the account ceiling covers the rotation case). | `tests/db/auth-session.test.ts` "per-account ceiling of 20 failures … across IP addresses", "a request refused by one limiter is not counted by the other"; `tests/unit/config.test.ts` (default 20, env override). Probe: `PASS SEC-04 per-account ceiling: 21st failure from a new address → 429`. |
+| SEC-05 | **Fixed** (API) | `current_password` 1..128; `source_ref` ≤ 10 KiB of JSON (`LIMITS.sourceRefBytes`, same budget as metadata; applies to test-case create and sync observations); bulk `ids[]` items ≤ 64 characters (`LIMITS.idMax`; the count limit of 100 is legacy), so `errors[]` can no longer echo large input. Intentional change **SC-29**. The login **page** action (`pages/login.server.ts`, passes unvalidated input to `login()`) belongs to the UI layer and is left to Frontend. | `tests/unit/schemas.test.ts` (±1 boundaries for all three). Probe: `PASS SEC-05 current_password > 128 rejected (422)`, `PASS SEC-05 bulk id > 64 chars rejected (422, not echoed)`. |
+| SEC-06 | **Fixed** | `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every response outside the dev server, set next to the CSP in `middleware/01.security.ts` (no `preload`). | `tests/unit/middleware.test.ts` "sends Strict-Transport-Security outside the dev server only". Probe (builds and starts `vite preview`): `PASS SEC-06 production build sends HSTS + CSP (/api/v1/health)` and `(/login)`; on the dev server `PASS SEC-06 dev server sends no HSTS (prod-only header)`. |
+| SEC-07 | **Fixed** | `parseSigningKeys` rejects any secret shorter than 32 UTF-8 bytes with `ConfigError` (fail-closed like a missing key). The compose dev key (40 bytes) and the regression/probe keys already comply; a unit test parses them from `compose.yaml`, `tests/regression/run.sh` and `tests/security/probe.sh` so they cannot regress. `docs/development.md` documents the minimum and `openssl rand -base64 32`. | `tests/unit/config.test.ts` "rejects secrets shorter than 32 bytes", "the keys shipped for local use … satisfy the minimum". |
+| SEC-08 | Open | README still describes the legacy fallback key; not part of this change (documentation owner). | — |
+| SEC-09 … SEC-14 | Open (Info) | Unchanged; see §2. | — |
+
+Other changes made with the remediation:
+
+- `consumeSyncRateLimit` answers 429 with the legacy message `too many sync requests` (was `too many attempts`).
+- `middleware/01.security.ts` imports `SESSION_COOKIE_NAME` from `src/server/auth/session-cookie.ts` instead of
+  declaring its own copy.
+- Regression test title `gherkin: continuation lines of a multi-line step are indented under the step (SC-22)`
+  (the assertion already expected the indentation).
+
+Verification (2026-12-05, Node 24, worktree of `claude/sec-fixes`):
+
+```
+$ npm run check                  # lint + typecheck + vitest: exit 0
+ Test Files  23 passed (23)
+      Tests  285 passed (285)
+$ tests/regression/run.sh api    # exit 0
+ Test Files  15 passed (15)
+      Tests  183 passed (183)
+$ tests/security/probe.sh        # exit 0
+---- 0 failing probe(s)          # 26 PASS (SEC-01 ×2, SEC-02, SEC-03 ×3, SEC-04, SEC-05 ×2, SEC-06 ×3, 14 OK-* checks)
+```
+

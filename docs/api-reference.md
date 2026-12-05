@@ -100,6 +100,10 @@ TMS Web Service が公開する REST API の仕様書。UI層・衛星サービ�
 | `FORBIDDEN` | 403 | role 超過（能力マトリクス上、認証は成功しているが権限が不足。[auth-security.md](./auth-security.md#到達面分離能力マトリクス)参照） |
 | `INTERNAL` | 500 | 予期しないサーバーエラー。メッセージは固定文言のみを返し、詳細はサーバー側の構造化ログにのみ記録する |
 
+リクエスト本文がサイズ上限を超えた場合は HTTP **413** で、`code` は `VALIDATION_FAILED` のまま（新しいコードは追加しない）、
+`message` は `"request body too large"`、`details` は `[{"path":"","msg":"request body exceeds <上限> bytes"}]`。
+上限は `/api/v1/auth/*`・`/api/v1/setup` が 64 KiB、同期 chunk が 10 MiB、その他の `/api/*` が 1 MiB（SC-27、`middleware/03.body-limit.ts`）。
+
 409 の二義性（OCC vs 同期セッション重複）は `code` フィールドで分離する。衛星は `code` に基づいて自動回復分岐を実装できる。
 
 ---
