@@ -31,3 +31,14 @@
 | UI 回帰（Playwright） | `tests/regression/run.sh ui` | 0 | 50/50（長文折返し・二重送信防止の新規 3 件を含む） |
 | セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 0 failing（27 チェック） |
 | 作業ツリー | `git status --short` | — | 実行前後とも 0 行（一時ファイルの残留なし） |
+
+## 改善サイクル 2 完了時（2026-12-05, commit 8b78783 + デプロイ設定コミット）
+
+| ゲート | コマンド | 終了コード | 結果 |
+|---|---|---|---|
+| oxlint + knip + oxfmt --check + 型 + 単体/DB | `npm run check` | 0 | 24 ファイル / 298 テスト合格 |
+| プロダクションビルド | `npm run build` | 0 | — |
+| API 回帰 | `tests/regression/run.sh api` | 0 | 183/183 |
+| UI 回帰（Playwright） | `tests/regression/run.sh ui` | 0 | 51/51（39.9s） |
+| セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 0 failing |
+| Cloudflare 初回デプロイ | `npx void deploy --platform cloudflare` | 1 | D1 作成とマイグレーション 4 件の適用は成功、Worker アップロードは作業環境のプロキシ起因の 401（`docs/deployment.md` §9） |
