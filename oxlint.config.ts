@@ -14,6 +14,11 @@ export default defineConfig({
   ],
   overrides: [
     {
+      // HTML <meta charset> takes the canonical label "utf-8".
+      files: ['void.config.ts'],
+      rules: { 'unicorn/text-encoding-identifier-case': 'off' },
+    },
+    {
       // Workers logging is console output (structured JSON lines); server code logs on purpose.
       files: ['middleware/**', 'routes/**', 'crons/**', 'durable-objects/**', 'src/server/**'],
       rules: { 'no-console': 'off' },

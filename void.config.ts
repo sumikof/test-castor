@@ -15,7 +15,7 @@ export default defineConfig({
   head: {
     titleTemplate: '%s - TMS',
     htmlAttrs: { lang: 'ja' },
-    meta: [{ charset: 'utf8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }],
+    meta: [{ charset: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }],
   },
   worker: { compatibility_date: '2026-06-01' },
   cloudflare: {

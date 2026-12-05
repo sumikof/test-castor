@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import security from '../../middleware/01.security';
+import security, { CONTENT_SECURITY_POLICY } from '../../middleware/01.security';
 import apiErrors from '../../middleware/02.api-errors';
 import apiOrigin, { isCrossOriginRequest } from '../../middleware/03.api-origin';
 import { ApiError } from '../../src/server/errors';
@@ -54,6 +54,7 @@ function request(path: string, init: RequestInit = {}) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('01.security', () => {
@@ -61,6 +62,14 @@ describe('01.security', () => {
     const res = await request('/api/v1/ok');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(res.headers.get('x-powered-by')).toBeNull();
+  });
+
+  it('sends the Content-Security-Policy outside the dev server only', async () => {
+    expect((await request('/page')).headers.get('content-security-policy')).toBeNull();
+    vi.stubEnv('DEV', false);
+    expect((await request('/page')).headers.get('content-security-policy')).toBe(CONTENT_SECURITY_POLICY);
+    expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self';");
+    expect(CONTENT_SECURITY_POLICY).not.toMatch(/script-src[^;]*unsafe/);
   });
 
   it('marks HTML private only when a session cookie is present', async () => {
