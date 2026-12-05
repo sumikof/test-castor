@@ -68,7 +68,17 @@ jobs:
           set -euo pipefail
           curl -fsS http://localhost:5173/api/v1/health
           echo
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/login)" = 200
+          # /login redirects to /setup until the dev seed (applied right after health) is in.
+          for i in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/login)"
+            [ "$code" = 200 ] && break
+            sleep 1
+          done
+          echo "GET /login: $code"
+          test "$code" = 200
+          # The dev server runs as the owner of the checkout (docker/entrypoint.sh), not as root.
+          docker compose exec -T app sh -c 'grep "^Uid" /proc/1/status'
+          test "$(docker compose exec -T app stat -c %u /proc/1)" = "$(id -u)"
       - name: Container logs
         if: always()
         run: docker compose logs --no-color --tail=100

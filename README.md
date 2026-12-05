@@ -28,7 +28,7 @@ docker compose up --build
 
 - http://127.0.0.1:5173 を開く（ループバックにだけ公開。ポートは `TMS_HOST_PORT=5174 docker compose up` で変更）。
 - 起動時に `db/migrations` がローカル D1 に自動適用され、開発用シードが入る。
-- コンテナは非 root の `node`（uid 1000）で動く。`node_modules`・Void の生成物（`/app/.void`）・ローカル D1 は名前付きボリュームで、ホストの `.void/` は書き換えない。
+- dev サーバーはチェックアウトの所有者（ホストのユーザー）の uid/gid で動く（`docker/entrypoint.sh`）。`node_modules`・Void の生成物（`/app/.void`）・ローカル D1 は名前付きボリュームで、ホストの `.void/` は書き換えない。
   以前のイメージ（root で動作）のボリュームが残っていれば一度 `docker compose down -v`。
 
 | 開発用シード | 値 |
