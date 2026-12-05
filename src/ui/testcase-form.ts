@@ -4,7 +4,7 @@ import type { HumanFields, ParamRow } from '../domain/testcase-rules';
 import type { EditFormValues } from '../domain/testcase-edit';
 import { CATEGORIES } from '../schemas/enums';
 import type { Category } from '../schemas/enums';
-import { LIMITS } from '../schemas/limits';
+import { LIMITS } from '../schemas/limit-values';
 
 /** One parameter row as the form shows it (inputs: JSON text; expected: plain text). */
 export interface ParamRowText {

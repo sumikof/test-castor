@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { confidenceSchema, parametersSchema, sourceRefSchema } from './entities';
 import { CATEGORIES } from './enums';
-import { jsonByteMax, LIMITS, originSchema, printableAscii } from './limits';
+import { jsonByteMax, originSchema, printableAscii } from './limits';
+import { LIMITS } from './limit-values';
 
 /** Observations per chunk (sync-protocol: "1 chunk ≤ 500"). Returned as `max_chunk_size` by /sync/start. */
 export const MAX_CHUNK_SIZE = 500;

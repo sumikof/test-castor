@@ -1,7 +1,7 @@
 // S-08 list query (filters + cursor pagination) and its URLs. Pure: used by loaders and components.
 import { CATEGORIES, OWNERSHIPS, STATUSES } from '../schemas/enums';
 import type { Category, Ownership, Status } from '../schemas/enums';
-import { LIMITS } from '../schemas/limits';
+import { LIMITS } from '../schemas/limit-values';
 
 /** Default page size of the UI list (the API default is larger). */
 export const LIST_PAGE_SIZE = 20;

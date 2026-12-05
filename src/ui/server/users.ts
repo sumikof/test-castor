@@ -1,6 +1,7 @@
 // Server-side checks and flash resolution of the S-18/S-19 user pages.
 import type { CloudContext } from 'void';
-import { LIMITS, emailSchema, nameSchema, passwordSchema } from '../../schemas/limits';
+import { emailSchema, nameSchema, passwordSchema } from '../../schemas/limits';
+import { LIMITS } from '../../schemas/limit-values';
 import type { UserRow } from '@schema';
 import { ROLES } from '../../schemas/enums';
 import type { Role } from '../../schemas/enums';

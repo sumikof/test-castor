@@ -1,4 +1,4 @@
-import { LIMITS } from '../../../src/schemas/limits';
+import { LIMITS } from '../../../src/schemas/limit-values';
 import { ROLES } from '../../../src/schemas/enums';
 import { CancelLink, Dialog, DialogActions, SubmitButton } from '../../../src/ui/components/dialog';
 import { SelectField, TextField, ValidatedForm, useFieldErrors } from '../../../src/ui/components/fields';

@@ -1,6 +1,7 @@
 import { defineHandler, defineHead } from 'void';
 import type { InferProps } from 'void';
-import { LIMITS, passwordSchema } from '../src/schemas/limits';
+import { passwordSchema } from '../src/schemas/limits';
+import { LIMITS } from '../src/schemas/limit-values';
 import { requirePageUser } from '../src/server/auth/guards';
 import { changeOwnPassword } from '../src/server/auth/login';
 import { PASSWORD_MSG } from '../src/ui/messages';

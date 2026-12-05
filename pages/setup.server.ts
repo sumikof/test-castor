@@ -1,6 +1,7 @@
 import { defineHandler, defineHead } from 'void';
 import type { InferProps } from 'void';
-import { LIMITS, emailSchema, nameSchema, passwordSchema } from '../src/schemas/limits';
+import { emailSchema, nameSchema, passwordSchema } from '../src/schemas/limits';
+import { LIMITS } from '../src/schemas/limit-values';
 import { isSetupComplete, setupOrganization } from '../src/server/setup';
 import { formString, formState, readForm, setQueryFlash } from '../src/ui/server/page';
 import type { FormState } from '../src/ui/server/page';
@@ -53,7 +54,8 @@ export const actions = {
     if (password === '') {
       errors.admin_password = SETUP_MSG.passwordRequired;
     } else if (!passwordSchema.safeParse(password).success) {
-      errors.admin_password = password.length > LIMITS.passwordMax ? SETUP_MSG.passwordTooLong : SETUP_MSG.passwordTooShort;
+      errors.admin_password =
+        password.length > LIMITS.passwordMax ? SETUP_MSG.passwordTooLong : SETUP_MSG.passwordTooShort;
     }
     if (confirm === '') {
       errors.admin_password_confirm = SETUP_MSG.passwordConfirmRequired;

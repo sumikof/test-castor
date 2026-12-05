@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LIMITS } from '../src/schemas/limits';
+import { LIMITS } from '../src/schemas/limit-values';
 import { TextField, ValidatedForm, useFieldErrors } from '../src/ui/components/fields';
 import { PageFrame } from '../src/ui/components/frame';
 import { ROLE_LABEL } from '../src/ui/format';

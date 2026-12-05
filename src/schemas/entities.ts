@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { jsonByteMax, LIMITS } from './limits';
+import { jsonByteMax } from './limits';
+import { LIMITS } from './limit-values';
 
 /** One data-driven row of `parameters`: `{name?, inputs, expected}`. */
 export const parameterRowSchema = z.object({

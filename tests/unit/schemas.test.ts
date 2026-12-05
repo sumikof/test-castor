@@ -12,7 +12,8 @@ import {
   setupInput,
 } from '../../src/schemas/accounts';
 import { confidenceSchema, metadataSchema, parametersSchema, sourceRefSchema } from '../../src/schemas/entities';
-import { emailSchema, LIMITS, nameSchema, originSchema, passwordSchema, repoUrlSchema } from '../../src/schemas/limits';
+import { emailSchema, nameSchema, originSchema, passwordSchema, repoUrlSchema } from '../../src/schemas/limits';
+import { LIMITS } from '../../src/schemas/limit-values';
 import { MAX_CHUNK_SIZE, observationSchema, syncChunkInput, syncStartInput } from '../../src/schemas/sync';
 import {
   bulkInput,

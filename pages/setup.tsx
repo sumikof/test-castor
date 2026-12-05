@@ -1,4 +1,4 @@
-import { LIMITS } from '../src/schemas/limits';
+import { LIMITS } from '../src/schemas/limit-values';
 import { TextField, ValidatedForm, useFieldErrors } from '../src/ui/components/fields';
 import { PageFrame } from '../src/ui/components/frame';
 import { SETUP_MSG as MSG } from '../src/ui/messages';

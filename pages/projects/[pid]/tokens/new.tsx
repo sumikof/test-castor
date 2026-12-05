@@ -1,4 +1,4 @@
-import { LIMITS } from '../../../../src/schemas/limits';
+import { LIMITS } from '../../../../src/schemas/limit-values';
 import { CopyButton } from '../../../../src/ui/components/copy';
 import { CancelLink, Dialog, DialogActions, SubmitButton } from '../../../../src/ui/components/dialog';
 import { TextField, ValidatedForm, useFieldErrors } from '../../../../src/ui/components/fields';

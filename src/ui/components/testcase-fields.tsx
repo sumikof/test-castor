@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { CATEGORIES } from '../../schemas/enums';
-import { LIMITS } from '../../schemas/limits';
+import { LIMITS } from '../../schemas/limit-values';
 import { CATEGORY_LABEL } from '../format';
 import type { ParamRowText, TestCaseFormErrors, TestCaseFormValues } from '../testcase-form';
 import { TESTCASE_MSG } from '../testcase-form';

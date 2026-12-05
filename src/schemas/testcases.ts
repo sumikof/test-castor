@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { confidenceSchema, metadataSchema, parametersSchema, sourceRefSchema } from './entities';
 import { BULK_ACTIONS, CATEGORIES, OWNERSHIPS, STATUSES } from './enums';
-import { LIMITS, originSchema } from './limits';
+import { originSchema } from './limits';
+import { LIMITS } from './limit-values';
 
 const titleSchema = z.string().min(1).max(LIMITS.title);
 const targetSchema = z.string().max(LIMITS.target);

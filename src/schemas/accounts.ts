@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ROLES } from './enums';
-import { emailSchema, LIMITS, nameSchema, passwordSchema, repoUrlSchema } from './limits';
+import { emailSchema, nameSchema, passwordSchema, repoUrlSchema } from './limits';
+import { LIMITS } from './limit-values';
 
 /** POST /api/v1/setup. */
 export const setupInput = z.object({
