@@ -1,16 +1,18 @@
-# Black-box regression suite (legacy freeze)
+# Black-box regression suite
 
-This suite freezes the **observable behavior** of the current TMS (Hono + HTMX on Workers/Node) so
-that the Void rewrite (Vite, React pages, server routes on Workers) can be verified against it
-**unchanged**. It talks to the system only over HTTP (API suite) and through a real Chromium
+This suite holds the **observable behavior** of the TMS as a contract. It was first written against
+the pre-migration implementation (Hono + HTMX on Workers/Node) and run there to freeze its behavior;
+the Void build (React pages, server routes on Workers) must pass it. Intentional differences from the
+old behavior are listed in `docs/migration/feature-mapping.md` (SC-xx) and the tests assert the new
+behavior. The suite talks to the system only over HTTP (API suite) and through a real Chromium
 (UI suite). It imports nothing from `src/`.
 
 ```
 tests/regression/
-  package.json / .gitignore        own deps (vitest ~3.2, @playwright/test 1.63.0), own node_modules
+  package.json / .gitignore        own deps (vitest ~5.1, @playwright/test 1.65.2), own node_modules
   vitest.config.ts                 API suite config (sequential files, see "Why sequential")
   playwright.config.ts             UI suite config (projects: setup -> chromium, workers 1)
-  run-against-legacy.sh            starts legacy on a temp DB + free port, runs the suites, stops it
+  run.sh                           starts `vite dev` on an empty temp D1 + free port, runs the suites, stops it
   api/global-setup.ts              waits for the server, performs POST /api/v1/setup (admin bootstrap)
   api/helpers/{env,http,shape,fixtures}.ts
   api/*.test.ts                    API suite (Vitest, plain fetch)
@@ -19,34 +21,35 @@ tests/regression/
   ui/10-journey.spec.ts            projects, test case create/list/filters/detail/edit/OCC/status/bulk, tokens
   ui/20-sync-drift.spec.ts         sync summary, machine-owned edit warning, drift diff + accept, stale, identities
   ui/30-admin-users-profile.spec.ts admin users create/edit/role/reset, profile password change, logout, roles
-  ui/40-nojs.spec.ts               JavaScript DISABLED: login, create project, create test case, status, filters
-  ui/50-responsive.spec.ts         390x844 horizontal-overflow check (with [known-gap] tests)
+  ui/40-nojs.spec.ts               JavaScript DISABLED: login, create project, create test case, status, filters, profile password check
+  ui/50-responsive.spec.ts         390x844: no horizontal overflow on every main page (SC-25)
+  ui/60-long-text-and-submit.spec.ts long unbroken text wraps; double submit creates one record
 ```
 
 ## Running
 
-Against legacy (everything, from anywhere):
+From the repo root (each suite gets its own fresh server and an empty local D1):
 
 ```sh
-tests/regression/run-against-legacy.sh          # api + ui (each suite gets its own fresh server)
-tests/regression/run-against-legacy.sh api      # API suite only
-tests/regression/run-against-legacy.sh ui       # UI suite only
-tests/regression/run-against-legacy.sh ui ui/40-nojs.spec.ts   # extra args go to the runner
+tests/regression/run.sh          # api + ui (= npm run test:regression)
+tests/regression/run.sh api      # API suite only
+tests/regression/run.sh ui       # UI suite only
+tests/regression/run.sh ui ui/40-nojs.spec.ts   # extra args go to the runner
 ```
 
-The script installs `node_modules` in this directory if missing, starts
-`npm run start:node` from the repo root with `TMS_DB_PATH=<tmp>`, `PORT=<free port>` and a test
-`SESSION_SIGNING_KEYS`, polls until it answers, runs the suite and kills the server (also on Ctrl-C).
-The Playwright runner is always called with `--trace off`; Chromium must be preinstalled
-(`playwright install` is never run).
+`run.sh` installs `node_modules` in this directory if missing, starts `vite dev` with an empty
+temporary `VOID_PERSIST_TO`, a free port, a test `SESSION_SIGNING_KEYS` and `SETUP_TOKEN`, waits for
+`/api/v1/health`, runs the suite and stops the process group (also on Ctrl-C). It restores
+`.void/local-d1.json` when it ends. The Playwright runner is always called with `--trace off`;
+Chromium must be preinstalled (`playwright install` is never run; `PW_CHROMIUM_PATH` overrides it).
 
-Against any other implementation (e.g. the Void rewrite):
+Against an already running server (for example a deployed preview with an empty D1):
 
 ```sh
 cd tests/regression
-TMS_BASE_URL=http://127.0.0.1:8787 npx vitest run --config vitest.config.ts
+TMS_BASE_URL=http://127.0.0.1:8787 TMS_SETUP_TOKEN=... npx vitest run --config vitest.config.ts
 # restart with an EMPTY database, then:
-TMS_BASE_URL=http://127.0.0.1:8787 npx playwright test --config playwright.config.ts --trace off
+TMS_BASE_URL=http://127.0.0.1:8787 TMS_SETUP_TOKEN=... npx playwright test --config playwright.config.ts --trace off
 ```
 
 Requirements and knobs:
@@ -56,8 +59,8 @@ Requirements and knobs:
 | `TMS_BASE_URL` | required. Base URL of the server under test. |
 | fresh instance | **Each suite needs its own never-set-up instance** (empty DB). The UI suite drives `/setup` through the browser. The API global setup tolerates an already-set-up instance (409) only if the admin credentials below can log in. |
 | `TMS_ADMIN_EMAIL` / `TMS_ADMIN_PASSWORD` | override the bootstrap admin (default `regression-admin@example.com` / `Regression-Pass-1`). |
-| `TMS_SETUP_TOKEN` | the target's `SETUP_TOKEN` (ADR-0012, SC-30). `run.sh` sets it for the server and the suites. Sent as `X-Setup-Token` (API) / typed into `setup-token` (UI). When set, the API global setup first checks that setup without / with a wrong token is 403 and the UI suite that a wrong token creates nothing. Leave it **unset** for the legacy implementation (those checks are then skipped; the UI `setup-token` field does not exist there). |
-| `TMS_EXPECT_COMMIT_WINDOWING=0` | set if the new implementation commits >500 refs in one call (then a 200 instead of the 202 `{status:'in_progress', more:true}` is accepted). Default: windowing is expected (legacy behavior). |
+| `TMS_SETUP_TOKEN` | the target's `SETUP_TOKEN` (ADR-0012, SC-30). `run.sh` sets it for the server and the suites. Sent as `X-Setup-Token` (API) / typed into `setup-token` (UI). When set, the API global setup first checks that setup without / with a wrong token is 403 and the UI suite that a wrong token creates nothing. If it is unset those checks are skipped. |
+| `TMS_EXPECT_COMMIT_WINDOWING=0` | set if the new implementation commits >500 refs in one call (then a 200 instead of the 202 `{status:'in_progress', more:true}` is accepted). Default: windowing is expected (500-row window, as before the migration). |
 | `PW_CHROMIUM_PATH` | optional explicit Chromium executable for Playwright. |
 
 The login rate limit (5 failures per email+IP) is only tripped deliberately, with a dedicated
@@ -65,9 +68,9 @@ email (`api/login-ratelimit.test.ts`). The sync rate limit (120/min per token) i
 dedicated token. Every test creates uniquely named data (`uid()`), so tests do not depend on each
 other except inside `serial` UI files.
 
-## What is contract (asserted) vs legacy implementation detail (not asserted)
+## What is contract (asserted) vs implementation detail (not asserted)
 
-**Contract (the rewrite must keep it):**
+**Contract:**
 
 - URLs of pages (`/setup`, `/login`, `/projects`, `/projects/new`, `/projects/:pid/testcases`,
   `/projects/:pid/testcases/new`, `/projects/:pid/testcases/:id`, `/projects/:pid/tokens`,
@@ -77,22 +80,21 @@ other except inside `serial` UI files.
   `badge-drift-{id}`, `user-role-{id}`, ...). Testids are the only selectors used.
 - The REST API under `/api/v1`: status codes, response key sets and types, error envelope
   `{error:{code,message,details?,retryable}}`, error codes, `ETag`/`If-Match` OCC semantics (428/409),
-  CSRF double-submit (`csrf` cookie == `X-CSRF-Token`) for cookie-authenticated writes, bearer vs
+  Origin check for cookie-authenticated writes (ADR-0006, SC-02; `X-CSRF-Token` is ignored), bearer vs
   session route separation (403), cross-project token use (403 CROSS_TENANT), cookie attributes
   (`HttpOnly; Secure; SameSite=Lax; Path=/`), sync protocol (start/chunk/commit/status, windowing,
   410 after commit, 409 duplicate session), drift/stale semantics, history entries, limits.
-- User-visible results of HTMX interactions: after an action the page shows the right toast text,
+- User-visible results of page interactions: after an action the page shows the right toast text,
   rows, badges, dialog visibility, URL. Toast/flash and error texts are asserted (Japanese copy)
   only where they carry meaning (success vs conflict vs validation).
 - Progressive enhancement: login, create project, create test case, status change and list filters
   work with JavaScript disabled (`40-nojs.spec.ts`), as does the setup form (`00-setup.spec.ts`).
-- Mobile: no horizontal overflow at 390x844 on login, test case create, tokens, profile.
+- Mobile: no horizontal overflow at 390x844 on every main page (SC-25).
 
-**Legacy implementation details (deliberately NOT asserted):**
+**Implementation details (deliberately NOT asserted):**
 
-- HTMX itself: `hx-*` attributes, `HX-Request` handling, fragment-only responses, `#dialog-root`,
-  internal fragment routes (`/tabs/:name`, `bulk-confirm`, `bulk-ui`, `status-confirm`,
-  `/admin/users/:id/edit` as a fragment). The rewrite may use React state instead.
+- How the UI is built: markup structure, client-side state, which requests a page makes. (The old
+  HTMX fragment routes and `hx-*` attributes were never asserted; the Void build has none.)
 - Exact redirect status codes of HTML form posts (303 vs 302), as long as the browser ends up at the
   asserted URL.
 - Whether submit buttons are disabled until a form is valid (tests click with `force: true` and then
@@ -101,33 +103,24 @@ other except inside `serial` UI files.
   only types/format are checked.
 - Copy not listed above (labels, headings, hints).
 
-## `[legacy-bug?]` tests (assert the ACTUAL legacy behavior)
+## Old behaviors the suite first recorded, and what the tests assert now
 
-These document behavior that looks wrong. They pass on legacy. If the rewrite fixes the behavior they
-fail; decide then whether to update the test (and remove the tag) or keep the legacy behavior.
+The first version of the suite asserted the actual pre-migration behavior where it looked wrong
+(`[legacy-bug?]`, `[known-gap]`). Each was decided in `docs/migration/feature-mapping.md`:
 
-| test | file | observed legacy behavior |
-|---|---|---|
-| `[legacy-bug?] a cursor applied to ANOTHER project returns rows of the first project (total 0 but items > 0)` | `api/cursor.test.ts` | **Serious: data leak.** The keyset cursor predicate `(created_at < X) OR (created_at = X AND id < Y)` is AND-ed to the scope/filter WHERE without parentheses, so every row of any project/org sharing the cursor's `created_at` millisecond leaks into the page. |
-| `[legacy-bug?] a cursor makes rows that do not match the filter appear (status=approved returns drafts)` | `api/cursor.test.ts` | Same root cause: filters are bypassed for rows tied on `created_at`. |
-| `[legacy-bug?] an unparseable cursor is silently ignored (200, first page) instead of 422` | `api/testcases-list.test.ts` | Garbage cursor gives the first page. |
-| `[legacy-bug?] malformed JSON body → 500 INTERNAL (expected 400/422), still a safe envelope without internals` | `api/limits-errors.test.ts` | Invalid JSON is a 500 `INTERNAL` (`retryable: true`), not a client error. |
-| `[legacy-bug?] gherkin: continuation lines of a multi-line step are not indented` | `api/testcases.test.ts` | `GET .../gherkin` emits continuation lines at column 0. |
-| `[legacy-bug?] accept-fingerprint is recorded in history as action "status_changed" (delta drift/fingerprint)` | `api/sync-drift.test.ts` | Status does not change, yet the history action is `status_changed`. |
-
-## Known gaps (`[known-gap]`, assert the actual, failing-contract state)
-
-At 390x844, legacy overflows horizontally (measured `document.documentElement.scrollWidth`):
-project list (~450px), test case list (~1076px), test case detail (~702px), admin users (~540px).
-These are `[known-gap] <page> overflows horizontally at 390px` tests in `ui/50-responsive.spec.ts`
-that assert overflow exists. Once the rewrite fixes a page, remove it from `KNOWN_GAPS` so the
-normal "no horizontal overflow" assertion applies. They are not counted as passes of the contract.
+| behavior | file | decision | asserted now |
+|---|---|---|---|
+| A keyset cursor leaked rows of another project / bypassed filters (missing parentheses in the cursor predicate) | `api/cursor.test.ts` | FIX (SC-21, security) | cross-project cursor and filtered cursor return 0 rows |
+| An unparseable cursor gives the first page | `api/testcases-list.test.ts` | KEEP (SC-24) | 200, first page |
+| Malformed JSON body was 500 `INTERNAL` | `api/limits-errors.test.ts` | FIX (SC-08) | 422 `VALIDATION_FAILED` |
+| Gherkin continuation lines of a multi-line step were not indented | `api/testcases.test.ts` | FIX (SC-22) | indented under the step |
+| accept-fingerprint is recorded in history as `status_changed` | `api/sync-drift.test.ts` | KEEP (SC-23) | `status_changed` with the drift/fingerprint delta |
+| Horizontal overflow at 390px on project list, test case list/detail, admin users | `ui/50-responsive.spec.ts` | FIX (SC-25) | no overflow on every main page |
+| Profile `password_confirm` checked only in the browser | `ui/40-nojs.spec.ts` | FIX (SC-26) | with JS disabled, a mismatch is rejected by the server |
 
 ## Other observations (not asserted, or asserted as-is)
 
 - `POST /api/v1/auth/password-reset-request` is unimplemented: 404 NOT_FOUND (asserted; docs mark it [※未実装]).
-- The profile form's `password_confirm` is validated client-side only; with JS disabled a mismatch is
-  not caught by the server (not asserted).
 - Two observations with the same `external_ref` inside one chunk both report `inserted` (not asserted).
 - Testid divergences from the screen docs: the docs say `sync-last-time`, the implementation renders
   `sync-last-time-{origin}` (tests use the `^=` prefix); `filter-search` is documented [※] and not
@@ -145,8 +138,5 @@ normal "no horizontal overflow" assertion applies. They are not counted as passe
 
 ## Why API test files run sequentially
 
-`vitest.config.ts` sets `fileParallelism: false`. Because of the cursor bug above, rows created in
-the same millisecond by a parallel file can leak into another file's cursor page and make paging
-assertions flaky. The deterministic `[legacy-bug?]` tests in `cursor.test.ts` cover the bug itself.
-Running sequentially also keeps rate-limit buckets and timing predictable. A fixed rewrite can run
-files in parallel, but it does not need to.
+`vitest.config.ts` sets `fileParallelism: false`. Running sequentially keeps rate-limit buckets and
+timing predictable. (It was first needed because of the cursor leak, fixed by SC-21.)

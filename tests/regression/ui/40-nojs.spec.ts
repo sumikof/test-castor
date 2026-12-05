@@ -100,3 +100,17 @@ test('[no-js] list filters work as a plain GET form', async () => {
   await page.getByTestId('btn-apply-filters').click();
   await expect(page.getByTestId('testcase-count')).toHaveText('1');
 });
+
+test('[no-js] profile password change: mismatched confirmation is rejected by the server (SC-26)', async () => {
+  await page.goto('/profile');
+  await page.getByTestId('password-current-input').fill(ADMIN.password);
+  await page.getByTestId('password-new-input').fill('NoJs-Mismatch-Pass-1');
+  await page.getByTestId('password-confirm-input').fill('NoJs-Mismatch-Pass-2');
+  await page.getByTestId('password-change-submit').click();
+  await expect(page).toHaveURL(/\/profile/);
+  await expect(page.getByTestId('password-confirm-error')).toContainText('パスワードが一致しません');
+  await expect(page.getByTestId('toast')).toHaveCount(0);
+  // the password did not change: the session still works and nothing was logged out
+  await page.goto('/projects');
+  await expect(page).toHaveURL(/\/projects$/);
+});

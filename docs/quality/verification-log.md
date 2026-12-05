@@ -111,3 +111,16 @@
 | セットアップ後の状態 | `/login` 200、`/setup` → `/login` に 302、`POST /api/v1/setup`（正しい本文）は 409 `SETUP_ALREADY_COMPLETE` |
 
 上の「未検証: 本番での初期セットアップと管理者ログイン」は、この記録で解消した。
+
+## 旧実装用スクリプトの撤去と最終計測（2026-12-05、`main` の 7e816be + 本変更）
+
+| 検証 | 結果 |
+|---|---|
+| 旧実装用 `tests/regression/run-against-legacy.sh` | 削除。旧実装の `npm run start:node` を起動するスクリプトで、旧実装の撤去（ADR-0004）後は動かなかった。`tests/regression/README.md` も現行の内容（`run.sh`、旧挙動ごとの判断 SC-xx）に合わせて書き直した。過去の評価記録（`cycle-*.md`）と ADR-0012 の記述は当時の記録として残す |
+| SC-26 の回帰テスト追加 | `ui/40-nojs.spec.ts` に「JS 無効でプロフィールのパスワード確認の不一致をサーバが拒否する」を追加（それまでは JS 有効時のクライアント検証だけを確認していた） |
+| `npm run check` | 終了コード 0、318/318 |
+| `tests/regression/run.sh api` / `ui` | 終了コード 0 / 0。API 186/186、UI 53/53（追加 1 件を含む。390x844 の横はみ出しなし 8 ページ） |
+| `npm run build` | 終了コード 0。Worker バンドル `bundle/index.js` 324.8 kB（gzip 83.3 kB） |
+| ページごとのクライアント JS（gzip、静的 import の閉包 + 共通部分。計測法は cycle-1-results） | 92.3〜103.8 kB。一覧 96.8 kB（cycle 1 の 114.9 kB から −16 %）、編集 103.8 kB（同 121.7 kB）。ブラウザ側に zod を含むチャンクは 0 |
+| 本番の応答時間（サンドボックスから、ウォームアップ 3 回の後 30 回、TTFB） | `/api/v1/health` p50 142 ms / p95 237 ms、`/login` p50 105 ms / p95 158 ms（プロキシ経由のネットワーク往復を含む） |
+| 旧スタックの依存 | `htmx.org`・`@hono/node-server`・`@libsql/client` はロックファイルに無い。`better-sqlite3` は `void` と `drizzle-orm` の間接依存だけ（直接依存なし）。`hono` は Void のハンドラ Context として直接使う（`hono/cookie`・`hono/http-exception`・`hono/body-limit`。ADR-0001） |

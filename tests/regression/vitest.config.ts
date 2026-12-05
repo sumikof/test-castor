@@ -1,5 +1,5 @@
 // Black-box API regression suite config. Target-agnostic: the server under test is given by
-// TMS_BASE_URL (see README.md / run-against-legacy.sh). This config intentionally does not import
+// TMS_BASE_URL (see README.md / run.sh). This config intentionally does not import
 // anything from the application source tree.
 import { defineConfig } from 'vitest/config';
 
