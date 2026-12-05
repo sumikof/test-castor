@@ -54,6 +54,21 @@ FAILS=0
 pass() { echo "PASS  $1"; }
 fail() { echo "FAIL  $1  ($2)"; FAILS=$((FAILS + 1)); }
 code() { curl -s -o "$TMP/body" -w '%{http_code}' "$@"; }
+# Body-size checks only: retry a 500 up to 3 times. The worker answers 413 before reading the whole
+# upload; the local Node->workerd proxy (Miniflare dispatchFetch / undici) then sometimes fails the
+# fetch with EPIPE and the dev server turns that into a 500 with no app log (cycle-2 evaluation A.2:
+# reproduced with a 3-line worker outside the app). Not a server bug, so it is not fixed in the
+# middleware (draining the body would undo SEC-03). Any other status fails at once, and the check
+# still requires a 413 in the end. Retries are reported on stderr.
+body_code() {
+  local c attempt
+  for attempt in 0 1 2 3; do
+    c="$(code "$@")"
+    [ "$c" = "500" ] || break
+    [ "$attempt" -lt 3 ] && echo "note: body-size check got 500 (dev-proxy EPIPE), retry $((attempt + 1))/3" >&2
+  done
+  echo "$c"
+}
 
 # --- fixture: setup + admin session ---------------------------------------------------------------
 code -XPOST "$B/api/v1/setup" -H "$J" \
@@ -123,13 +138,13 @@ c="$(code -XPOST "$B/api/v1/auth/login" -H "$J" -H 'cf-connecting-ip: 203.0.113.
 
 # --- body size --------------------------------------------------------------------------------------
 node -e "process.stdout.write(JSON.stringify({email:'a@b.cd',password:'x',pad:'y'.repeat(20_000_000)}))" >"$TMP/big.json"
-c="$(code -XPOST "$B/api/v1/auth/login" -H "$J" --data-binary @"$TMP/big.json")"
+c="$(body_code -XPOST "$B/api/v1/auth/login" -H "$J" --data-binary @"$TMP/big.json")"
 [ "$c" = "413" ] && pass "SEC-03 20 MB unauthenticated body rejected (413)" || fail "SEC-03 20 MB unauthenticated body read and parsed" "got $c"
-c="$(code -XPOST "$B/api/v1/auth/login" -H "$J" -H 'Transfer-Encoding: chunked' --data-binary @"$TMP/big.json")"
+c="$(body_code -XPOST "$B/api/v1/auth/login" -H "$J" -H 'Transfer-Encoding: chunked' --data-binary @"$TMP/big.json")"
 [ "$c" = "413" ] && pass "SEC-03 20 MB chunked body (no Content-Length) rejected (413)" || fail "SEC-03 chunked body" "got $c"
 grep -q '"code":"VALIDATION_FAILED"' "$TMP/body" && pass "SEC-03 413 uses the error envelope" || fail "SEC-03 413 envelope" "$(head -c 200 "$TMP/body")"
 node -e "process.stdout.write('email=a%40b.cd&password=x&pad=' + 'y'.repeat(2 * 1024 * 1024))" >"$TMP/big.form"
-c="$(code -XPOST "$B/login?login" -H "Origin: $B" -H 'content-type: application/x-www-form-urlencoded' \
+c="$(body_code -XPOST "$B/login?login" -H "Origin: $B" -H 'content-type: application/x-www-form-urlencoded' \
   -H 'Transfer-Encoding: chunked' --data-binary @"$TMP/big.form")"
 [ "$c" = "413" ] && pass "C1-12 2 MiB chunked page-action body (no Content-Length) rejected (413)" \
   || fail "C1-12 chunked page-action body read and parsed" "got $c"
