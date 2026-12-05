@@ -8,7 +8,7 @@
     "test": "npm run test:api && npm run test:ui"
   },
   "devDependencies": {
-    "vitest": "~3.2.0",
+    "vitest": "~5.1.2",
     "@playwright/test": "1.65.2"
   }
 }
