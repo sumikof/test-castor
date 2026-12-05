@@ -83,6 +83,7 @@ npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と�
 | セキュリティプローブ | `tests/security/probe.sh` | SEC-01..07 の再発検知。本番ビルドの CSP / HSTS も確認 |
 
 CI（`.github/workflows/ci.yml`、GitHub Actions）は push（main）と pull request ごとに `npm ci` → `npm run check` → `npm run build` → 回帰 API → 回帰 UI → セキュリティプローブを順に流し、失敗時は Playwright のレポートを成果物に残す。
+`main` への push で CI が成功すると `.github/workflows/deploy.yml` が本番へデプロイし、`scripts/smoke.sh` でスモークする（GitHub Environment `production`。[docs/deployment.md](docs/deployment.md) §10）。
 
 ## 環境変数
 

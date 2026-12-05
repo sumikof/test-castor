@@ -92,6 +92,8 @@ Void は次を行う: 不足リソースの作成 → ビルド → secret と�
 ## 5. デプロイ後のスモーク
 
 管理者が要らない確認を基本にする（初回デプロイ直後はまだ管理者がいない）。
+`scripts/smoke.sh <ベース URL>` が health 200・セキュリティヘッダ（nosniff・X-Frame-Options・HSTS・CSP）・Origin 検査 403 をまとめて確認する
+（GitHub Actions の Deploy もデプロイ後にこれを実行する。§10）。残りは手で確認する。
 
 ```sh
 B=https://<デプロイ先ホスト>
@@ -203,11 +205,39 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 残りの手順（この順に行う）:
 
 1. GitHub リポジトリの secret に `CLOUDFLARE_API_TOKEN`（Workers Admin・D1 Edit）と `CLOUDFLARE_ACCOUNT_ID` を登録する。
-2. **デプロイ**: `main` にマージしたあと、Actions の **Deploy** を手動実行する（`main` を選ぶ）。`deploy.yml` が `npm run check` → `void deploy` を実行し、
-   Worker・Durable Object・Cron Trigger を作る。初回は Worker が存在しないので secret より先にデプロイが要る。
+2. **デプロイ**: §10 の GitHub Environment `production` を用意し、`main` にマージする。CI が成功すると **Deploy** が自動で走り（手動実行も `main` からなら可）、
+   `npm run check` → `void deploy` → スモークで Worker・Durable Object・Cron Trigger を作る。初回は Worker が存在しないので secret より先にデプロイが要る。
    この時点で公開 URL ができるが、`SETUP_TOKEN` が未設定の間はセットアップが常に拒否される（fail-closed、ADR-0012）ので先取りされない。急ぐ必要はない。
 3. **secret の設定**: `SESSION_SIGNING_KEYS`（§3）と `SETUP_TOKEN`（§3.1）を設定する（`npx void secret put <NAME>`、または Cloudflare ダッシュボードの
    Worker → Settings → Variables and Secrets で Secret として追加）。鍵の設定まではログインが 500、`SETUP_TOKEN` の設定まではセットアップが 403。
 4. **セットアップ**: ブラウザで `/setup` を開き、控えた `SETUP_TOKEN` を入力して初期管理者を作る。終わったら `SETUP_TOKEN` は削除してよい。
 5. **スモーク**: §5 を実行する（管理者でのログイン 200 を含む）。結果をこの表に追記する。
+
+## 10. GitHub Actions からのデプロイ（`.github/workflows/deploy.yml`、C3-02）
+
+| 起動 | 条件 |
+|---|---|
+| 自動（`workflow_run`） | CI ワークフロー（check・build・回帰 API/UI・セキュリティプローブ）が **`main` への push** で `success` になったとき。PR の CI（フォークの `main` ブランチを含む）では動かない |
+| 手動（`workflow_dispatch`） | `refs/heads/main` を選んだときだけ。他のブランチを選ぶとジョブは skip される |
+
+どちらの場合も最初の手順で、対象コミットが **今の `main` の先頭**であり、そのコミットに対する **CI（push）の成功した実行がある**ことを GitHub API で確かめる。
+`main` が先に進んでいれば古いコミットはデプロイせず notice を出して終わる（新しいコミットの CI 成功後にそちらがデプロイされる）。CI が成功していなければ失敗にする。
+その後 `npm run check` → `void deploy --platform cloudflare`（`--debug` は付けない。リポジトリと Actions のログは公開）→ `scripts/smoke.sh`。
+
+**自動デプロイにした理由**: 以前は「デプロイ直後に運用者がセットアップしないと先取りされる」（C3-01）ため手動実行に限っていた。`SETUP_TOKEN`（ADR-0012）で
+セットアップは秘密を知る運用者にしかできず、署名鍵が無い間はログインが fail-closed なので、運用者の準備前に Worker が公開されても悪用できる状態にならない。
+CI の全ゲートを通ったコミットだけを出すので、手動にしておく利点（人の確認）は Environment の required reviewers で得られる。
+Cloudflare の API トークンを直すまでは、`main` の CI が成功するたびに Deploy が認証で失敗する（安全側。トークンを直せば次の成功で通る。手動の再実行も可）。
+
+**運用者が GitHub で設定すること**（Settings → Environments → `production`。初回のワークフロー実行で設定なしの Environment が自動作成されるので、先に作っておく）:
+
+- [ ] Deployment branches and tags: **Selected branches** で `main` だけ。
+- [ ] （任意）Required reviewers: デプロイごとに承認したい場合。
+- [ ] Environment secrets: `CLOUDFLARE_API_TOKEN`（初回は Workers Admin、以後 Workers Editor、と D1 Edit）、`CLOUDFLARE_ACCOUNT_ID`。
+      リポジトリ secret に置いた同名の値は削除する（他のブランチのワークフローから読めないように）。
+- [ ] Environment variable: `TMS_BASE_URL`（例 `https://tms-web-service.<サブドメイン>.workers.dev`。最初のデプロイの出力で分かる）。
+      未設定ならスモークは notice を出して skip される。初回デプロイの後に設定し、Deploy を手動で再実行するとスモークまで確認できる。
+- [ ] ブランチ保護（任意）: `main` への push を PR 経由に限り、CI を必須チェックにする。
+
+スモークは管理者・secret が無くても通る確認だけ（health 200、ヘッダ、Origin 検査 403）なので、`SESSION_SIGNING_KEYS`・`SETUP_TOKEN` の設定前の初回デプロイでも成功する。
 
