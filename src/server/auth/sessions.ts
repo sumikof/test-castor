@@ -1,5 +1,6 @@
 import { sessions, users } from '@schema';
 import { and, db, eq, ne } from 'void/db';
+import type { SQL } from 'void/db';
 import { now } from '../clock';
 import { getConfig, getSigningKeys } from '../config';
 import type { Role } from '../../schemas/enums';
@@ -74,13 +75,18 @@ export async function deleteSession(sessionId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.id, sessionId));
 }
 
-/** Deletes every session of `userId`, except `keepSessionId` when given. */
-export function deleteUserSessionsStatement(userId: string, keepSessionId?: string) {
+/**
+ * Statement deleting every session of `userId` (for `db.batch`): except `keep` when given, and only
+ * when `onlyIf` holds (e.g. PREVIOUS_STATEMENT_CHANGED, to tie it to a guarded update in the batch).
+ */
+export function deleteUserSessionsStatement(userId: string, options: { keep?: string; onlyIf?: SQL } = {}) {
   return db
     .delete(sessions)
     .where(
-      keepSessionId === undefined
-        ? eq(sessions.userId, userId)
-        : and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)),
+      and(
+        eq(sessions.userId, userId),
+        options.keep === undefined ? undefined : ne(sessions.id, options.keep),
+        options.onlyIf,
+      ),
     );
 }

@@ -85,3 +85,14 @@ export async function touchTokenLastUsed(tokenId: string): Promise<void> {
     console.warn(JSON.stringify({ level: 'warn', event: 'token_last_used_update_failed', detail: String(error) }));
   }
 }
+
+/** API shape of a token in lists: never the plaintext or its hash. */
+export function toTokenJson(row: ApiTokenRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    created_at: row.createdAt,
+    revoked_at: row.revokedAt,
+    last_used_at: row.lastUsedAt,
+  };
+}

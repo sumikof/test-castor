@@ -70,3 +70,12 @@ export async function updateProject(
     .returning();
   return row;
 }
+
+/** API shape of a project; `testcase_count` only in list items (POST/PATCH responses omit it). */
+export function toProjectJson(row: ProjectRow, testcaseCount?: number) {
+  const base = { id: row.id, name: row.name, repo_url: row.repoUrl };
+  const timestamps = { created_at: row.createdAt, updated_at: row.updatedAt };
+  return testcaseCount === undefined
+    ? { ...base, ...timestamps }
+    : { ...base, testcase_count: testcaseCount, ...timestamps };
+}
