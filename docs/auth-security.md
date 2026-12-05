@@ -169,7 +169,10 @@ role は `viewer < editor < admin` の順序。トークンには role が無く
 - DO に届かない場合は **fail-open**（要求を許可し `rate_limiter_unavailable` をログに出す）。PBKDF2 のコストが総当たりを遅くする。
 - IP は `cf-connecting-ip`（無ければ `local`）。
 - 代償: 第三者が 20 回失敗させると、対象アカウントは 15 分間ログインできない。
-- ログイン失敗は `{"level":"warn","msg":"auth_failure","request_id":…,"email":…,"ip":…,"at":…}` を `console.warn` に出す（永続の監査表は無い。Workers Logs で監査する）。
+- ログイン失敗は `{"level":"warn","msg":"auth_failure","request_id":…,"email_hash":…,"ip_prefix":…,"at":…}` を `console.warn` に出す（永続の監査表は無い。Workers Logs で監査する）。
+  生のメール・完全な IP は出さない（C3-04）: `email_hash` は有効な署名鍵から導いた鍵での HMAC-SHA256 の先頭 16 hex（`src/server/auth/login.ts` `pseudonymizeEmail`。
+  大文字小文字・前後空白を無視し、同じメールは同じ値。メール欄に誤って入れたパスワードも読めない）、`ip_prefix` は IPv4 /24・IPv6 /48（`src/domain/ip.ts`）。
+  調査手順と保持期間は [operations.md §7.1](operations.md#71-ログの保持と個人情報)。
 
 ---
 

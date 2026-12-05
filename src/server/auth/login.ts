@@ -3,11 +3,31 @@ import type { UserRow } from '@schema';
 import { db, eq } from 'void/db';
 import { now } from '../clock';
 import { getConfig, getSigningKeys } from '../config';
+import { truncateIp } from '../../domain/ip';
 import { log } from '../log';
+import { hmacSha256 } from './encoding';
 import { reserveLoginAttempt, reservePasswordAttempt } from '../rate-limit';
 import { hashPassword, verifyPassword } from './password';
 import { createSession, deleteUserSessionsStatement } from './sessions';
 import type { SessionUser } from './sessions';
+
+/** Domain-separation label: the log pseudonym key is derived from, not equal to, the signing secret. */
+const PSEUDONYM_LABEL = 'tms:log-email-pseudonym:v1';
+
+/**
+ * Stable pseudonym of a login email for logs (C3-04): first 16 hex chars of
+ * HMAC(HMAC(active signing secret, label), lower-cased trimmed email). The same email gives the same
+ * value (failures can be correlated) until the active signing key changes; without the secret the
+ * value cannot be checked against guessed emails. A password typed into the email field is not
+ * readable from it either.
+ */
+export async function pseudonymizeEmail(email: string): Promise<string> {
+  const { keys, activeKeyId } = getSigningKeys();
+  const secret = keys.get(activeKeyId) ?? '';
+  const subkey = Array.from(await hmacSha256(secret, PSEUDONYM_LABEL), (b) => b.toString(16).padStart(2, '0')).join('');
+  const mac = await hmacSha256(subkey, email.trim().toLowerCase());
+  return Array.from(mac.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 type LoginUser = Pick<UserRow, 'id' | 'organizationId' | 'email' | 'displayName' | 'role'>;
 
@@ -21,7 +41,7 @@ export type LoginResult =
  * reserve the attempt in the rate limiters (429 when (email, IP) or the email is over its limit;
  * SEC-02, SEC-04) → user lookup by exact email across organizations (B-03) → PBKDF2 verification (a
  * dummy derivation for unknown users) → on failure the attempt stays counted and `auth_failure` is
- * logged; on success the reservation is given back, an outdated hash rehashed, `last_login_at` set
+ * logged (pseudonymized email, coarsened IP: C3-04); on success the reservation is given back, an outdated hash rehashed, `last_login_at` set
  * and a new session opened.
  * Returns the signed cookie value; the caller sets the cookie.
  */
@@ -36,7 +56,11 @@ export async function login(input: { email: string; password: string; ip: string
   const [user] = await db.select().from(users).where(eq(users.email, input.email)).limit(1);
   const check = await verifyPassword(input.password, user?.passwordHash ?? null, pbkdf2Iterations);
   if (!user || !check.ok) {
-    log('warn', 'auth_failure', { email: input.email, ip: input.ip, at: now() });
+    log('warn', 'auth_failure', {
+      email_hash: await pseudonymizeEmail(input.email),
+      ip_prefix: truncateIp(input.ip),
+      at: now(),
+    });
     return { ok: false, reason: 'invalid' };
   }
   await attempt.release();

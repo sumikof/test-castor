@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { SigningKeys } from '../config';
-import { constantTimeEqual, fromBase64Url, randomBase64Url, toBase64Url } from './encoding';
+import { constantTimeEqual, fromBase64Url, hmacSha256, randomBase64Url, toBase64Url } from './encoding';
 
 /**
  * The signed session cookie, byte-compatible with the legacy implementation
@@ -23,14 +23,6 @@ const SESSION_ID_BYTES = 32;
 /** 32 random bytes, base64url: the primary key of a sessions row. Never contains '.'. */
 export function newSessionId(): string {
   return randomBase64Url(SESSION_ID_BYTES);
-}
-
-async function hmacSha256(secret: string, message: string): Promise<Uint8Array> {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
-    'sign',
-  ]);
-  return new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(message)));
 }
 
 /** `<activeKeyId>.<sessionId>.<sig>`. */

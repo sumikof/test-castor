@@ -143,7 +143,7 @@ D1 固有の制約に対する実装規約（`tests/db/d1-patterns.test.ts` が�
 ### 4.7 ログ
 アプリのログはすべて `src/server/log.ts` の `log(level, msg, fields)` で出す: JSON 1 行 `{"level","msg","request_id",…fields}` を `console.log` / `warn` / `error` に出す（Workers Logs で収集）。
 `msg` はイベント名、`request_id` は要求の `cf-ray` ヘッダ（無ければ乱数 UUID。cron は実行ごとの乱数）で、`middleware/00.request-context.ts` が AsyncLocalStorage で要求全体に付ける（C2-07）。
-イベント: `maintenance_run`（cron の結果）、`auth_failure`（ログイン失敗。email・IP 付き）、`api_unhandled_error`（API の 500 の原因）、`page_unhandled_error`（ページの 500。1 要求 1 行）、
+イベント: `maintenance_run`（cron の結果）、`auth_failure`（ログイン失敗。メールの擬似 ID `email_hash` と丸めた IP `ip_prefix`。C3-04）、`api_unhandled_error`（API の 500 の原因）、`page_unhandled_error`（ページの 500。1 要求 1 行）、
 `rate_limiter_unavailable`（DO 呼び出し失敗。fail-open した）、`token_last_used_update_failed`。トークン平文・パスワード・署名鍵・Cookie・要求本文・クエリ文字列はログに出さない。
 ページの GET ローダーの例外は Void のエラーバウンダリがページハンドラ内で描画する（例外そのものは Void が `console.error` に出す）ため、`page_unhandled_error` は method・path・status だけを持つ。例外がミドルウェアまで届いた場合（アクションなど）は `error`（name・message・stack）も付く。
 例外は `errorFields()` で整形する（C3-03）: name・message（500 文字まで）・stack のフレーム・直接の cause の name と message だけ。

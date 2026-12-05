@@ -10,7 +10,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import apiErrors from '../../middleware/02.api-errors';
 import sessionMiddleware from '../../middleware/04.session';
 import { requireApiActor, requirePageProject, requirePageUser, resolveProject } from '../../src/server/auth/guards';
-import { changeOwnPassword, login } from '../../src/server/auth/login';
+import { changeOwnPassword, login, pseudonymizeEmail } from '../../src/server/auth/login';
 import { hashPassword, parsePhc } from '../../src/server/auth/password';
 import { createSession, resolveSession } from '../../src/server/auth/sessions';
 import { resetClock, setClock } from '../../src/server/clock';
@@ -229,9 +229,40 @@ describe('login', () => {
     expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({
       level: 'warn',
       msg: 'auth_failure',
-      email,
-      ip: 'b',
+      email_hash: await pseudonymizeEmail(email),
+      ip_prefix: 'invalid', // 'b' is not an address
     });
+  });
+
+  it('pseudonymizeEmail matches the investigation snippet in docs/operations.md §7.1 (same key, same email)', async () => {
+    // node crypto: HMAC(HMAC(secret, 'tms:log-email-pseudonym:v1') as hex, email) → first 16 hex.
+    expect(await pseudonymizeEmail('alice@example.com')).toBe('f9c7b5d48cebb0bc');
+    expect(await pseudonymizeEmail(' Alice@Example.COM ')).toBe('f9c7b5d48cebb0bc');
+  });
+
+  // C3-04: no raw email (or a password typed into the email field) and no full address in the log.
+  it('auth_failure carries a stable email pseudonym and a coarsened address, never the raw values', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { email } = await insertUser();
+    await login({ email, password: 'wrong-1', ip: '203.0.113.77' });
+    await login({ email: ` ${email.toUpperCase()} `, password: 'wrong-2', ip: '2001:db8:abcd:12::1' });
+    await login({ email: 'MyS3cretPassw0rd', password: 'x', ip: '198.51.100.9' });
+    const lines = warn.mock.calls.map((call) => String(call[0]));
+    const [first, second, third] = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(first).toMatchObject({ msg: 'auth_failure', ip_prefix: '203.0.113.0/24' });
+    expect(second).toMatchObject({ msg: 'auth_failure', ip_prefix: '2001:db8:abcd::/48' });
+    expect(third).toMatchObject({ msg: 'auth_failure', ip_prefix: '198.51.100.0/24' });
+    expect(first?.email_hash).toMatch(/^[0-9a-f]{16}$/);
+    expect(second?.email_hash).toBe(first?.email_hash); // same account, correlatable
+    expect(third?.email_hash).not.toBe(first?.email_hash);
+    for (const line of lines) {
+      expect(line).not.toContain(email);
+      expect(line).not.toContain(email.split('@')[0]);
+      expect(line).not.toContain('MyS3cretPassw0rd');
+      expect(line).not.toContain('203.0.113.77');
+      expect(line).not.toContain('2001:db8:abcd:12::1');
+      expect(line).not.toMatch(/"(email|ip)":/);
+    }
   });
 
   it('5 failures per (email, ip) block the 6th attempt, even with the right password; successes do not count', async () => {
