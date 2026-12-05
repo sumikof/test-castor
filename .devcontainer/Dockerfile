@@ -1,4 +1,3 @@
-#FROM node:20
 FROM ubuntu:24.04
 
 ARG TZ
@@ -30,7 +29,7 @@ RUN apt update && apt install -y --no-install-recommends \
   wget \
   && apt clean && rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 RUN apt update -y && apt install nodejs npm -y
 
 # Ensure ubuntu user has access to /usr/local/share
