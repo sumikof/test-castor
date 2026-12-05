@@ -56,11 +56,17 @@ export async function login(input: { email: string; password: string; ip: string
   const [user] = await db.select().from(users).where(eq(users.email, input.email)).limit(1);
   const check = await verifyPassword(input.password, user?.passwordHash ?? null, pbkdf2Iterations);
   if (!user || !check.ok) {
-    log('warn', 'auth_failure', {
+    const fields = {
       email_hash: await pseudonymizeEmail(input.email),
       ip_prefix: truncateIp(input.ip),
       at: now(),
-    });
+    };
+    log(
+      'warn',
+      'auth_failure',
+      // The stored hash cannot be verified on Workers (ADR-0013): an admin must reset the password.
+      user && check.unsupported ? { ...fields, user_id: user.id, password_hash_unsupported: true } : fields,
+    );
     return { ok: false, reason: 'invalid' };
   }
   await attempt.release();

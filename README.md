@@ -28,7 +28,7 @@ docker compose up --build
 
 - http://127.0.0.1:5173 を開く（ループバックにだけ公開。ポートは `TMS_HOST_PORT=5174 docker compose up` で変更）。
 - 起動時に `db/migrations` がローカル D1 に自動適用され、開発用シードが入る。
-- コンテナは非 root の `node`（uid 1000）で動く。`node_modules`・Void の生成物（`/app/.void`）・ローカル D1 は名前付きボリュームで、ホストの `.void/` は書き換えない。
+- dev サーバーはチェックアウトの所有者（ホストのユーザー）の uid/gid で動く（`docker/entrypoint.sh`）。`node_modules`・Void の生成物（`/app/.void`）・ローカル D1 は名前付きボリュームで、ホストの `.void/` は書き換えない。
   以前のイメージ（root で動作）のボリュームが残っていれば一度 `docker compose down -v`。
 
 | 開発用シード | 値 |
@@ -83,6 +83,7 @@ npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と�
 | セキュリティプローブ | `tests/security/probe.sh` | SEC-01..07 の再発検知。本番ビルドの CSP / HSTS も確認 |
 
 CI（`.github/workflows/ci.yml`、GitHub Actions）は push（main）と pull request ごとに `npm ci` → `npm run check` → `npm run build` → 回帰 API → 回帰 UI → セキュリティプローブを順に流し、失敗時は Playwright のレポートを成果物に残す。
+並行するジョブ `docker` は、リポジトリの `compose.yaml` だけで `docker compose up --build` し、ヘルスチェックが healthy になることと、`/api/v1/health`・`/login` の応答を確かめる。
 `main` への push で CI が成功すると `.github/workflows/deploy.yml` が本番へデプロイし、`scripts/smoke.sh` でスモークする（GitHub Environment `production`。[docs/deployment.md](docs/deployment.md) §10）。
 
 ## 環境変数
@@ -96,7 +97,7 @@ CI（`.github/workflows/ci.yml`、GitHub Actions）は push（main）と pull re
 | `SESSION_ACTIVE_KEY_ID` | なし | 新規署名に使う鍵 ID。鍵が 2 つ以上なら必須（鍵ローテーション） |
 | `SETUP_TOKEN` | なし（**セットアップ時は必須**） | 初期セットアップ用の一度きりの秘密（ADR-0012、SC-30）。組織 0 件の間、`/setup` はこの値の入力を、`POST /api/v1/setup` は `X-Setup-Token` ヘッダを要求する。未設定・32 バイト未満ならセットアップは常に拒否（fail-closed。dev でも同じ）。生成例 `openssl rand -base64 32`。セットアップ後は削除してよい |
 | `SESSION_TTL_MS` | `604800000`（7 日） | セッション有効期間（延長なしの固定期間） |
-| `PBKDF2_ITERATIONS` | `600000` | パスワードハッシュの反復回数 |
+| `PBKDF2_ITERATIONS` | `100000` | パスワードハッシュの反復回数（1〜100,000。Workers の上限、ADR-0013） |
 | `LOGIN_RATE_LIMIT_WINDOW_MS` | `900000`（15 分） | ログイン失敗・現パスワード検証失敗のレート制限の窓 |
 | `LOGIN_RATE_LIMIT_MAX` | `5` | 窓あたりの失敗上限（`(email, IP)` 単位、パスワード変更はユーザー単位） |
 | `LOGIN_RATE_LIMIT_ACCOUNT_MAX` | `20` | 窓あたりの失敗上限（email 単位・全 IP 合算） |

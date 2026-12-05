@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { envSchema } from '../../env';
 import { ConfigError, getConfig, getSetupToken, getSigningKeys, parseSigningKeys } from '../../src/server/config';
+import { PBKDF2_MAX_ITERATIONS } from '../../src/server/auth/password';
 
 const runtimeEnv = vi.hoisted(() => ({ values: {} as Record<string, unknown> }));
 
@@ -29,7 +30,7 @@ function validate(key: keyof typeof envSchema, raw: string | undefined): unknown
 describe('env.ts numeric settings (legacy parsePositiveInt semantics)', () => {
   it('unset → legacy defaults', () => {
     expect(validate('SESSION_TTL_MS', undefined)).toBe(7 * DAY_MS);
-    expect(validate('PBKDF2_ITERATIONS', undefined)).toBe(600_000);
+    expect(validate('PBKDF2_ITERATIONS', undefined)).toBe(100_000);
     expect(validate('LOGIN_RATE_LIMIT_WINDOW_MS', undefined)).toBe(900_000);
     expect(validate('LOGIN_RATE_LIMIT_MAX', undefined)).toBe(5);
     expect(validate('LOGIN_RATE_LIMIT_ACCOUNT_MAX', undefined)).toBe(20);
@@ -51,7 +52,16 @@ describe('env.ts numeric settings (legacy parsePositiveInt semantics)', () => {
     expect(validate('SESSION_TTL_MS', '')).toBe(7 * DAY_MS);
     expect(validate('SESSION_TTL_MS', 'Infinity')).toBe(7 * DAY_MS);
     expect(validate('SESSION_TTL_MS', '0')).toBe(7 * DAY_MS);
-    expect(validate('PBKDF2_ITERATIONS', '-5')).toBe(600_000);
+    expect(validate('PBKDF2_ITERATIONS', '-5')).toBe(100_000);
+  });
+
+  it('PBKDF2_ITERATIONS stays an integer within the Workers ceiling of 100,000 (ADR-0013)', () => {
+    expect(validate('PBKDF2_ITERATIONS', '50000')).toBe(50_000);
+    expect(validate('PBKDF2_ITERATIONS', '100000')).toBe(100_000);
+    expect(validate('PBKDF2_ITERATIONS', '100001')).toBe(100_000);
+    expect(validate('PBKDF2_ITERATIONS', '600000')).toBe(100_000);
+    expect(validate('PBKDF2_ITERATIONS', '1.5')).toBe(100_000);
+    expect(validate('PBKDF2_ITERATIONS', undefined)).toBe(PBKDF2_MAX_ITERATIONS);
   });
 
   it('signing key variables are optional strings', () => {

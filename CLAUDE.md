@@ -74,6 +74,9 @@ Node **24.22+** が必須（`node --version` が 22 なら `export PATH=/opt/nod
 - **`SETUP_TOKEN`（32 バイト以上）が無いと初期セットアップは常に 403**（fail-closed、開発用フォールバックなし。ADR-0012）。Docker は `compose.yaml` の既定値、回帰スイート・プローブは専用の値を渡す。
 - **`env.ts` の `SESSION_SIGNING_KEYS` は optional 宣言**（Void 1.13 の不具合: 必須キーに `.env` の値があると `vite dev` が落ちる）。
   実行時は `src/server/config.ts` が fail-closed で検証するが、`void deploy` は未設定を検出しない → 本番は `docs/deployment.md` のチェックリストで確認。
+- **本番の Workers は PBKDF2 の反復回数 100,000 超を拒否する**（ローカルの dev・テストのランタイムは通すので気付けない）。
+  `PBKDF2_ITERATIONS` は 1〜100,000、`src/server/auth/password.ts` の導出処理が上限を強制する（ADR-0013）。本番特有の制限はスモーク（`scripts/smoke.sh`）で確かめる。
+- `env.ts` から `src/` のモジュールを import しない（dev サーバーで環境変数が一切読めなくなり、`SETUP_TOKEN`・`SESSION_SIGNING_KEYS` が未設定扱いになる）。
 - **`.env.example` などの `.env.*` を置かない**（Void の dev サーバが起動しなくなる）。`.env` 自体は gitignore 済みで任意。
 - `vite preview` は空の D1 で起動し、シェルの環境変数を読まない（C1-02）。本番相当の確認は `npm run preview:local`。
 - Cookie 認証の API 変更要求は Origin 検査（ADR-0006）。`X-CSRF-Token` は無視される（回帰ヘルパが旧実装向けに送るだけ）。

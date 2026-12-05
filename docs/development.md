@@ -76,7 +76,7 @@ npm run dev
 | `SESSION_ACTIVE_KEY_ID` | なし | 署名に使う鍵 ID。鍵が 2 つ以上なら必須 |
 | `SETUP_TOKEN` | なし | 初期セットアップの秘密（ADR-0012）。組織 0 件の間、`/setup` の「セットアップトークン」欄と `POST /api/v1/setup` の `X-Setup-Token` にこの値が要る。未設定・32 バイト未満ならセットアップは拒否（dev でも fail-closed） |
 | `SESSION_TTL_MS` | 604800000（7 日） | セッション有効期間 |
-| `PBKDF2_ITERATIONS` | 600000 | パスワードハッシュの反復回数 |
+| `PBKDF2_ITERATIONS` | 100000 | パスワードハッシュの反復回数（1〜100,000。Workers の上限、ADR-0013） |
 | `LOGIN_RATE_LIMIT_WINDOW_MS` / `LOGIN_RATE_LIMIT_MAX` | 900000 / 5 | ログイン失敗のレート制限（`(email, IP)` 単位）。現パスワード検証（ユーザー単位）も同じ値 |
 | `LOGIN_RATE_LIMIT_ACCOUNT_MAX` | 20 | email 単位・全 IP 合算のログイン失敗上限（窓は `LOGIN_RATE_LIMIT_WINDOW_MS`。SC-28） |
 | `SYNC_RATE_LIMIT_WINDOW_MS` / `SYNC_RATE_LIMIT_MAX` | 60000 / 120 | 同期 API のレート制限 |
@@ -211,8 +211,11 @@ docker compose logs app | grep -E "Applied|dev-start"
 - ソースはバインドマウントなので、ホストで編集すると HMR で反映される。変更が届かない環境では `VITE_USE_POLLING=1`。
 - `node_modules`、Void の生成物（`/app/.void`）、ローカル D1（`/state`）は名前付きボリューム。再起動してもデータは残る。消すときは `docker compose down -v`。
   `/app/.void` をボリュームにしているので、コンテナの dev サーバーがホストの `.void/`（`local-d1.json`・`entry.ts`）をコンテナのパスで書き換えることはない（C2-05）。
-- コンテナはイメージの非 root ユーザー `node`（uid 1000）で動く。ボリュームは新規作成時にイメージ側の所有者（`node`）を引き継ぐ。
-  root で動いていた以前のイメージで作ったボリュームが残っていると `EACCES` で起動しないので、一度 `docker compose down -v` してから起動し直す。
+- dev サーバーは、バインドマウントしたソース（ホストのチェックアウト）の所有者の uid/gid で動く（`docker/entrypoint.sh`）。
+  起動時だけ root で、所有者を調べて `setpriv` で切り替える。Void はソースの隣に `.void-wrangler.jsonc` を書くため、
+  uid 1000 固定だと所有者が別の uid のチェックアウト（例: GitHub Actions のランナーは uid 1001）で `EACCES` になって起動しない。
+  ホストのファイルの所有者は変えない。名前付きボリューム（`node_modules`・`/app/.void`・`/state`）だけを、所有者が違えばその uid/gid に渡す。
+  チェックアウトが root 所有なら root で動く。CI のジョブ `docker` がこの起動を毎回確かめる。
 - `package-lock.json` が変わると、次の起動時にコンテナ内で `npm ci` し直す（`db/seed/dev-start.sh`）。
 - テストもコンテナ内で流せる: `docker compose run --rm -T app npm run test`。
 

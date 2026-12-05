@@ -10,8 +10,9 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
-# The dev server runs as the image's non-root `node` user (uid 1000). The directories that compose
-# mounts named volumes on are created here and owned by `node`, so new volumes start owned by it.
+# Dependencies are installed as the image's non-root `node` user (uid 1000). At run time
+# docker/entrypoint.sh starts the dev server as the owner of the bind-mounted source instead
+# (the host user), so a checkout owned by any uid works.
 RUN mkdir -p /app/node_modules /app/.void /state && chown -R node:node /app /state
 WORKDIR /app
 USER node
@@ -22,6 +23,10 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 \
   npm ci --no-audit --no-fund \
   && cp package-lock.json node_modules/.package-lock.json.installed
 COPY --chown=node:node . .
+
+# Root only until the entrypoint has switched to the owner of /app.
+USER root
+ENTRYPOINT ["sh", "docker/entrypoint.sh"]
 
 ENV VITE_HOST=0.0.0.0 \
     VOID_PERSIST_TO=/state \

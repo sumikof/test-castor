@@ -64,8 +64,9 @@ Void 版への切替時にデータをどう引き継ぐかをまとめる。旧
 | `sync_seen`, `sync_staging`（同期の作業表） | 移さない。セッション寿命のデータで、確定済み・失効済みのセッションには不要 |
 
 - 親表から順に書き出すので、D1 の常時有効な外部キー検査を通る。
-- パスワード（PBKDF2 の PHC 文字列）と API トークンのハッシュ（SHA-256）は値のまま移るので、既存のパスワードと
-  トークンは切替後も使える。
+- パスワード（PBKDF2 の PHC 文字列）と API トークンのハッシュ（SHA-256）は値のまま移る。API トークンは切替後も使える。
+  パスワードは、反復回数が 100,000 以下のハッシュなら使える。旧実装の既定（600,000）で作られたハッシュは Workers では検証できない
+  （ADR-0013）。その利用者は §3.3 の手順でパスワードをリセットする。
 - D1 の SQL 文長の上限は 100 KB。旧実装は `parameters` 100 KB、`observed` 256 KB まで受け付けるため、1 行の `INSERT` が
   上限を超えることがある。その行は大きい文字列列を空で `INSERT` し、`UPDATE … SET 列 = 列 || '…'` で 90 KB 以下に
   分けて追記する（文字の途中では切らない）。
@@ -125,6 +126,37 @@ Void 版への切替時にデータをどう引き継ぐかをまとめる。旧
    - 取り込みが途中で失敗した: `npx void db restore --timestamp <取り込み開始前の時刻>` で D1 を戻し、原因を直してから 4. からやり直す。
    - 切替後に戻す: 切替後に新環境で書かれたデータは旧 SQLite に戻す手段がない。切替後の書き込みを諦めて
      旧実装に戻すか、新環境のまま修正するかを判断する。
+
+### 3.3 反復回数 100,000 を超えるパスワードのリセット（ADR-0013）
+
+Workers は 100,000 を超える反復回数の PBKDF2 を拒否するため、旧実装の既定（600,000）のハッシュを持つ利用者はログインできない
+（ログインは通常の失敗になり、ログに `password_hash_unsupported` が出る）。取り込みの後、利用者に新 URL を案内する前に行う。
+
+1. 対象を数える。
+
+   ```sh
+   npx void db execute --remote --json "SELECT id, email, role FROM users
+     WHERE password_hash LIKE '_pbkdf2-sha256_i=%'
+       AND CAST(substr(password_hash, 18, instr(substr(password_hash, 18), char(36)) - 1) AS INTEGER) > 100000"
+   ```
+
+   （`$` はシェルが展開するので、SQL では `_`（任意の 1 文字）と `char(36)`（`$`）で表す。）
+
+2. 対象に管理者がいれば、管理者 1 人に一時パスワードを設定する。ハッシュは手元で作り、`UPDATE` 文をファイルに書き出して流す
+   （パスワードは対話入力で、シェル履歴にもファイルにも残らない）。
+
+   ```sh
+   node -e 'const c=require("crypto"),id=process.argv[1],rl=require("readline").createInterface({input:process.stdin,output:process.stderr});
+   rl.question("temporary password: ",p=>{rl.close();const s=c.randomBytes(16),b=x=>x.toString("base64").replace(/=+$/,"");
+   const h="$pbkdf2-sha256$i=100000$"+b(s)+"$"+b(c.pbkdf2Sync(p,s,100000,32,"sha256"));
+   console.log(`UPDATE users SET password_hash = '"'"'${h}'"'"', updated_at = ${Date.now()} WHERE id = '"'"'${id}'"'"';`)})' '<管理者の id>' > reset-admin.sql
+   npx void db execute --remote --file reset-admin.sql --yes
+   rm reset-admin.sql
+   ```
+
+3. その管理者でログインし、自分のパスワードを変更する。残りの対象は、管理画面（ユーザー管理のパスワードリセット、
+   `POST /api/v1/users/:id/reset-password`）で一時パスワードを設定して本人に伝える。本人は初回ログイン後に変更する。
+4. 1. をもう一度実行し、0 件になったことを確かめる。
 
 ## 4. ローカル予行演習の記録（2026-12-05）
 
