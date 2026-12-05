@@ -1,6 +1,7 @@
 // Long unbroken text (URLs, identifiers, stack traces) must wrap inside the test case detail page
 // instead of widening it (C1-06), on desktop and mobile; and a double click on a submit button sends
-// one request (C1-10: pending state once JavaScript runs).
+// one request (C1-10: pending state once JavaScript runs), and a stopped submission unlocks the form
+// again after 15 s (C2-11).
 import { test, expect } from '@playwright/test';
 import { uid } from './helpers/env';
 import { apiGet, seedProject, seedTestCase } from './helpers/api';
@@ -77,4 +78,37 @@ test('a second click on 作成 while the first submit is in flight creates one t
   expect(list.status).toBe(200);
   const items = (list.body as { items: Array<{ title: string }> }).items;
   expect(items.filter((tc) => tc.title === title)).toHaveLength(1);
+});
+
+test('a submission stopped before the page is replaced unlocks the form after 15 s (C2-11)', async ({ page }) => {
+  await page.goto(`/projects/${pid}/testcases/new`);
+  await expect(page.getByTestId('testcase-create-form')).toBeVisible();
+  await page.waitForLoadState('networkidle'); // hydrated: the guard is installed by the layout
+  await page.clock.install(); // after hydration: React schedules its effects with real timers
+  await page.getByTestId('input-title').fill(uid('stopped-submit '));
+  await page.getByTestId('textarea-given').fill('g');
+  await page.getByTestId('textarea-when').fill('w');
+  await page.getByTestId('textarea-then').fill('t');
+  // The submission's navigation is cancelled (net::ERR_ABORTED, what the browser's Stop button does):
+  // the page stays and no event tells it. (window.stop() would also close Vite's HMR socket, and the
+  // dev client then reloads the page.)
+  await page.route('**/*', (route) => (route.request().method() === 'POST' ? route.abort('aborted') : route.continue()));
+  await page.getByTestId('btn-create').evaluate((button: HTMLElement) => button.click());
+  // Read the DOM directly: locator assertions would wait for the stopped navigation to finish.
+  const state = () =>
+    page.evaluate(() => {
+      const button = document.querySelector('[data-testid="btn-create"]');
+      const form = document.querySelector('[data-testid="testcase-create-form"]');
+      return {
+        loading: button?.classList.contains('is-loading') ?? false,
+        busy: button?.hasAttribute('aria-busy') ?? false,
+        locked: form?.hasAttribute('data-submitting') ?? false,
+      };
+    });
+  expect(await state()).toEqual({ loading: true, busy: true, locked: true });
+  await page.clock.runFor(14_000);
+  expect(await state()).toEqual({ loading: true, busy: true, locked: true });
+  await page.clock.runFor(1_000);
+  expect(await state()).toEqual({ loading: false, busy: false, locked: false });
+  await expect(page).toHaveURL(/\/new$/);
 });

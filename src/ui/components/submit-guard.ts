@@ -1,14 +1,23 @@
 import { useEffect } from 'react';
 
 const SUBMITTING = 'submitting';
+/**
+ * A submission that has not replaced the page after this long was stopped (browser Stop button,
+ * cancelled navigation: no event fires for those), so the form is unlocked again (C2-11).
+ */
+const SUBMIT_UNLOCK_MS = 15_000;
+
+function unmarkButton(button: HTMLElement): void {
+  button.classList.remove('is-loading');
+  button.removeAttribute('aria-busy');
+}
 
 function clearPending(): void {
   for (const form of document.querySelectorAll<HTMLFormElement>('form[data-submitting]')) {
     delete form.dataset[SUBMITTING];
   }
   for (const button of document.querySelectorAll<HTMLElement>('.is-loading')) {
-    button.classList.remove('is-loading');
-    button.removeAttribute('aria-busy');
+    unmarkButton(button);
   }
 }
 
@@ -22,7 +31,8 @@ function isForm(target: EventTarget | null): target is HTMLFormElement {
  * cancelled until the page is replaced, so a double click sends one request. The button is not
  * `disabled`: that would drop its name/value from the form data. Submissions that a component already
  * handled (`defaultPrevented`) and GET forms are left alone; without JavaScript forms work unchanged.
- * A page restored from the back/forward cache starts clean.
+ * A page restored from the back/forward cache starts clean, and a form whose submission has not
+ * replaced the page within SUBMIT_UNLOCK_MS is unlocked (C2-11).
  */
 export function useSubmitGuard(): void {
   useEffect(() => {
@@ -41,6 +51,12 @@ export function useSubmitGuard(): void {
         button.classList.add('is-loading');
         button.setAttribute('aria-busy', 'true');
       }
+      setTimeout(() => {
+        delete form.dataset[SUBMITTING];
+        if (button) {
+          unmarkButton(button);
+        }
+      }, SUBMIT_UNLOCK_MS);
     };
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
