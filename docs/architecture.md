@@ -86,6 +86,9 @@ src/server/rate-limit.ts ──RPC──▶ durable-objects/rate-limiter.ts（bi
 クライアントに配信されるコード（`pages/*.tsx` と `src/ui/**` のうち `server/` 以外）は `src/server/**`・`void/db`・`void/env` を import せず、
 `src/schemas/` からは zod を含まないモジュール（`limit-values.ts`・`enums.ts`）だけを import する（zod がブラウザのバンドルに入るため）。
 この規則は `oxlint.config.ts` の `no-restricted-imports`（対象 `pages/**/*.tsx`・`src/ui/**`（`src/ui/server/**` を除く）・`src/domain/**`、`import type` は可）が `npm run lint` で強制する（C2-04）。
+C3-07 で対象を広げた: クライアントコードはページ自身の `./x.server`（ローダ・アクション）・`@schema`（Drizzle スキーマ）・`drizzle-orm` も値で import できない。
+`src/domain/**` はさらに `void`・`void/*`・`@void/*` を、`src/schemas/**` は `void`・`@void/*`・`void/db`・`void/env`・`@schema`・`drizzle-orm`・サーバモジュールを import できない（zod は可）。
+`console.*` は `src/server/log.ts` 以外では `no-console` が lint エラーにする（C3-08。ログは `log()` だけで出す）。
 
 ## 4. 横断方針
 
