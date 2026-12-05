@@ -62,7 +62,7 @@ npm run dev
   | `VITE_USE_POLLING` | `0` | `1` でファイル監視をポーリングにする（変更通知が届かないマウント向け） |
 
 - CSP（`middleware/01.security.ts`）は本番ビルドでだけ付く。dev サーバーでは Vite の HMR を妨げないよう付けない。
-  本番相当の確認は `npm run preview:local`（§3.2）。素の `npm run preview` は空の D1 で起動しシェルの環境変数も渡らないので、
+  本番相当の確認は `npm run preview:local`（§3.2）。素の `npx vite preview` は空の D1 で起動しシェルの環境変数も渡らないので、
   そのままではセットアップ以降が動かない（C1-02）。
 
 ### 3.1 環境変数（アプリ）

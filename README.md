@@ -58,7 +58,6 @@ npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と�
 |---|---|
 | `npm run dev` | `vite dev`: Void 開発サーバ（workerd + ローカル D1、マイグレーション自動適用） |
 | `npm run build` | `vite build`: 本番ビルド |
-| `npm run preview` | `vite preview`: ビルド結果をローカルの workerd で配信（空の D1・環境変数なしで起動するため単体では動作確認に使えない） |
 | `npm run preview:local` | `scripts/preview-local.sh`: build → プレビュー用 D1 にマイグレーション → `vite preview`（127.0.0.1:4173）。本番相当の確認はこちら |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `oxlint .` |
