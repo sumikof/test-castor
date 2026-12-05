@@ -57,7 +57,7 @@ Node **24.22+** が必須（`node --version` が 22 なら `export PATH=/opt/nod
 | 目的 | コマンド |
 |---|---|
 | 依存導入 | `npm ci`（postinstall で `void prepare`） |
-| 開発サーバ | `npm run dev`（要 `.env` の `SESSION_SIGNING_KEYS`）または `docker compose up --build` |
+| 開発サーバ | `npm run dev`（要 `.env` の `SESSION_SIGNING_KEYS` と `SETUP_TOKEN`）または `docker compose up --build` |
 | 品質ゲート（コミット前に必ず） | `npm run check`（oxlint → knip → oxfmt --check → tsc → unit/db テスト） |
 | 単体・DB テストを絞る | `npx vitest run --project unit` / `--project db` / `npx vitest run <file> -t "<name>"` |
 | 回帰スイート | `tests/regression/run.sh [api\|ui] [runner args]`（空の一時 D1 で dev サーバを起動。UI は Chromium が必要） |
@@ -71,6 +71,7 @@ Node **24.22+** が必須（`node --version` が 22 なら `export PATH=/opt/nod
 - **dev サーバは 1 チェックアウトに 1 つ**: ポートは既定 5173 で `strictPort`（`VITE_PORT` で変更可）、ローカル D1 の場所は起動のたびに `.void/local-d1.json` に記録される。
   Docker 版とホスト版、別の `vite dev` を同時に動かさない。回帰スイート・プローブは終了時に `.void/local-d1.json` を元に戻す。
 - `void db` は `.void/local-d1.json` が指す保存先を操作する（`VOID_PERSIST_TO` を付けても効かない）。"local D1 state … is stale" なら `npm run dev` を一度起動する。
+- **`SETUP_TOKEN`（32 バイト以上）が無いと初期セットアップは常に 403**（fail-closed、開発用フォールバックなし。ADR-0012）。Docker は `compose.yaml` の既定値、回帰スイート・プローブは専用の値を渡す。
 - **`env.ts` の `SESSION_SIGNING_KEYS` は optional 宣言**（Void 1.13 の不具合: 必須キーに `.env` の値があると `vite dev` が落ちる）。
   実行時は `src/server/config.ts` が fail-closed で検証するが、`void deploy` は未設定を検出しない → 本番は `docs/deployment.md` のチェックリストで確認。
 - **`.env.example` などの `.env.*` を置かない**（Void の dev サーバが起動しなくなる）。`.env` 自体は gitignore 済みで任意。

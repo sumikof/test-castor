@@ -11,7 +11,7 @@
 
 目次
 1. 旧 → 新 対応表（API 31 + 新規 1、UI ルート 35 + 静的、モジュール・運用物）
-2. 意図的な仕様変更一覧（SC-01..SC-29）
+2. 意図的な仕様変更一覧（SC-01..SC-30）
 3. AC 差分表と回帰テストの変更点
 4. データ保全（テーブル単位）
 5. 他文書への指摘（要修正）
@@ -361,6 +361,18 @@ URL・`data-testid`・リダイレクト先・フラッシュ文言は維持す�
   上限を超える `source_ref` を送っていた衛星は 422 になる。ログイン**画面**の入力上限は UI 側（Frontend）の担当。
 - AC: 新規 AC-202。
 
+### SC-30 初期セットアップに一度きりの秘密 `SETUP_TOKEN` を要求（セキュリティ FIX、SEC-10 / C3-01、2026-12-05 改善サイクル 3）
+- 内容: 組織 0 件の間、`POST /api/v1/setup` はヘッダ `X-Setup-Token` に Worker secret `SETUP_TOKEN` と同じ値を要求する。無い・不一致・サーバ側未設定
+  （未設定・空白・32 バイト未満）はいずれも 403 `FORBIDDEN`（`retryable:false`、`details` なし）で、本文の検証（422）より先に判定する。
+  `/setup` 画面には「セットアップトークン」欄（`setup-token`、補足 `setup-token-hint`、エラー `setup-token-error`）を追加し、未入力・不一致・未設定は
+  その欄のエラーとして 200 再描画する（値は再表示しない）。組織が既にあるときの応答（409 / 302 / 303）はトークンの有無に関係なく旧仕様のまま。
+  比較は SHA-256 後の定数時間比較。開発用のフォールバックは無く、compose・回帰スイート・プローブが専用の値を渡す（ADR-0012）。
+- 理由: 旧仕様では公開直後のインスタンスを最初にセットアップした者が管理者になる（SEC-10）。GitHub Actions からの配備で公開 URL ができるため、
+  手順の順序に頼らずに先取りを防ぐ。新しいエラーコードは足さない（ADR-0007）。
+- 影響: セットアップを行うクライアント（運用者の curl、ブラウザ）は `SETUP_TOKEN` を知っている必要がある。運用者は配備後・セットアップ前に
+  `void secret put SETUP_TOKEN` を行う（`docs/deployment.md`）。衛星クライアントはセットアップを呼ばないので影響なし。
+- AC: AC-009・AC-136 変更（正しい `SETUP_TOKEN` を提示した場合の期待値になる）。新規 AC-203。
+
 ### 2.1 既知バグ（feature-inventory §7.2）の扱いの最終決定
 
 | ID | 決定 | SC |
@@ -396,13 +408,14 @@ URL・`data-testid`・リダイレクト先・フラッシュ文言は維持す�
 | AC | 旧の期待値 | 新の期待値 | 理由 |
 |---|---|---|---|
 | AC-003 | Zod 検証失敗 → 422、`details` は `[{path,msg}]` | 同左。加えて **JSON 構文不正・空本文も 422 VALIDATION_FAILED**（`details:[{path:"",msg:"malformed JSON body"}]`, `retryable:false`）。旧は 500 INTERNAL | SC-08 |
+| AC-009 | org 無しで POST /api/v1/setup → 201、user.role=admin | org 無しで **`X-Setup-Token` が正しい** POST /api/v1/setup → 201、user.role=admin（無い・誤りは 403、AC-203） | SC-30 |
 | AC-011 | ログイン 200、Set-Cookie に `session` と `csrf`（両方 HttpOnly; Secure; SameSite=Lax; Path=/） | ログイン 200、Set-Cookie は **`session` のみ**（属性同じ）。`csrf` Cookie は発行されない | SC-02 |
 | AC-025 | logout → 204、セッション行削除、Cookie 削除ヘッダ | 204、セッション行削除、**`session`** の削除ヘッダ（`csrf` の削除ヘッダは出さなくてよい） | SC-02 |
 | AC-026 | POST /auth/logout に `X-CSRF-Token` 無し → 403 FORBIDDEN "csrf token mismatch" | `X-CSRF-Token` 無し・`Origin` 無し → **204**。`Origin: <他オリジン>`／`Origin: null`／`Sec-Fetch-Site: cross-site` → **403 FORBIDDEN**（セッションは残る） | SC-02 |
 | AC-034 | 2 鍵で `SESSION_ACTIVE_KEY_ID` 未設定 → 初回リクエストがエラー封筒で失敗 | 同条件で**セッションを扱う要求**（ログイン、Cookie 付き API、UI）が 500 INTERNAL 封筒／エラー画面で失敗。`/api/v1/health`・cron・Bearer API は動作 | SC-20 |
 | AC-072 | `?format=gherkin` → text/plain、ETag 無し、本文は §3.5 形式 | 同左。ただし複数行ステップの継続行は 6 空白で字下げ（AC-181） | SC-22 |
 | AC-095 | 更新行ごとに version+1 と history status_changed 1 件 | 同左。加えて、読み取り後に他者が変更した行は更新せず `skipped` に計上（version 逆行・履歴重複なし） | SC-15 |
-| AC-136 | S-01 POST 成功 → 303 `/login?flash=setup_complete`、確認不一致 → 200「パスワードが一致しません」 | POST 先は **`/setup?setup`**。成功 303 先は同じ。確認不一致は 200 で `/setup?setup` に再描画 | SC-04 |
+| AC-136 | S-01 POST 成功 → 303 `/login?flash=setup_complete`、確認不一致 → 200「パスワードが一致しません」 | POST 先は **`/setup?setup`**。成功 303 先は同じ（正しいセットアップトークンが必要。SC-30）。確認不一致は 200 で `/setup?setup` に再描画 | SC-04, SC-30 |
 | AC-137 | S-02 誤パスワード → 200 + login-error。6 回目 → 上限文言 | POST 先は **`/login?login`**、再描画も同 URL。文言・回数は同じ（回数は全 isolate 共有） | SC-04, SC-07 |
 | AC-139 | UI フォーム POST で `_csrf` 欠落 → 403 JSON | `_csrf` は存在しない。同一オリジン（または Origin 無し）の POST は成功。**`Origin` が他オリジン／`null`、`Sec-Fetch-Site: cross-site` → 403（Void 標準応答、JSON 封筒ではない）、副作用なし**。`/login`・`/setup` のアクションも対象 | SC-02, SC-05 |
 | AC-141 | S-07 HX-Request 有りでダイアログ断片のみ、無しでフルページ。成功 → 303 `/projects?flash=project_created` | `/projects/new` は常にフルページ（一覧 + ダイアログ）。POST 先 **`/projects/new?create`**、成功 303 先は同じ | SC-03, SC-04 |
@@ -453,6 +466,7 @@ URL・`data-testid`・リダイレクト先・フラッシュ文言は維持す�
 | AC-200 | 20 MB の本文の `POST /api/v1/auth/login`（`Content-Length` 付き・chunked とも）→ 413、封筒 `VALIDATION_FAILED`、`retryable:false`。テストケース作成の上限ぎりぎりの本文（parameters 100 KiB 等）は従来どおり 201/422。10 MiB 超の sync chunk → 413 | SC-27 |
 | AC-201 | 1 つの email に 5 つの IP から計 20 回失敗した後、別の IP からの試行は（正しいパスワードでも）429 `RATE_LIMITED` + `Retry-After`。別の email は影響なし。同時に 40 本送った失敗ログインのうちパスワードが評価されるのは 5 本以下 | SC-28 |
 | AC-202 | `current_password` 129 文字 → 422。`source_ref` 10,241 バイト → 422。bulk の id 65 文字 → 422（入力は応答に含まれない） | SC-29 |
+| AC-203 | 組織 0 件で `X-Setup-Token` 無し・誤りの `POST /api/v1/setup` → 403 `FORBIDDEN` で組織は作られない。正しい値なら 201。`/setup` で誤ったトークン → `setup-token-error` 付きで 200 再描画、組織は作られない。セットアップ後は正しいトークンでも 409 | SC-30 |
 
 #### 判断のみで期待値が変わらない AC
 - AC-065（不正 cursor → 先頭ページ）: KEEP（SC-24）。
@@ -480,6 +494,7 @@ URL・`data-testid`・リダイレクト先・フラッシュ文言は維持す�
 | R13 | `testcases-list.test.ts` | `[legacy-bug?] an unparseable cursor is silently ignored (200, first page) instead of 422` | アサーション不変（200・先頭ページ）。**タグを外し**名前を `an unparseable cursor falls back to the first page (documented)` に | SC-24 |
 | R14 | `testcases.test.ts` | `[legacy-bug?] gherkin: continuation lines of a multi-line step are not indented` | `expect(r.text).toBe('Feature: ML\n\n  Scenario: ML\n    Given line1\n      line2\n    When w\n    Then t')`。タグを外す | SC-22 |
 | R15 | `sync-drift.test.ts` | `[legacy-bug?] accept-fingerprint is recorded in history as action "status_changed" (delta drift/fingerprint)` | アサーション不変。**タグを外す**（docs/apis/testcases.md の仕様） | SC-23 |
+| R22 | `setup.test.ts`・`global-setup.ts` | （新規）`before setup, a request without / with a wrong X-Setup-Token is refused with 403 FORBIDDEN`、`after setup, the right X-Setup-Token does not reopen it` | global setup は新しいインスタンスにまず `X-Setup-Token` 無し・誤りで送り（403 を期待、組織は作られない）、続けて `TMS_SETUP_TOKEN` 付きで 201。`TMS_SETUP_TOKEN` 未設定（旧実装）なら拒否の検査は skip（2026-12-05 改善サイクル 3） | SC-30 |
 
 #### UI（`tests/regression/ui/`）
 
@@ -490,6 +505,7 @@ URL・`data-testid`・リダイレクト先・フラッシュ文言は維持す�
 | R18 | `50-responsive.spec.ts` | `[known-gap] test case list overflows horizontally at 390px` | 同上（`test case list has no horizontal overflow at 390px`） | SC-25 |
 | R19 | `50-responsive.spec.ts` | `[known-gap] test case detail overflows horizontally at 390px` | 同上 | SC-25 |
 | R20 | `50-responsive.spec.ts` | `[known-gap] admin users overflows horizontally at 390px` | 同上（`KNOWN_GAPS` は空集合になる） | SC-25 |
+| R21 | `00-setup.spec.ts` | `fresh instance: every page redirects to /setup` ほか 2 件 | 要素一覧に `setup-token` を追加。JS 無効の検証テストで `setup-token-error` が空でないこと、JS 有効の成功テストで `setup-token` に `TMS_SETUP_TOKEN` を入力。新規テスト「誤ったトークンでは組織が作られない」を追加（2026-12-05 改善サイクル 3） | SC-30 |
 
 #### ヘルパと README（テストではないが変更必須）
 - `ui/helpers/api.ts` の `csrfOf()` は `csrf` Cookie が無いと例外を投げ、**全 UI シード処理が失敗する**。`authHeaders()` で `csrf` Cookie がある場合だけ `x-csrf-token` を付けるよう変更（旧アプリでも新アプリでも通る）。`10-journey.spec.ts` などの「establish csrf cookie」コメントは不要になる（処理は無害）。

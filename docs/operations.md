@@ -124,3 +124,25 @@ CREATE INDEX ix_tc_tags ON test_cases(project_id, tags_generated);
 | 生存確認 | `GET /api/v1/health`（認証・DB・署名鍵に依存しない） |
 | 容量 | `maintenance_run.table_counts`、Cloudflare ダッシュボードの D1 |
 | レート制限の DO 障害 | `rate_limiter_unavailable`（fail-open で要求は通っている） |
+
+### 7.1 ログの保持と個人情報
+
+- **保持期間**: アプリログは Cloudflare の Workers Logs に入る。Cloudflare の文書（2026-12 時点で参照）では保持は **Workers Free 3 日 / Workers Paid 7 日**。
+  2026-12-01 から Workers Logs は Cloudflare Observability の料金体系に移るとされているので、契約プランの実際の保持期間はダッシュボードで確認する。
+  `void.config.ts` に observability の設定は書いていない。Workers Logs が有効かどうかは初回デプロイ後にダッシュボード（Worker → Observability）で確認する【未検証】。
+  これより長く残したい場合は Logpush などで外部に転送し、転送先の保持期間を別途決める（現時点では転送しない）。`npx void project logs` はライブ tail で、保存はしない。
+- **ログに出さないもの**: トークン平文・パスワード・署名鍵・Cookie・要求本文・クエリ文字列。例外は `errorFields()` で整形し、
+  Drizzle のバインド値（メール・ハッシュ・本文）は出さない（C3-03、[architecture.md §4.7](architecture.md#47-ログ)）。
+- **`auth_failure` の調査**（C3-04）: 行には生のメールではなく `email_hash`、IP ではなく `ip_prefix`（IPv4 /24・IPv6 /48）が入る。
+  あるアカウントへの失敗を探すには、運用者が控えている有効な署名鍵（`SESSION_SIGNING_KEYS` の `SESSION_ACTIVE_KEY_ID` の secret）で同じ値を計算し、ログを `email_hash` で検索する:
+
+  ```sh
+  read -rs SECRET && export SECRET   # 有効な署名鍵の secret（表示されない）
+  EMAIL='alice@example.com' node -e '
+    const c = require("crypto");
+    const sub = c.createHmac("sha256", process.env.SECRET).update("tms:log-email-pseudonym:v1").digest("hex");
+    console.log(c.createHmac("sha256", sub).update(process.env.EMAIL.trim().toLowerCase()).digest("hex").slice(0, 16));'
+  ```
+
+  有効な鍵を切り替える（ローテーション）と、同じメールでも以後の `email_hash` は変わる。古い行の照合には当時の鍵を使う。
+

@@ -11,6 +11,9 @@ export const SETUP_MSG = {
   passwordMismatch: 'パスワードが一致しません',
   displayNameRequired: '表示名を入力してください',
   displayNameTooLong: '表示名は100文字以内で入力してください',
+  tokenRequired: 'セットアップトークンを入力してください',
+  tokenInvalid: 'セットアップトークンが正しくありません',
+  tokenNotConfigured: 'サーバに SETUP_TOKEN が設定されていないため、セットアップできません。運用者に連絡してください',
 } as const;
 
 export const PROJECT_MSG = {

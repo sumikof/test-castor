@@ -56,6 +56,7 @@ Requirements and knobs:
 | `TMS_BASE_URL` | required. Base URL of the server under test. |
 | fresh instance | **Each suite needs its own never-set-up instance** (empty DB). The UI suite drives `/setup` through the browser. The API global setup tolerates an already-set-up instance (409) only if the admin credentials below can log in. |
 | `TMS_ADMIN_EMAIL` / `TMS_ADMIN_PASSWORD` | override the bootstrap admin (default `regression-admin@example.com` / `Regression-Pass-1`). |
+| `TMS_SETUP_TOKEN` | the target's `SETUP_TOKEN` (ADR-0012, SC-30). `run.sh` sets it for the server and the suites. Sent as `X-Setup-Token` (API) / typed into `setup-token` (UI). When set, the API global setup first checks that setup without / with a wrong token is 403 and the UI suite that a wrong token creates nothing. Leave it **unset** for the legacy implementation (those checks are then skipped; the UI `setup-token` field does not exist there). |
 | `TMS_EXPECT_COMMIT_WINDOWING=0` | set if the new implementation commits >500 refs in one call (then a 200 instead of the 202 `{status:'in_progress', more:true}` is accepted). Default: windowing is expected (legacy behavior). |
 | `PW_CHROMIUM_PATH` | optional explicit Chromium executable for Playwright. |
 

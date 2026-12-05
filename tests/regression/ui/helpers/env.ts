@@ -7,6 +7,8 @@ export const ADMIN = {
   displayName: 'Regression Admin',
   organizationName: 'Regression Org',
 };
+/** Initial-setup secret typed into /setup (SETUP_TOKEN on the server, ADR-0012); run.sh sets it. */
+export const SETUP_TOKEN = process.env.TMS_SETUP_TOKEN ?? '';
 export const ADMIN_STATE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '.tmp', 'admin-state.json');
 
 let n = 0;

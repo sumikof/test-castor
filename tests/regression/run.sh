@@ -33,6 +33,9 @@ if [ ! -d "$HERE/node_modules" ]; then
   (cd "$HERE" && npm install --no-audit --no-fund >/dev/null)
 fi
 
+# Initial-setup secret (SETUP_TOKEN, ADR-0012): the server requires it, the suites present it.
+export TMS_SETUP_TOKEN="${TMS_SETUP_TOKEN:-regression-setup-token-0123456789abcdef}"
+
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tms-regression.XXXXXX")"
 SERVER_PID=""
 # The dev server records its persist directory in .void/local-d1.json, which `void db` commands
@@ -57,6 +60,7 @@ start_server() { # $1 = label
     cd "$REPO"
     VITE_HOST=127.0.0.1 VITE_PORT="$port" VOID_PERSIST_TO="$TMP/$label.state" \
       SESSION_SIGNING_KEYS='{"regkey":"regression-signing-key-0123456789abcdef"}' \
+      SETUP_TOKEN="$TMS_SETUP_TOKEN" \
       exec setsid npx vite dev
   ) >"$log" 2>&1 &
   SERVER_PID=$!

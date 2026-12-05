@@ -12,6 +12,17 @@ export default function SetupPage({ values }: Props) {
         <h1 data-testid="setup-title">TMS セットアップ</h1>
         <ValidatedForm action="?setup" testId="setup-form">
           <TextField
+            id="setup-token"
+            name="setup_token"
+            type="password"
+            label="セットアップトークン"
+            autoComplete="off"
+            required
+            error={errors.setup_token}
+            rules={{ required: MSG.tokenRequired }}
+            hint={{ testId: 'setup-token-hint', text: '運用者がサーバの SETUP_TOKEN に設定した値' }}
+          />
+          <TextField
             id="setup-org-name"
             name="organization_name"
             label="組織名"

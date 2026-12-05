@@ -19,6 +19,10 @@ export const envSchema = {
   SESSION_SIGNING_KEYS: string().optional(),
   // Required when SESSION_SIGNING_KEYS holds more than one key.
   SESSION_ACTIVE_KEY_ID: string().optional(),
+  // One-time initial setup secret (C3-01, ADR-0012): `/setup` and POST /api/v1/setup refuse unless
+  // the request presents this value. Optional here for the same Void 1.13 dev bug; fail-closed at
+  // runtime (src/server/config.ts `getSetupToken`): unset or shorter than 32 bytes = setup refused.
+  SETUP_TOKEN: string().optional(),
   SESSION_TTL_MS: positiveNumber(7 * DAY_MS),
   PBKDF2_ITERATIONS: positiveNumber(600_000),
   LOGIN_RATE_LIMIT_WINDOW_MS: positiveNumber(900_000),

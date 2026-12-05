@@ -134,6 +134,14 @@ role は `viewer < editor < admin` の順序。トークンには role が無く
 | 衛星トークン | `POST …/sync/start|chunk|commit`、自プロジェクトの参照系 GET（テストケース・履歴・diff・identities・observations・sync/status） | テストケースの変更・トークン管理・プロジェクト / ユーザー管理（403）、他プロジェクト（403 `CROSS_TENANT`） |
 | UI ユーザー | role に応じた操作 | 他組織（404）、role 超過（403） |
 
+### 初期セットアップの秘密（ADR-0012、SC-30）
+
+- 組織 0 件の間、`POST /api/v1/setup` は `X-Setup-Token`、`/setup` はフォーム欄 `setup_token` に Worker secret `SETUP_TOKEN` と同じ値を要求する。
+  無い・不一致・サーバ側未設定（未設定・空白・32 バイト未満）は API が 403 `FORBIDDEN`、ページはその欄のエラーで 200 再描画。組織は作られない。
+- 照合は `src/server/setup.ts` の `verifySetupToken()`: 両方を SHA-256 にしてから定数時間比較（長さを漏らさない）、前後の空白は無視。
+- 開発用のフォールバックは無い（dev サーバでも fail-closed）。compose・回帰スイート・プローブがローカル専用の値を渡す。
+- 組織ができた後はトークンを見ない（409 / `/login` へ）。secret はセットアップ後に削除してよい。SEC-10（セットアップの先取り）への対策。
+
 ### テナント境界
 
 - 組織（`organizations`）が第一級のテナント境界。プロジェクトは必ず組織に属し、API・ページの全リソースは `/projects/:pid/...` の下にある（フラットな ID パスは無い）。
@@ -161,7 +169,10 @@ role は `viewer < editor < admin` の順序。トークンには role が無く
 - DO に届かない場合は **fail-open**（要求を許可し `rate_limiter_unavailable` をログに出す）。PBKDF2 のコストが総当たりを遅くする。
 - IP は `cf-connecting-ip`（無ければ `local`）。
 - 代償: 第三者が 20 回失敗させると、対象アカウントは 15 分間ログインできない。
-- ログイン失敗は `{"level":"warn","msg":"auth_failure","request_id":…,"email":…,"ip":…,"at":…}` を `console.warn` に出す（永続の監査表は無い。Workers Logs で監査する）。
+- ログイン失敗は `{"level":"warn","msg":"auth_failure","request_id":…,"email_hash":…,"ip_prefix":…,"at":…}` を `console.warn` に出す（永続の監査表は無い。Workers Logs で監査する）。
+  生のメール・完全な IP は出さない（C3-04）: `email_hash` は有効な署名鍵から導いた鍵での HMAC-SHA256 の先頭 16 hex（`src/server/auth/login.ts` `pseudonymizeEmail`。
+  大文字小文字・前後空白を無視し、同じメールは同じ値。メール欄に誤って入れたパスワードも読めない）、`ip_prefix` は IPv4 /24・IPv6 /48（`src/domain/ip.ts`）。
+  調査手順と保持期間は [operations.md §7.1](operations.md#71-ログの保持と個人情報)。
 
 ---
 

@@ -3,7 +3,7 @@ import type { ApiTokenRow } from '@schema';
 import { and, db, eq, isNull, lte, or } from 'void/db';
 import { hashApiToken, newApiToken } from './auth/api-token';
 import { now } from './clock';
-import { log } from './log';
+import { errorFields, log } from './log';
 
 /** An authenticated API token: bound to one project (and through it to one organization). */
 export interface TokenPrincipal {
@@ -101,7 +101,7 @@ export async function touchTokenLastUsed(tokenId: string): Promise<void> {
     }
     lastTouchSent.set(tokenId, at);
   } catch (error) {
-    log('warn', 'token_last_used_update_failed', { detail: String(error) });
+    log('warn', 'token_last_used_update_failed', { error: errorFields(error) });
   }
 }
 

@@ -2,8 +2,8 @@
 # Black-box security probes for the Void implementation (docs/quality/security-assessment.md).
 #
 #   tests/security/probe.sh                    # starts its own fresh `vite dev` (temp D1), runs, stops
-#   TMS_BASE_URL=http://127.0.0.1:5173 tests/security/probe.sh   # against a running FRESH instance
-#                                                                 # (POST /api/v1/setup must still be open)
+#   TMS_BASE_URL=http://127.0.0.1:5173 TMS_SETUP_TOKEN=<its SETUP_TOKEN> tests/security/probe.sh
+#                                         # against a running FRESH instance (not set up yet)
 #
 # Each probe prints PASS / FAIL with the SEC-xx id of the finding it guards. Exit code = number of
 # FAILs. All findings probed here are fixed (docs/quality/security-assessment.md "Remediation"), so
@@ -16,6 +16,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 if [ -d /opt/node24/bin ]; then export PATH="/opt/node24/bin:$PATH"; fi
 
+# Initial-setup secret of the instance under test (SETUP_TOKEN, ADR-0012).
+TMS_SETUP_TOKEN="${TMS_SETUP_TOKEN:-security-probe-setup-token-0123456789abcdef}"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tms-security.XXXXXX")"
 SERVER_PID=""
 LOCAL_D1_STATE="$REPO/.void/local-d1.json"
@@ -38,6 +40,7 @@ if [ -z "${TMS_BASE_URL:-}" ]; then
     cd "$REPO"
     VITE_HOST=127.0.0.1 VITE_PORT="$PORT" VOID_PERSIST_TO="$TMP/state" \
       SESSION_SIGNING_KEYS='{"probe":"security-probe-signing-key-0123456789abcdef"}' \
+      SETUP_TOKEN="$TMS_SETUP_TOKEN" \
       exec setsid npx vite dev
   ) >"$TMP/server.log" 2>&1 &
   SERVER_PID=$!
@@ -70,9 +73,21 @@ body_code() {
   echo "$c"
 }
 
-# --- fixture: setup + admin session ---------------------------------------------------------------
-code -XPOST "$B/api/v1/setup" -H "$J" \
-  -d '{"organization_name":"Probe","admin_email":"probe@example.test","admin_password":"Probe-Passw0rd","admin_display_name":"Probe"}' >/dev/null
+# --- initial setup secret (C3-01 / SEC-10) + fixture: setup + admin session --------------------------
+SETUP_JSON='{"organization_name":"Probe","admin_email":"probe@example.test","admin_password":"Probe-Passw0rd","admin_display_name":"Probe"}'
+c="$(code -XPOST "$B/api/v1/setup" -H "$J" -d "$SETUP_JSON")"
+[ "$c" = "403" ] && grep -q '"code":"FORBIDDEN"' "$TMP/body" && pass "SEC-10 setup without X-Setup-Token refused (403 FORBIDDEN)" \
+  || fail "SEC-10 setup without X-Setup-Token" "got $c: $(head -c 200 "$TMP/body")"
+c="$(code -XPOST "$B/api/v1/setup" -H "$J" -H "X-Setup-Token: ${TMS_SETUP_TOKEN}x" -d "$SETUP_JSON")"
+[ "$c" = "403" ] && pass "SEC-10 setup with a wrong X-Setup-Token refused (403)" || fail "SEC-10 setup with a wrong token" "got $c"
+c="$(code -XPOST "$B/setup?setup" -H "Origin: $B" -H 'content-type: application/x-www-form-urlencoded' \
+  --data-urlencode "setup_token=${TMS_SETUP_TOKEN}x" --data-urlencode 'organization_name=Probe' \
+  --data-urlencode 'admin_email=page-probe@example.test' --data-urlencode 'admin_password=Probe-Passw0rd' \
+  --data-urlencode 'admin_password_confirm=Probe-Passw0rd' --data-urlencode 'admin_display_name=Probe')"
+c2="$(curl -s -o /dev/null -w '%{redirect_url}' "$B/")"
+[ "$c" = "200" ] && [ "${c2%/setup}" != "$c2" ] && pass "SEC-10 setup page with a wrong token re-renders (200) and sets nothing up" \
+  || fail "SEC-10 setup page with a wrong token" "action $c, then / → $c2"
+code -XPOST "$B/api/v1/setup" -H "$J" -H "X-Setup-Token: $TMS_SETUP_TOKEN" -d "$SETUP_JSON" >/dev/null
 c="$(code -c "$TMP/admin.jar" -XPOST "$B/api/v1/auth/login" -H "$J" -H 'cf-connecting-ip: 192.0.2.1' \
   -d '{"email":"probe@example.test","password":"Probe-Passw0rd"}')"
 if [ "$c" != "200" ]; then echo "fixture login failed ($c): $(cat "$TMP/body" 2>/dev/null)"; [ -f "$TMP/server.log" ] && tail -20 "$TMP/server.log"; exit 99; fi

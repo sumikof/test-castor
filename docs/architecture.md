@@ -86,6 +86,9 @@ src/server/rate-limit.ts ──RPC──▶ durable-objects/rate-limiter.ts（bi
 クライアントに配信されるコード（`pages/*.tsx` と `src/ui/**` のうち `server/` 以外）は `src/server/**`・`void/db`・`void/env` を import せず、
 `src/schemas/` からは zod を含まないモジュール（`limit-values.ts`・`enums.ts`）だけを import する（zod がブラウザのバンドルに入るため）。
 この規則は `oxlint.config.ts` の `no-restricted-imports`（対象 `pages/**/*.tsx`・`src/ui/**`（`src/ui/server/**` を除く）・`src/domain/**`、`import type` は可）が `npm run lint` で強制する（C2-04）。
+C3-07 で対象を広げた: クライアントコードはページ自身の `./x.server`（ローダ・アクション）・`@schema`（Drizzle スキーマ）・`drizzle-orm` も値で import できない。
+`src/domain/**` はさらに `void`・`void/*`・`@void/*` を、`src/schemas/**` は `void`・`@void/*`・`void/db`・`void/env`・`@schema`・`drizzle-orm`・サーバモジュールを import できない（zod は可）。
+`console.*` は `src/server/log.ts` 以外では `no-console` が lint エラーにする（C3-08。ログは `log()` だけで出す）。
 
 ## 4. 横断方針
 
@@ -132,6 +135,8 @@ D1 固有の制約に対する実装規約（`tests/db/d1-patterns.test.ts` が�
 - `src/server/config.ts` の `getConfig()` が数値設定を、`getSigningKeys()` が `SESSION_SIGNING_KEYS` / `SESSION_ACTIVE_KEY_ID` を返す。
   署名鍵は最初に使う時に解析・検証し（JSON オブジェクト、secret は 32 バイト以上、数字だけの鍵 ID 禁止、複数鍵なら active 必須）、不正・未設定なら `ConfigError`（fail-closed）。
 - `SESSION_SIGNING_KEYS` は `env.ts` で optional 宣言になっている（Void 1.13 の dev の不具合回避。ADR-0001）。そのため `void deploy` は未設定を検出しない — 本番では必ず secret を設定する（[deployment.md](deployment.md)）。
+- `getSetupToken()` が初期セットアップの秘密 `SETUP_TOKEN` を返す（未設定・32 バイト未満は `null` = セットアップ拒否。fail-closed、開発用フォールバックなし）。
+  照合は `src/server/setup.ts` の `verifySetupToken()`（SHA-256 後の定数時間比較）で、API とページが共有する（ADR-0012）。同じく optional 宣言。
 
 ### 4.6 セキュリティヘッダ・キャッシュ
 - `void.config.ts` の `routing.headers` が全応答に `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` を付ける。
@@ -140,10 +145,14 @@ D1 固有の制約に対する実装規約（`tests/db/d1-patterns.test.ts` が�
 
 ### 4.7 ログ
 アプリのログはすべて `src/server/log.ts` の `log(level, msg, fields)` で出す: JSON 1 行 `{"level","msg","request_id",…fields}` を `console.log` / `warn` / `error` に出す（Workers Logs で収集）。
-`msg` はイベント名、`request_id` は要求の `cf-ray` ヘッダ（無ければ乱数 UUID。cron は実行ごとの乱数）で、`middleware/00.request-context.ts` が AsyncLocalStorage で要求全体に付ける（C2-07）。
-イベント: `maintenance_run`（cron の結果）、`auth_failure`（ログイン失敗。email・IP 付き）、`api_unhandled_error`（API の 500 の原因）、`page_unhandled_error`（ページの 500。1 要求 1 行）、
+`msg` はイベント名、`request_id` は要求の `cf-ray` ヘッダ（無い、または 128 文字超・`[0-9A-Za-z-]` 以外を含むなら乱数 UUID。C3-05。cron は実行ごとの乱数）で、`middleware/00.request-context.ts` が AsyncLocalStorage で要求全体に付ける（C2-07）。
+イベント: `maintenance_run`（cron の結果）、`auth_failure`（ログイン失敗。メールの擬似 ID `email_hash` と丸めた IP `ip_prefix`。C3-04）、`api_unhandled_error`（API の 500 の原因）、`page_unhandled_error`（ページの 500。1 要求 1 行）、
 `rate_limiter_unavailable`（DO 呼び出し失敗。fail-open した）、`token_last_used_update_failed`。トークン平文・パスワード・署名鍵・Cookie・要求本文・クエリ文字列はログに出さない。
 ページの GET ローダーの例外は Void のエラーバウンダリがページハンドラ内で描画する（例外そのものは Void が `console.error` に出す）ため、`page_unhandled_error` は method・path・status だけを持つ。例外がミドルウェアまで届いた場合（アクションなど）は `error`（name・message・stack）も付く。
+例外は `errorFields()` で整形する（C3-03）: name・message（500 文字まで）・stack のフレーム・直接の cause の name と message だけ。
+Drizzle の `DrizzleQueryError` は message に `params: <バインド値>` を含むので、message と stack の先頭行を `Failed query: <SQL>`（プレースホルダのみ）に置き換え、
+バインド値（メール・パスワードハッシュ・セッション ID・本文）は出さない。D1 の理由（例 `UNIQUE constraint failed: users.organization_id, users.email`）は `cause` に残る。
+ただし Void 自身が `console.error` に出す GET ローダーの例外（上記）はこの整形を通らない。
 
 ## 5. リクエスト処理とミドルウェア順序
 

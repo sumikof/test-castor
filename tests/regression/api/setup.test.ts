@@ -1,10 +1,37 @@
 // Initial setup (docs/apis/setup.md). The first, successful call is made by api/global-setup.ts.
 import { describe, it, expect, inject } from 'vitest';
 import { Client } from './helpers/http';
-import { ADMIN } from './helpers/env';
+import type { Res } from './helpers/http';
+import type { RawResponse } from './global-setup';
+import { ADMIN, SETUP_TOKEN } from './helpers/env';
 import { expectError, expectShape, UUID_RE } from './helpers/shape';
 
+function asRes(raw: RawResponse): Res {
+  return { status: raw.status, headers: new Headers({ 'content-type': raw.contentType }), text: raw.text, body: raw.body };
+}
+
 describe('POST /api/v1/setup', () => {
+  // C3-01 / ADR-0012: sent by api/global-setup.ts on the fresh instance, before the successful setup.
+  it('before setup, a request without X-Setup-Token is refused with 403 FORBIDDEN', (ctx) => {
+    const refusals = inject('setupRefusals');
+    // Skip only for a target without the secret, or one that was set up before the run (then even the
+    // first, token-less request is answered 409). A 201 here means setup was taken over: fail.
+    if (refusals === null || refusals.missing.status === 409) {
+      ctx.skip();
+      return;
+    }
+    expectError(asRes(refusals.missing), 403, 'FORBIDDEN', { retryable: false, details: false });
+  });
+
+  it('before setup, a request with a wrong X-Setup-Token is refused with 403 FORBIDDEN', (ctx) => {
+    const refusals = inject('setupRefusals');
+    if (refusals === null || refusals.missing.status === 409) {
+      ctx.skip();
+      return;
+    }
+    expectError(asRes(refusals.wrong), 403, 'FORBIDDEN', { retryable: false, details: false });
+  });
+
   it('first setup returned 201 with organization + admin user (no secrets)', (ctx) => {
     const res = inject('setupResponse');
     if (res.status === 409) {
@@ -32,6 +59,25 @@ describe('POST /api/v1/setup', () => {
       admin_password: 'another-password-1',
       admin_display_name: 'Another',
     });
+    expectError(r, 409, 'SETUP_ALREADY_COMPLETE', { retryable: false });
+  });
+
+  it('after setup, the right X-Setup-Token does not reopen it (409 SETUP_ALREADY_COMPLETE)', async (ctx) => {
+    if (SETUP_TOKEN === undefined) {
+      ctx.skip();
+      return;
+    }
+    const c = new Client();
+    const r = await c.post(
+      '/api/v1/setup',
+      {
+        organization_name: 'Token Org',
+        admin_email: 'token-admin@example.com',
+        admin_password: 'token-password-1',
+        admin_display_name: 'Token',
+      },
+      { headers: { 'x-setup-token': SETUP_TOKEN } },
+    );
     expectError(r, 409, 'SETUP_ALREADY_COMPLETE', { retryable: false });
   });
 
