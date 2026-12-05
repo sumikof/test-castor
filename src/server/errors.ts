@@ -1,0 +1,48 @@
+import { ERROR_DEFINITIONS } from '../schemas/errors';
+import type { ErrorCode, ErrorEnvelope, ErrorStatus } from '../schemas/errors';
+
+export interface ApiErrorOptions {
+  /** Extra response headers, e.g. `Retry-After` for RATE_LIMITED. */
+  headers?: Record<string, string>;
+}
+
+/**
+ * The only error type API code throws for an expected failure. Status and retryable come from the
+ * ERROR_DEFINITIONS table. `getResponse()` (the HTTPException protocol) makes Void's error handler
+ * answer with the envelope directly, without logging an expected 4xx as a server error;
+ * middleware/02.api-errors.ts produces the same envelope for anything that escapes as an exception.
+ */
+export class ApiError extends Error {
+  readonly code: ErrorCode;
+  readonly status: ErrorStatus;
+  readonly retryable: boolean;
+  readonly details: unknown;
+  readonly headers: Record<string, string>;
+
+  constructor(code: ErrorCode, message: string, details?: unknown, options: ApiErrorOptions = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = ERROR_DEFINITIONS[code].status;
+    this.retryable = ERROR_DEFINITIONS[code].retryable;
+    this.details = details;
+    this.headers = options.headers ?? {};
+  }
+
+  getResponse(): Response {
+    return Response.json(toErrorEnvelope(this), { status: this.status, headers: this.headers });
+  }
+}
+
+/** Envelope for an ApiError. `details` is left out entirely (not `null`) when undefined. */
+export function toErrorEnvelope(error: ApiError): ErrorEnvelope {
+  if (error.details === undefined) {
+    return { error: { code: error.code, message: error.message, retryable: error.retryable } };
+  }
+  return { error: { code: error.code, message: error.message, details: error.details, retryable: error.retryable } };
+}
+
+/** Envelope for any unexpected failure. The real error is only logged, never returned. */
+export const INTERNAL_ERROR_ENVELOPE: ErrorEnvelope = {
+  error: { code: 'INTERNAL', message: 'internal error', retryable: true },
+};
