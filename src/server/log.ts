@@ -37,7 +37,65 @@ export function log(level: LogLevel, msg: string, fields: LogFields = {}): void 
   }
 }
 
-/** Error details for a log line: name, message and stack only (no `cause` chains or attached data). */
-export function errorFields(error: unknown): { name: string; message: string; stack?: string } | string {
-  return error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : String(error);
+/** Longest error message kept in a log line; longer ones are cut (bounded lines, less incidental data). */
+const MAX_ERROR_MESSAGE = 500;
+
+export type ErrorLogFields = {
+  name: string;
+  message: string;
+  stack?: string;
+  /** Name and message of the direct cause (e.g. the D1 error behind a failed query), sanitized the same way. */
+  cause?: { name: string; message: string };
+};
+
+/**
+ * Drizzle's DrizzleQueryError: message `Failed query: <sql>\nparams: <bound values>` plus `query` and
+ * `params` properties (node_modules/drizzle-orm/errors.js). Detected structurally so this module does
+ * not depend on drizzle-orm (and still works if several copies are installed).
+ */
+function isQueryError(error: Error): error is Error & { query: string; params: unknown } {
+  return 'query' in error && typeof error.query === 'string' && 'params' in error;
+}
+
+function truncate(text: string): string {
+  return text.length > MAX_ERROR_MESSAGE ? `${text.slice(0, MAX_ERROR_MESSAGE)}…` : text;
+}
+
+/** Message that is safe to log: a failed query keeps its SQL (placeholders only) and drops the bound values. */
+function safeMessage(error: Error): string {
+  return truncate(isQueryError(error) ? `Failed query: ${error.query}` : error.message);
+}
+
+/**
+ * Stack frames only, headed by `name: <safe message>`. The original first line(s) repeat the message,
+ * which for a failed query contains the bound values.
+ */
+function safeStack(error: Error, message: string): string | undefined {
+  if (error.stack === undefined) {
+    return undefined;
+  }
+  const frames = error.stack.split('\n').filter((line) => /^\s+at /.test(line));
+  return [`${error.name}: ${message}`, ...frames].join('\n');
+}
+
+/**
+ * Error details for a log line (C3-03): name, message, stack frames and the direct cause's name and
+ * message. Bound query parameters (emails, password hashes, session ids, test case bodies) never
+ * appear: for a DrizzleQueryError only the SQL text is kept, also in the stack header. Messages are
+ * cut at 500 characters. Other attached data (`params`, nested causes, custom properties) is dropped.
+ */
+export function errorFields(error: unknown): ErrorLogFields | string {
+  if (!(error instanceof Error)) {
+    return truncate(String(error));
+  }
+  const message = safeMessage(error);
+  const fields: ErrorLogFields = { name: error.name, message };
+  const stack = safeStack(error, message);
+  if (stack !== undefined) {
+    fields.stack = stack;
+  }
+  if (error.cause instanceof Error) {
+    fields.cause = { name: error.cause.name, message: safeMessage(error.cause) };
+  }
+  return fields;
 }

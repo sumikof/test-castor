@@ -146,6 +146,10 @@ D1 固有の制約に対する実装規約（`tests/db/d1-patterns.test.ts` が�
 イベント: `maintenance_run`（cron の結果）、`auth_failure`（ログイン失敗。email・IP 付き）、`api_unhandled_error`（API の 500 の原因）、`page_unhandled_error`（ページの 500。1 要求 1 行）、
 `rate_limiter_unavailable`（DO 呼び出し失敗。fail-open した）、`token_last_used_update_failed`。トークン平文・パスワード・署名鍵・Cookie・要求本文・クエリ文字列はログに出さない。
 ページの GET ローダーの例外は Void のエラーバウンダリがページハンドラ内で描画する（例外そのものは Void が `console.error` に出す）ため、`page_unhandled_error` は method・path・status だけを持つ。例外がミドルウェアまで届いた場合（アクションなど）は `error`（name・message・stack）も付く。
+例外は `errorFields()` で整形する（C3-03）: name・message（500 文字まで）・stack のフレーム・直接の cause の name と message だけ。
+Drizzle の `DrizzleQueryError` は message に `params: <バインド値>` を含むので、message と stack の先頭行を `Failed query: <SQL>`（プレースホルダのみ）に置き換え、
+バインド値（メール・パスワードハッシュ・セッション ID・本文）は出さない。D1 の理由（例 `UNIQUE constraint failed: users.organization_id, users.email`）は `cause` に残る。
+ただし Void 自身が `console.error` に出す GET ローダーの例外（上記）はこの整形を通らない。
 
 ## 5. リクエスト処理とミドルウェア順序
 
