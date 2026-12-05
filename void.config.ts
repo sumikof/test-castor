@@ -21,9 +21,11 @@ export default defineConfig({
   cloudflare: {
     name: 'tms-web-service',
     // Traffic is declared here, not in the dashboard: from the second deploy on, `void deploy` refuses
-    // to republish a Worker whose workers.dev / preview URL settings it does not own. Production is
-    // served on workers.dev. Per-version preview URLs stay off: they would expose older or untested
-    // versions with the production D1 and secrets (docs/deployment.md §9.1).
+    // to republish a Worker unless routes, workers_dev and preview_urls are all declared (an omitted
+    // one means "keep what the dashboard has", which it cannot read back). Production is served on
+    // workers.dev only, with no routes or custom domains. Per-version preview URLs stay off: they
+    // would expose older or untested versions with the production D1 and secrets (docs/deployment.md §9.1).
+    routes: [],
     workers_dev: true,
     preview_urls: false,
     d1_databases: [
