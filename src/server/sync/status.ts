@@ -2,7 +2,7 @@
 import { testCases } from '@schema';
 import { and, db, eq, ne, sql } from 'void/db';
 
-export interface SyncOriginSummary {
+interface SyncOriginSummary {
   origin: string;
   lastCommittedAt: number;
   lastSummary: { created: number; changed: number; staled: number };

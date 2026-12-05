@@ -107,7 +107,7 @@ export function buildGherkinLines(tc: GherkinInput): GherkinLines {
 }
 
 /** Table lines aligned by display width, e.g. `      | a | b | expected |`. */
-export function renderExamplesTable(table: ExamplesTable): Array<string> {
+function renderExamplesTable(table: ExamplesTable): Array<string> {
   const all = [table.header, ...table.rows];
   const widths = table.header.map((_, i) => Math.max(...all.map((row) => displayWidth(row[i] ?? ''))));
   return all.map((row) => `      | ${row.map((cell, i) => padDisplay(cell, widths[i] ?? 0)).join(' | ')} |`);

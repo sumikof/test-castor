@@ -7,7 +7,7 @@ import { chunk, maxRowsPerInsert, maxRowsPerStatement } from '../db-utils';
 import { loadSyncSession, touchSyncSession } from './sessions';
 import type { SessionGoneReason } from './sessions';
 
-export interface ChunkReceipt {
+interface ChunkReceipt {
   externalRef: string;
   /** `inserted`: the fingerprint differs from the latest one (a change point was recorded). */
   outcome: 'inserted' | 'duplicate';

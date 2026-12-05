@@ -7,5 +7,3 @@ declare module '../server/auth/request-context' {
     flash?: Flash | null;
   }
 }
-
-export type { Flash };

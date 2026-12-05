@@ -4,7 +4,7 @@ import type { Category, Ownership, Status } from '../schemas/enums';
 import { LIMITS } from '../schemas/limit-values';
 
 /** Default page size of the UI list (the API default is larger). */
-export const LIST_PAGE_SIZE = 20;
+const LIST_PAGE_SIZE = 20;
 
 export interface ListFilters {
   status?: Status;

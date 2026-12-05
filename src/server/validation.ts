@@ -4,7 +4,7 @@ import type { ValidationIssue } from '../schemas/errors';
 import { ApiError } from './errors';
 
 /** Zod issues in the legacy `details` format: `[{ path: "a.b.0", msg }]`. */
-export function toValidationIssues(issues: ReadonlyArray<z.core.$ZodIssue>): Array<ValidationIssue> {
+function toValidationIssues(issues: ReadonlyArray<z.core.$ZodIssue>): Array<ValidationIssue> {
   return issues.map((issue) => ({ path: issue.path.map(String).join('.'), msg: issue.message }));
 }
 

@@ -16,7 +16,7 @@ import type { FrameProject } from './frame';
 import { PageFrame, useCapabilities } from './frame';
 import { replayEarlyChange, useHydrated } from './hydrated';
 
-export interface TestCaseListItem {
+interface TestCaseListItem {
   id: string;
   title: string;
   target: string | null;
@@ -28,7 +28,7 @@ export interface TestCaseListItem {
   updatedAt: number;
 }
 
-export interface SyncSummary {
+interface SyncSummary {
   origins: Array<{ origin: string; lastCommittedAt: number; created: number; changed: number; staled: number }>;
   drift: number;
   stale: number;

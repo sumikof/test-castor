@@ -11,7 +11,7 @@ import * as schema from '../../db/schema';
 
 const MIGRATIONS_DIR = fileURLToPath(new URL('../../db/migrations', import.meta.url));
 
-export type TestDrizzle = DrizzleD1Database<typeof schema>;
+type TestDrizzle = DrizzleD1Database<typeof schema>;
 
 export interface TestDatabase {
   /** Drizzle client with the app schema (what `db` from `void/db` resolves to in DB tests). */
@@ -22,7 +22,7 @@ export interface TestDatabase {
 }
 
 /** SQL statements of every migration file, in file-name order (drizzle-kit breakpoints split them). */
-export function migrationStatements(): Array<string> {
+function migrationStatements(): Array<string> {
   return readdirSync(MIGRATIONS_DIR)
     .filter((name) => name.endsWith('.sql'))
     .sort()

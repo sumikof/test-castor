@@ -33,7 +33,7 @@ export function emptyFormValues(): TestCaseFormValues {
 
 const cellText = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v ?? null));
 
-export function paramRowText(row: ParamRow): ParamRowText {
+function paramRowText(row: ParamRow): ParamRowText {
   return { name: row.name ?? '', inputs: cellText(row.inputs), expected: cellText(row.expected) };
 }
 

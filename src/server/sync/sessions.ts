@@ -10,7 +10,7 @@ import { ApiError } from '../errors';
 /** Every chunk/commit moves `expires_at` to now + 10 minutes. */
 export const SYNC_SESSION_SLIDING_MS = 10 * 60_000;
 
-export interface StartedSyncSession {
+interface StartedSyncSession {
   token: string;
   expiresAt: number;
 }

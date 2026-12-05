@@ -70,7 +70,7 @@ export interface Identity {
 }
 
 /** The observed scenario as the satellite sent it (`title` is not exposed). */
-export interface ObservedScenario extends Scenario {
+interface ObservedScenario extends Scenario {
   parameters: NonNullable<Scenario['parameters']>;
   source_ref: JsonObject;
   schema_version: string;
@@ -140,7 +140,7 @@ function encodeNullableJson(value: unknown): string | null {
   return value === null ? null : JSON.stringify(value);
 }
 
-export function toTestCase(row: TestCaseRow): TestCase {
+function toTestCase(row: TestCaseRow): TestCase {
   return {
     id: row.id,
     projectId: row.projectId,

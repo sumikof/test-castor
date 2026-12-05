@@ -52,7 +52,7 @@ export function getConfig(): AppConfig {
 const NUMERIC_KEY_ID_RE = /^\d+$/;
 
 /** Minimum secret length in UTF-8 bytes: 256 bits, the HMAC-SHA256 key size (SEC-07). */
-export const MIN_SIGNING_SECRET_BYTES = 32;
+const MIN_SIGNING_SECRET_BYTES = 32;
 
 /**
  * Parses SESSION_SIGNING_KEYS (JSON `{"keyId":"secret"}`) and SESSION_ACTIVE_KEY_ID.

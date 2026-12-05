@@ -17,7 +17,7 @@ export const HUMAN_FIELDS = [
   'confidence',
   'metadata',
 ] as const;
-export type HumanField = (typeof HUMAN_FIELDS)[number];
+type HumanField = (typeof HUMAN_FIELDS)[number];
 
 export interface FieldChange {
   before: unknown;

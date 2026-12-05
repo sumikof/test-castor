@@ -36,7 +36,7 @@ function ruleAttributes(rules: ClientRules | undefined) {
 }
 
 /** The first failing rule's message for a control, or '' when it is valid. */
-export function clientMessage(el: Control): string {
+function clientMessage(el: Control): string {
   const d = el.dataset;
   const value = el.value;
   if (d.errRequired !== undefined && value.trim() === '') {

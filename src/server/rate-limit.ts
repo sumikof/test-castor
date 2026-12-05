@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { RateLimiter } from '../../durable-objects/rate-limiter';
+import RateLimiter from '../../durable-objects/rate-limiter';
 import type { RateDecision } from '../../durable-objects/rate-limiter';
 import { getConfig } from './config';
 import { ApiError } from './errors';
@@ -23,8 +23,6 @@ import { ApiError } from './errors';
  * If the Durable Object cannot be reached the request is allowed and the failure logged (fail-open:
  * availability first; PBKDF2 cost still slows down password guessing).
  */
-
-export type { RateDecision };
 
 type Limit = { windowMs: number; max: number };
 

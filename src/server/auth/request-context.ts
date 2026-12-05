@@ -5,7 +5,7 @@ import type { SessionUser } from './sessions';
  * Per-request authentication state, set by middleware/04.session.ts on every request except
  * bearer-token API calls and the health check (which never look at cookies).
  */
-export type SessionStatus = 'anonymous' | 'expired' | 'authenticated';
+type SessionStatus = 'anonymous' | 'expired' | 'authenticated';
 
 /** The signed-in user as pages see it (`useShared().currentUser`): an explicit field whitelist. */
 export interface SharedUser {
@@ -16,7 +16,11 @@ export interface SharedUser {
   organizationId: string;
 }
 
-/** Data shared with every page. Other areas may add fields by augmenting this interface. */
+/**
+ * Data shared with every page. Other areas may add fields by augmenting this interface (src/ui/shared.ts),
+ * which needs the export.
+ * @public
+ */
 export interface SharedData {
   currentUser: SharedUser | null;
 }

@@ -8,7 +8,7 @@ import { hashPassword, verifyPassword } from './password';
 import { createSession, deleteUserSessionsStatement } from './sessions';
 import type { SessionUser } from './sessions';
 
-export type LoginUser = Pick<UserRow, 'id' | 'organizationId' | 'email' | 'displayName' | 'role'>;
+type LoginUser = Pick<UserRow, 'id' | 'organizationId' | 'email' | 'displayName' | 'role'>;
 
 export type LoginResult =
   | { ok: true; user: LoginUser; cookieValue: string }

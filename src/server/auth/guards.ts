@@ -16,7 +16,7 @@
  * - `resolveProject(actor, projectId)` → the project row. Users: projects of their organization only,
  *   anything else 404 NOT_FOUND (existence is not revealed). Tokens: their own project only,
  *   anything else 403 CROSS_TENANT.
- * - `organizationIdOf(actor)`, `historyActor(actor)` (`user:<id>` / `token:<id>` for test_case_history).
+ * - `historyActor(actor)` (`user:<id>` / `token:<id>` for test_case_history).
  *
  * Pages (`pages/**` loaders and actions):
  *
@@ -65,8 +65,6 @@ export interface ApiGuardOptions<M extends AuthMode> {
   role?: Role;
 }
 
-export { bearerTokenOf, presentsBearer };
-
 export async function requireApiActor(c: CloudContext, options: ApiGuardOptions<'session'>): Promise<UserActor>;
 export async function requireApiActor(c: CloudContext, options: ApiGuardOptions<'token'>): Promise<TokenActor>;
 export async function requireApiActor(c: CloudContext, options: ApiGuardOptions<AuthMode>): Promise<ApiActor>;
@@ -98,10 +96,6 @@ export async function requireApiActor(c: CloudContext, options: ApiGuardOptions<
     throw new ApiError('FORBIDDEN', 'insufficient role');
   }
   return { kind: 'user', user };
-}
-
-export function organizationIdOf(actor: ApiActor): string {
-  return actor.kind === 'user' ? actor.user.organizationId : actor.token.organizationId;
 }
 
 /** `test_case_history.actor` value of an actor. */

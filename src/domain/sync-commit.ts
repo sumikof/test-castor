@@ -1,7 +1,7 @@
 // Pure parts of the sync commit pipeline (feature-inventory §3.6). The pipeline itself runs as set-based
 // SQL in src/server/sync/commit.ts; these functions classify its results and state the rollup rule.
 
-export type SyncMappingOutcome = 'created' | 'updated' | 'unchanged';
+type SyncMappingOutcome = 'created' | 'updated' | 'unchanged';
 
 /** One external_ref the session received (sync_seen), with what the commit knows about it. */
 export interface SeenRef {

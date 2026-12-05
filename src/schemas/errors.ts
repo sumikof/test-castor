@@ -39,7 +39,7 @@ export const ERROR_DEFINITIONS = {
 export type ErrorStatus = (typeof ERROR_DEFINITIONS)[ErrorCode]['status'];
 
 /** `details` of VALIDATION_FAILED: one entry per failing field, path joined with ".". */
-export const validationIssueSchema = z.object({ path: z.string(), msg: z.string() });
+const validationIssueSchema = z.object({ path: z.string(), msg: z.string() });
 export type ValidationIssue = z.infer<typeof validationIssueSchema>;
 
 /** Unified error envelope `{error:{code,message,details?,retryable}}`; `details` is omitted when absent. */

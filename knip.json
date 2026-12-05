@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "pages/**/*.{ts,tsx}",
+    "routes/**/*.ts",
+    "middleware/*.ts",
+    "crons/*.ts",
+    "durable-objects/*.ts",
+    "env.ts",
+    "void.config.ts",
+    "tests/unit/**/*.test.ts",
+    "tests/db/**/*.test.ts",
+    "scripts/*.mjs"
+  ],
+  "project": [
+    "{src,pages,routes,middleware,crons,durable-objects,db,tests/unit,tests/db,scripts}/**/*.{ts,tsx,mjs}",
+    "*.ts"
+  ],
+  "ignore": ["tests/regression/**"]
+}

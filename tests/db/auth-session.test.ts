@@ -88,7 +88,7 @@ vi.mock('../../durable-objects/rate-limiter', async (importOriginal) => {
   };
   return {
     ...actual,
-    RateLimiter: {
+    default: {
       get(key: string) {
         if (limiter.unavailable) {
           throw new Error('Durable Object unreachable');

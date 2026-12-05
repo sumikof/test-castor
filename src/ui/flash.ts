@@ -3,14 +3,14 @@
 import type { BulkAction } from '../schemas/enums';
 import { BULK_ACTION_LABEL } from './format';
 
-export type FlashKind = 'success' | 'error' | 'warn';
+type FlashKind = 'success' | 'error' | 'warn';
 
 export interface Flash {
   kind: FlashKind;
   text: string;
 }
 
-export const FLASH_MESSAGES = {
+const FLASH_MESSAGES = {
   setup_complete: { kind: 'success', text: 'セットアップが完了しました。ログインしてください' },
   setup_already_complete: { kind: 'error', text: 'セットアップは既に完了しています' },
   session_expired: { kind: 'warn', text: 'セッションが失効しました。再度ログインしてください' },

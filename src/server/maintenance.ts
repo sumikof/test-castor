@@ -19,7 +19,7 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { and, count, db, eq, lte, sql } from 'void/db';
 import { changesOf } from './db-utils';
 
-export interface MaintenanceLimits {
+interface MaintenanceLimits {
   /** Rows per DELETE and DELETEs per run of the observation purge. */
   purgeBatch: number;
   purgeMaxIterations: number;
@@ -33,7 +33,7 @@ export interface MaintenanceLimits {
   syncSessionMaxIterations: number;
 }
 
-export const DEFAULT_MAINTENANCE_LIMITS: MaintenanceLimits = {
+const DEFAULT_MAINTENANCE_LIMITS: MaintenanceLimits = {
   purgeBatch: 500,
   purgeMaxIterations: 100,
   uiSessionBatch: 500,

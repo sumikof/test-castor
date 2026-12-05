@@ -3,7 +3,7 @@ import { jsonByteMax } from './limits';
 import { LIMITS } from './limit-values';
 
 /** One data-driven row of `parameters`: `{name?, inputs, expected}`. */
-export const parameterRowSchema = z.object({
+const parameterRowSchema = z.object({
   name: z.string().max(LIMITS.name).optional(),
   inputs: z.unknown(),
   expected: z.unknown(),

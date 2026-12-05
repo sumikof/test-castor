@@ -11,7 +11,7 @@ import type { PageProjectContext } from './project';
 import { requirePageProjectContext } from './project';
 
 /** History page size of the detail page (legacy: 20). */
-export const HISTORY_PAGE_SIZE = 20;
+const HISTORY_PAGE_SIZE = 20;
 
 export interface PageTestCaseContext extends PageProjectContext {
   tc: TestCase;

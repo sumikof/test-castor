@@ -8,7 +8,7 @@ import { LIMITS } from './limit-values';
 export const MAX_CHUNK_SIZE = 500;
 
 /** Fixed key set of an observation as the satellite saw it. */
-export const observedSchema = z
+const observedSchema = z
   .object({
     title: z.string().min(1).max(LIMITS.title),
     given: z.string().min(1).max(LIMITS.gwt),
@@ -19,7 +19,6 @@ export const observedSchema = z
     schema_version: z.string().min(1).max(32),
   })
   .refine(jsonByteMax(LIMITS.observedBytes), `observed は ${LIMITS.observedBytes} bytes 以内`);
-export type Observed = z.output<typeof observedSchema>;
 
 /**
  * One observation of a chunk. `category` (optional, default `normal` when the canonical test case is

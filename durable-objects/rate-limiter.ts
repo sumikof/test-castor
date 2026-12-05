@@ -118,6 +118,6 @@ export class RateLimiterObject extends DurableObject {
   }
 }
 
-export const RateLimiter = defineDurableObject({ name: 'rate-limiter', class: RateLimiterObject });
+const RateLimiter = defineDurableObject({ name: 'rate-limiter', class: RateLimiterObject });
 
 export default RateLimiter;
