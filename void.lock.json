@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "source": {
+    "name": "tms-web-service",
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "tms",
+        "database_id": "00000000-0000-0000-0000-000000000000",
+        "migrations_dir": "db/migrations",
+        "migrations_table": "d1_migrations"
+      }
+    ]
+  },
+  "resolved": {
+    "name": "tms-web-service",
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "tms",
+        "database_id": "00000000-0000-0000-0000-000000000000",
+        "migrations_dir": "db/migrations",
+        "migrations_table": "d1_migrations"
+      }
+    ],
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "RATE_LIMITER",
+          "class_name": "RateLimiterDurableObject"
+        }
+      ]
+    },
+    "migrations": [
+      {
+        "tag": "void-durable-rate-limiter-v1",
+        "new_sqlite_classes": [
+          "RateLimiterDurableObject"
+        ]
+      }
+    ]
+  },
+  "text": "{\n  \"name\": \"tms-web-service\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"tms\",\n      \"database_id\": \"00000000-0000-0000-0000-000000000000\",\n      \"migrations_dir\": \"db/migrations\",\n      \"migrations_table\": \"d1_migrations\"\n    }\n  ],\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"RATE_LIMITER\",\n        \"class_name\": \"RateLimiterDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-rate-limiter-v1\",\n      \"new_sqlite_classes\": [\n        \"RateLimiterDurableObject\"\n      ]\n    }\n  ]\n}\n"
+}
