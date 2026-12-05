@@ -6,6 +6,53 @@
 
 現設計スペックの UI 定義（§6）は 3 画面のみ（プロジェクト一覧、テストケース一覧、テストケース詳細）。本ドキュメントではユースケースを満たすために必要な全画面を列挙する。API 定義済みだが画面定義が未反映のものは「API定義済み」、設計スペックに未定義の画面は `[※]` で明示する。残る `[※]` は主に MVP 後の拡張機能（ダッシュボード、レポート、セルフサービスパスワードリセット等）に限定される。
 
+> **実装との関係**: 各画面の詳細文書（`docs/screens/**`）の「API 呼び出し」節は、その画面が行う業務操作を `/api/v1` の言葉で書いたもの。
+> 実装の UI はブラウザから JSON API を呼ばない。Void のページ（`pages/**`）が SSR し、変更は**プレーンフォームの名前付きアクション**（`POST <ページURL>?<アクション名>`）で受け、
+> ページのローダ/アクションが API と同じ業務モジュール（`src/server/**`）を直接呼ぶ（[architecture.md §8](architecture.md#8-ui-パターン)）。
+> 「ダイアログ」と書かれた画面（S-07、S-15、S-17、S-19、確認ダイアログ類）は独立した URL を持つページとして実装し、JS の有無にかかわらず同じ動作をする。
+> `data-testid` とページ URL・フラッシュ文言は回帰スイート（`tests/regression/`）の契約で、各画面文書の testid 表が正本。
+
+## 実装の対応表（pages と名前付きアクション）
+
+| 画面 | GET（表示） | ページファイル（`pages/`） | POST（名前付きアクション） | 成功時 |
+|---|---|---|---|---|
+| S-01 初期セットアップ | `/setup` | `setup.*` | `/setup?setup` | 303 `/login?flash=setup_complete` |
+| S-02 ログイン | `/login` | `login.*` | `/login?login` | 303 `/projects` |
+| ログアウト（全画面のヘッダー） | — | `logout.*`（GET は 404） | `/logout?logout` | 303 `/login` |
+| S-06 プロジェクト一覧 | `/projects` | `projects/index.*` | — | — |
+| S-07 プロジェクト作成 | `/projects/new` | `projects/new.*` | `/projects/new?create` | 303 `/projects?flash=project_created` |
+| S-08 テストケース一覧 | `/projects/:pid/testcases`（フィルタはクエリ） | `projects/[pid]/testcases/index.*` | — | — |
+| S-15 一括操作の確認 | `…/testcases/bulk-confirm?action=…&ids[]=…` | `projects/[pid]/testcases/bulk-confirm.*` | `…/bulk-confirm?execute` | 303 一覧（結果は flash） |
+| S-09 テストケース作成 | `…/testcases/new` | `projects/[pid]/testcases/new.*` | `…/testcases/new?create` | 303 詳細 `?flash=testcase_created` |
+| S-10/12/13/14 詳細・Diff・Gherkin・履歴 | `…/testcases/:id`（`?tab=basic-info\|gherkin\|diff\|history\|identities`） | `projects/[pid]/testcases/[id]/index.*` | — | — |
+| S-11 テストケース編集 | `…/testcases/:id/edit` | `projects/[pid]/testcases/[id]/edit.*` | `…/edit?save` | 303 詳細 `?flash=testcase_updated`（machine→human 遷移時は `testcase_ownership_transitioned`）。競合は 200 + `occ-conflict-banner` |
+| 状態変更の確認（承認・差し戻し・アーカイブ・復帰） | `…/testcases/:id/status-confirm?to=…` | `projects/[pid]/testcases/[id]/status-confirm.*` | `…/status-confirm?changeStatus` | 303 詳細（flash は遷移ごと。競合は `occ_conflict`） |
+| fingerprint 採用（drift 解消）の確認 | `…/testcases/:id/accept-fingerprint-confirm` | `projects/[pid]/testcases/[id]/accept-fingerprint-confirm.*` | `…/accept-fingerprint-confirm?accept` | 303 詳細の Diff タブ |
+| S-16 API トークン一覧 | `/projects/:pid/tokens` | `projects/[pid]/tokens/index.*` | — | — |
+| S-17 トークン発行・発行結果 | `…/tokens/new` | `projects/[pid]/tokens/new.*` | `…/tokens/new?issue` | **200**（平文を 1 回だけ表示、`Cache-Control: no-store`。リダイレクトしない） |
+| トークン失効の確認 | `…/tokens/:id/revoke-confirm` | `projects/[pid]/tokens/[id]/revoke-confirm.*` | `…/revoke-confirm?revoke` | 303 `…/tokens?flash=token_revoked` |
+| S-18 ユーザー一覧 | `/admin/users` | `admin/users/index.*` | — | — |
+| S-19 ユーザー作成 | `/admin/users/new` | `admin/users/new.*` | `/admin/users/new?create` | 303 `/admin/users?flash=user_created` |
+| S-19 ユーザー編集・パスワードリセット | `/admin/users/:id/edit` | `admin/users/[id]/edit.*` | `…/edit?save`, `…/edit?resetPassword` | 303 `/admin/users?flash=user_updated`（role 変更は `user_role_changed`）/ 303 編集画面 `?flash=user_password_reset` |
+| S-20 プロフィール・パスワード変更 | `/profile` | `profile.*` | `/profile?changePassword` | 303 `/profile?flash=profile_password_changed` |
+| エラー | 403 / 404 / 500 | `_error.*`, `_not-found.*` | — | — |
+
+- 検証エラーはどのアクションも 200 で同じページを再描画し、フィールドの下にエラー（`aria-invalid` + testid `*-error`）と入力値を出す。
+- 未ログインは 302 `/login?flash=session_expired`、権限不足は 403 ページ（`page-403-title`）。別オリジンからの POST は 403。
+- S-03/S-04（パスワードリセット）、S-05（ダッシュボード）、S-21（レポート）は未実装（ページが無いので 404）。
+
+### 画面文書と実装の testid の差異（修正済み）
+
+回帰スイートの観察（`tests/regression/README.md`）に合わせ、画面文書を実装に揃えた:
+
+| 画面 | 旧記載 | 実装（文書を修正） |
+|---|---|---|
+| S-08 | `sync-last-time` | `sync-last-time-{origin}`（origin ごと） |
+| S-08 | `filter-search` | 未実装 `[※]`（描画されない） |
+| S-08 | （記載なし） | `btn-apply-filters`（JS 無しでフィルタを適用する送信ボタン） |
+| S-16 | `token-name` / `token-created-at` / `token-last-used` / `token-status` / `token-actions` | 各セルに `-{id}` が付く（`token-name-{id}` 等） |
+| S-18 | `user-display-name` / `user-email` / `user-role` / `user-last-login` | 各セルに `-{id}` が付く（`user-email-{id}` 等） |
+
 ---
 
 ## 画面一覧

@@ -1,7 +1,7 @@
 # 開発・ローカル実行・テストガイド
 
 Void 1.13（Vite + Cloudflare Workers + D1）版 TMS をローカルで動かし、テストする手順。
-構成の全体像は [migration/target-architecture.md](migration/target-architecture.md)、データ移行は
+構成の全体像は [architecture.md](architecture.md)、デプロイは [deployment.md](deployment.md)、データ移行は
 [data-migration.md](data-migration.md)、ツール選定の理由は ADR-0010（ツールチェーン）・ADR-0011（Docker）を参照。
 ここに載せた出力は 2026-12-05 にこのリポジトリで実行した結果。
 
@@ -9,8 +9,8 @@ Void 1.13（Vite + Cloudflare Workers + D1）版 TMS をローカルで動かし
 
 - **Node.js 24.22 以上**（`package.json` の `engines`、`.node-version`）。void CLI が 24.22 未満を拒否する。
   `node --version` が 24 以外を返す環境では、Node 24 を PATH の先頭に置く（例: `export PATH=/opt/node24/bin:$PATH`）。
-- npm 11（Node 24 同梱）。依存パッケージの install script は npm 11 の既定で実行されない（`better-sqlite3` は
-  ビルドされない）。void CLI の `void db` はそれ無しで動くので問題ない。
+- npm 11（Node 24 同梱）。依存パッケージの install script は npm 11 の既定で実行されない（void が間接的に持つ
+  ネイティブ SQLite モジュールはビルドされない）。void CLI の `void db` はそれ無しで動くので問題ない。
 - Docker 経路（§5）だけを使うなら、ホストに Node は不要。
 
 ## 2. セットアップ
@@ -37,7 +37,7 @@ npm run dev
 ```
 
 ```
-3:29:48 AM [void] Applied 3 migration(s): 0000_numerous_moon_knight.sql, 0001_narrow_network.sql, 0002_clammy_rage.sql
+3:29:48 AM [void] Applied N migration(s): 0000_numerous_moon_knight.sql, …   # 新しいボリュームでは db/migrations/ の全件
 
   VITE v8.4.1  ready in 2644 ms
 
@@ -62,7 +62,8 @@ npm run dev
   | `VITE_USE_POLLING` | `0` | `1` でファイル監視をポーリングにする（変更通知が届かないマウント向け） |
 
 - CSP（`middleware/01.security.ts`）は本番ビルドでだけ付く。dev サーバーでは Vite の HMR を妨げないよう付けない。
-  本番相当の確認は `npm run build && npm run preview`。
+  本番相当の確認は `npm run preview:local`（§3.2）。素の `npm run preview` は空の D1 で起動しシェルの環境変数も渡らないので、
+  そのままではセットアップ以降が動かない（C1-02）。
 
 ### 3.1 環境変数（アプリ）
 
@@ -92,6 +93,21 @@ SESSION_SIGNING_KEYS={"dev":"dev-only-signing-key-not-for-production"}
 
 本番の値は `void secret put SESSION_SIGNING_KEYS` で設定する（`docs/deployment.md`）。
 
+### 3.2 本番ビルドのローカル確認（`npm run preview:local`）
+
+`scripts/preview-local.sh` が `vite build` → プレビュー用ローカル D1 へのマイグレーション適用 → `vite preview` を順に行う。
+
+```sh
+npm run preview:local                 # http://127.0.0.1:4173 。データは .void/local-preview/ に残る
+npm run preview:local -- --fresh      # 空の DB から始める
+PREVIEW_PORT=4174 PREVIEW_PERSIST_TO=/path/to/state npm run preview:local
+```
+
+- 署名鍵はシェルの `SESSION_SIGNING_KEYS` / `SESSION_ACTIVE_KEY_ID` を使う。未設定なら使い捨ての鍵を生成する（サーバーを止めるとセッションは無効）。
+- `PREVIEW_HOST`（既定 `127.0.0.1`）・`PREVIEW_PORT`（既定 `4173`）・`PREVIEW_PERSIST_TO`（既定 `.void/local-preview`）。
+- 秘密の値はディスクに書かない。実行中だけ `.env` に値なしの変数名の行を足し、終了時に `.env` と `.void/local-d1.json` を元に戻す。
+- シードは流さないので、初回は `/setup` から管理者を作る。
+
 ## 4. 品質チェックとテスト
 
 | コマンド | 内容 |
@@ -103,15 +119,9 @@ SESSION_SIGNING_KEYS={"dev":"dev-only-signing-key-not-for-production"}
 | `npm run check` | lint → typecheck → test |
 | `npm run test:regression` | ブラックボックス回帰スイート（§4.3） |
 
-コミット前に `npm run check` を通す。2026-12-05 時点の結果:
+コミット前に `npm run check` を通す（lint・typecheck は成功時に何も出力しない）。
 
-```
-$ npm run lint        # 出力なし、終了コード 0
-$ npm run typecheck   # 出力なし、終了コード 0
-$ npm test
- Test Files  7 passed (7)
-      Tests  58 passed (58)
-```
+セキュリティのプローブ `tests/security/probe.sh` は専用の dev サーバーを起動し、検査ごとに PASS/FAIL を出す（内容と結果は [quality/security-assessment.md](quality/security-assessment.md)）。
 
 スキーマとマイグレーションの一致確認（`db/schema.ts` を変えたら `void db generate` で SQL を生成してコミットする）:
 
@@ -180,8 +190,6 @@ tests/regression/run.sh ui ui/40-nojs.spec.ts   # 以降の引数はランナー
 `tests/regression/node_modules` が無ければ先にインストールする。Chromium は事前に入っている必要がある（`PW_CHROMIUM_PATH` で指定可）。
 旧実装に対しては `tests/regression/run-against-legacy.sh`（Node 22 が必要）。
 
-各機能の実装が揃うまではスイートの多くが失敗する（例: `POST /api/v1/setup` 未実装の間は API スイートの global setup が 404 で止まる）。
-
 ## 5. Docker でのローカル開発
 
 `compose.yaml` は dev サーバー 1 サービス（`app`）だけの構成。本番イメージではない（本番は Cloudflare Workers）。
@@ -193,7 +201,7 @@ docker compose logs app | grep -E "Applied|dev-start"
 ```
 
 ```
-[void] Applied 3 migration(s): 0000_numerous_moon_knight.sql, 0001_narrow_network.sql, 0002_clammy_rage.sql
+[void] Applied N migration(s): 0000_numerous_moon_knight.sql, …   # 新しいボリュームでは db/migrations/ の全件
 [dev-start] dev seed applied (admin@example.com / dev-admin-password)
 ```
 
@@ -201,7 +209,7 @@ docker compose logs app | grep -E "Applied|dev-start"
 - ソースはバインドマウントなので、ホストで編集すると HMR で反映される。変更が届かない環境では `VITE_USE_POLLING=1`。
 - `node_modules` とローカル D1（`/state`）は名前付きボリューム。再起動してもデータは残る。消すときは `docker compose down -v`。
 - `package-lock.json` が変わると、次の起動時にコンテナ内で `npm ci` し直す（`db/seed/dev-start.sh`）。
-- テストもコンテナ内で流せる: `docker compose run --rm -T app npm run test`（58 passed）。
+- テストもコンテナ内で流せる: `docker compose run --rm -T app npm run test`。
 
 ### 5.1 開発用シード
 

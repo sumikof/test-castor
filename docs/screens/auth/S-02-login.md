@@ -17,6 +17,9 @@
 - 認証済みの場合はダッシュボード（S-05）またはプロジェクト一覧（S-06）にリダイレクト
 - Organization が 0 件の場合は `/setup` (S-01) にリダイレクト
 
+
+> **実装**: `pages/login.*`（ログアウトは `pages/logout.*`）。変更操作: `POST /login?login`、ログアウトは `POST /logout?logout`。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## ワイヤーフレーム

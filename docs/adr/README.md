@@ -14,5 +14,5 @@ Void 移行（2026-12）で行った主要な設計判断。各 ADR は「状況
 | [0007](0007-api-contract-and-validation.md) | `/api/v1` はバイト互換を維持。検証は Zod を直接使い独自エラー封筒を返す | Accepted |
 | [0008](0008-rate-limiting-durable-state.md) | レート制限は Void Durable State で実装 | Accepted |
 | [0009](0009-maintenance-crons.md) | 定期メンテナンスは `crons/` で実行 | Accepted |
-| [0010](0010-toolchain-and-testing.md) | ツールチェーン（Node 24・Vite+・oxlint）とテスト戦略 | Accepted |
+| [0010](0010-toolchain-and-testing.md) | ツールチェーン（Node 24・素の Vite/Vitest・oxlint）とテスト戦略 | Accepted |
 | [0011](0011-docker-local-dev.md) | ローカル開発は Docker Compose 上の Void 開発サーバ（workerd） | Accepted |

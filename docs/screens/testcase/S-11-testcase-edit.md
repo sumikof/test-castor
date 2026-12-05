@@ -10,6 +10,9 @@
 | 最低ロール | editor |
 | スペック | 定義済み（詳細内） |
 
+
+> **実装**: `pages/projects/[pid]/testcases/[id]/edit.*`（独立ページ `…/:id/edit`）。変更操作: `POST …/:id/edit?save`（競合は 200 + `occ-conflict-banner`）。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## ワイヤーフレーム

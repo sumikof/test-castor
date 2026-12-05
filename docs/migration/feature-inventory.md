@@ -1,5 +1,10 @@
 # TMS 機能インベントリ（Void 移行用・権威仕様）
 
+> **移行前（旧 Hono JSX + HTMX + オンプレ Node 版）のシステムを記述した歴史的な仕様書。** 本文は移行時の記録として変更しない。
+> 移行後の期待値は [feature-mapping.md](feature-mapping.md)（意図的な仕様変更 SC-01..SC-29 と AC 差分）が優先し、現行の構成は
+> [docs/architecture.md](../architecture.md) を参照すること。本書に出てくる `src/http/**`・`src/storage/**`・`wrangler.jsonc`・
+> `npm run start:node` などは現行のリポジトリには存在しない。
+
 - 対象: `/home/user/test-castor`（Cloudflare Workers + Hono + Drizzle + Zod + Hono JSX SSR + HTMX）
 - 移行先: Void framework（Vite ベース / React ページ + Hono ベース server routes）
 - 作成日: 2026-12-05 / 作成者: Business Analyst（移行チーム）

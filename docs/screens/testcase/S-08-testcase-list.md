@@ -10,6 +10,9 @@
 | 最低ロール | viewer（一括操作・新規作成は editor+） |
 | スペック | 定義済み |
 
+
+> **実装**: `pages/projects/[pid]/testcases/index.*`。変更操作: なし（フィルタ・一括操作の選択は GET フォーム）。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## ワイヤーフレーム
@@ -65,11 +68,12 @@
 | drift | ドロップダウン | `filter-drift` | `all` / `true` / `false` | `all` | API: `drift` パラメータ（boolean） |
 | stale | ドロップダウン | `filter-stale` | `all` / `true` / `false` | `all` | API: `is_stale` パラメータ（boolean） |
 | target | テキスト入力 | `filter-target` | — | 空 | 部分一致検索。API: `target` パラメータ |
-| フリーテキスト検索 | テキスト入力 | `filter-search` | — | 空 | `[※]` タイトル・Given/When/Then の全文検索 |
-| フィルタクリアボタン | ボタン | `btn-clear-filters` | — | — | 全フィルタを既定値にリセット |
+| フリーテキスト検索 | テキスト入力 | `filter-search` | — | 空 | `[※]` 未実装（描画しない）。タイトル・Given/When/Then の全文検索 |
+| フィルタ適用ボタン | ボタン | `btn-apply-filters` | — | — | フィルタフォーム（`filter-form`、GET）の送信。JS 無しでのフィルタ適用に使う |
+| フィルタクリアボタン | リンク | `btn-clear-filters` | — | — | 全フィルタを既定値にリセット（クエリ無しの一覧へ遷移） |
 
-フィルタ変更時の挙動:
-- 変更の都度、API を再リクエスト（デバウンス: テキスト入力は 300ms）
+フィルタ変更時の挙動（実装）:
+- フィルタは GET フォーム。JS 有効時はドロップダウンを変えるとその場でクエリ付き URL へクライアント遷移し、`target` は適用ボタン（または Enter）で送信する。JS 無効時は `btn-apply-filters` で送信する
 - カーソルをリセットして先頭ページから表示
 - URL のクエリパラメータにフィルタ状態を反映（ブラウザバック・共有対応）
 
@@ -78,7 +82,7 @@
 | 要素名 | 種別 | data-testid | 備考 |
 |---|---|---|---|
 | サマリーパネル | コンテナ | `sync-summary` | 最終同期データが存在しない場合は非表示 |
-| 最終同期日時 | テキスト表示 | `sync-last-time` | epoch ms → 表示フォーマット変換 |
+| 最終同期日時 | テキスト表示 | `sync-last-time-{origin}` | origin ごとに 1 つ。epoch ms → 表示フォーマット変換 |
 | 新規件数 | クリッカブルテキスト | `sync-new-count` | クリックで `status=draft&ownership=machine` フィルタ適用 |
 | drift 件数 | クリッカブルテキスト | `sync-drift-count` | クリックで `drift=true` フィルタ適用 |
 | stale 件数 | クリッカブルテキスト | `sync-stale-count` | クリックで `is_stale=true` フィルタ適用 |

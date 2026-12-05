@@ -22,9 +22,10 @@
 
 管理者が TMS をデプロイし、アクセス可能にする。
 
-1. クラウド版：Cloudflare Workers にデプロイ（`wrangler deploy`）
-2. オンプレ版：Node.js / Bun サーバーとして起動
-3. ブラウザで TMS の URL にアクセスできることを確認
+1. Cloudflare Workers にデプロイする（`void deploy`。secret `SESSION_SIGNING_KEYS` の設定を含む。手順は [deployment.md](./deployment.md)）
+2. ブラウザで TMS の URL にアクセスできることを確認（`GET /api/v1/health` が `{"status":"ok"}`）
+
+> オンプレ（Node.js）での起動は廃止した（ADR-0004）。ローカルでの試用は `docker compose up --build`（[development.md](./development.md)）。
 
 ### UC-02 初期管理者アカウントの作成
 

@@ -1,5 +1,8 @@
 # 機能マッピングと意図的な仕様変更（旧 Hono/HTMX → Void）
 
+> 移行時（2026-12-05）の記録。旧実装（Hono JSX・HTMX・オンプレ Node・二重送信 CSRF）への言及は「何が変わったか」の説明であり、現行の構成ではない。
+> 現行の構成は [docs/architecture.md](../architecture.md)、仕様変更後の API は [docs/api-reference.md](../api-reference.md) を参照。
+
 - 作成: 2026-12-05 / Business Analyst（移行チーム）。target-architecture §7 H4 の成果物。
 - 入力: `docs/migration/feature-inventory.md`（AC-001..174, B-01..B-30）、`docs/migration/target-architecture.md`（§5, §7 を含む）、`docs/adr/0001..0011`、`tests/regression/README.md`。
 - 照合した旧コード: コミット `845a083` の `src/**`（`git show 845a083:src/...`）。各記述はこのコードで確認した。

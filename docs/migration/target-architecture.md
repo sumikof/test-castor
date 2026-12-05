@@ -1,7 +1,13 @@
-# 目標アーキテクチャ（Void 移行設計書）
+# 目標アーキテクチャ（Void 移行設計書）— 設計記録
+
+> **これは 2026-12-05 時点の移行設計の記録で、更新しない。** 現行の構成・横断方針・ミドルウェア順序・UI パターンの正本は
+> [docs/architecture.md](../architecture.md)（本書 §1–§4、§7「ミドルウェア順序」、§8 を統合済み）。両者が食い違う場合は architecture.md が正。
+> 本書に残す価値があるのは §5（意図的な仕様変更の要約）、§6（実装タスク分割）、§7（設計レビュー指摘 C1/H1–H6/M1–M7 と対応）で、
+> 他の文書・コードコメントが「target-architecture §7 H5」のように参照している。
+> 既知の差分: §8.2–8.4 の `c.set()` 方式は実装では `formState()`（`src/ui/server/page.ts`）になった。§3.2 の `requirePageUser(c, role?)` は
+> 現行の署名と異なる場合がある（`src/server/auth/guards.ts` が正）。CSS は `public/app.css` ではなく `src/ui/app.css`。
 
 正本: 判断理由は `docs/adr/`、業務仕様と受け入れ基準は `docs/migration/feature-inventory.md`、Void の検証結果は `docs/migration/void-research.md`。
-移行完了後は本書の内容を `docs/architecture.md` に統合する。
 
 ## 1. 全体像
 
