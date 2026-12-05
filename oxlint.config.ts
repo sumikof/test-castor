@@ -24,6 +24,11 @@ export default defineConfig({
       rules: { 'no-console': 'off' },
     },
     {
+      // Operator command-line scripts report on stdout/stderr.
+      files: ['scripts/**'],
+      rules: { 'no-console': 'off' },
+    },
+    {
       // Tests mock modules (`typeof import()`), build fixtures and assert on unknown values.
       files: ['tests/**'],
       rules: {
