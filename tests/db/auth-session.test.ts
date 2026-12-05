@@ -173,7 +173,12 @@ describe('sessions', () => {
         sessionId: sessionIdOf(cookie),
       },
     });
-    expect(await resolveSession(`${cookie.slice(0, -2)}AA`)).toEqual({ status: 'invalid' });
+    // Forge by changing the first signature character: it always changes the decoded HMAC bytes
+    // (the last characters carry base64 padding bits, and may already be the replacement value).
+    const sigStart = cookie.lastIndexOf('.') + 1;
+    const forged = `${cookie.slice(0, sigStart)}${cookie[sigStart] === 'A' ? 'B' : 'A'}${cookie.slice(sigStart + 1)}`;
+    expect(forged).not.toBe(cookie);
+    expect(await resolveSession(forged)).toEqual({ status: 'invalid' });
     expect(await resolveSession('k1.unknown-session.sig')).toEqual({ status: 'invalid' });
     setClock(() => 61_000);
     expect(await resolveSession(cookie)).toEqual({ status: 'expired' });
