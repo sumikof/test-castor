@@ -22,3 +22,8 @@
 
 ## 影響
 - Durable Object へのサブリクエストが 1 回増える（ログイン・同期要求時のみ）。
+
+## 実装時の補足（2026-12-05）
+`defineDurableState` はアラーム実行後に状態を書き戻すため、ウィンドウ終了時の `deleteAll()` で消したキーが再保存されてしまう。
+そのため `durable-objects/rate-limiter.ts` は Void の `defineDurableObject` でネイティブ Durable Object クラスを定義する（バインディング名 `RATE_LIMITER`、
+マイグレーションタグは `void.lock.json` に記録）。dev サーバ上で 5 回失敗→6 回目 429（`Retry-After: 900`）、別 IP は非制限、アラーム後ストレージ空を実測確認済み。
