@@ -94,6 +94,8 @@ describe('runMaintenance', () => {
       limits: {
         purgeBatch: 2,
         purgeMaxIterations: 10,
+        abandonedBatch: 500,
+        abandonedMaxIterations: 100,
         uiSessionBatch: 500,
         uiSessionMaxIterations: 50,
         workdataBatch: 500,
@@ -147,6 +149,8 @@ describe('runMaintenance', () => {
       limits: {
         purgeBatch: 500,
         purgeMaxIterations: 100,
+        abandonedBatch: 500,
+        abandonedMaxIterations: 100,
         uiSessionBatch: 1,
         uiSessionMaxIterations: 50,
         workdataBatch: 1,
@@ -231,6 +235,8 @@ describe('runMaintenance', () => {
       limits: {
         purgeBatch: 500,
         purgeMaxIterations: 100,
+        abandonedBatch: 500,
+        abandonedMaxIterations: 100,
         uiSessionBatch: 500,
         uiSessionMaxIterations: 50,
         // The work-data purge does not run here, so the sweep meets a session that still has some.
@@ -255,5 +261,77 @@ describe('runMaintenance', () => {
       'expired-recent',
       'nightly-latest',
     ]);
+  });
+
+  it('purges observations of sync sessions that never committed once expiry + retention has passed (C2-01)', async () => {
+    const abandonProjectId = await insertProject(organizationId);
+    const old = NOW - RETENTION_MS - DAY_MS;
+    const row = (token: string, status: 'active' | 'expired', expiresAt: number) => ({
+      token,
+      projectId: abandonProjectId,
+      origin: token,
+      status,
+      startedAt: expiresAt - 1000,
+      expiresAt,
+    });
+    await db
+      .insert(syncSessions)
+      .values([
+        row('abandoned-old', 'expired', old),
+        row('lapsed-old', 'active', old),
+        row('abandoned-recent', 'expired', NOW - DAY_MS),
+        row('open', 'active', NOW + DAY_MS),
+      ]);
+    const observe = async (token: string, n: number) => {
+      for (let i = 0; i < n; i++) {
+        await db.insert(testCaseObservations).values({
+          id: crypto.randomUUID(),
+          testCaseId: null,
+          externalRef: `${token}-${i}`,
+          projectId: abandonProjectId,
+          fingerprint: 'f',
+          observed: '{}',
+          syncToken: token,
+          origin: token,
+          createdAt: old - 1000,
+        });
+      }
+    };
+    await observe('abandoned-old', 3);
+    await observe('lapsed-old', 2);
+    await observe('abandoned-recent', 1);
+    await observe('open', 1);
+
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const summary = await runMaintenance({
+      at: NOW,
+      observationRetentionMs: RETENTION_MS,
+      limits: {
+        purgeBatch: 500,
+        purgeMaxIterations: 100,
+        abandonedBatch: 2,
+        abandonedMaxIterations: 10,
+        uiSessionBatch: 500,
+        uiSessionMaxIterations: 50,
+        workdataBatch: 500,
+        workdataMaxIterations: 50,
+        syncSessionBatch: 500,
+        syncSessionMaxIterations: 50,
+      },
+    });
+    log.mockRestore();
+
+    expect(summary).toMatchObject({ abandoned_observations_purged: 5, abandoned_observations_iterations: 3 });
+    const observed = await db
+      .select({ token: testCaseObservations.syncToken })
+      .from(testCaseObservations)
+      .where(eq(testCaseObservations.projectId, abandonProjectId));
+    expect(observed.map((r) => r.token).sort()).toEqual(['abandoned-recent', 'open']);
+    // With their observations gone, the same run's sweep deletes the old abandoned sessions.
+    const left = await db
+      .select({ token: syncSessions.token })
+      .from(syncSessions)
+      .where(eq(syncSessions.projectId, abandonProjectId));
+    expect(left.map((r) => r.token).sort()).toEqual(['abandoned-recent', 'open']);
   });
 });

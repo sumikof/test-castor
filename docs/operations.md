@@ -49,10 +49,11 @@ commit の工程 0〜7 はすべて `SYNC_COMMIT_WINDOW_LIMIT`（既定 500 行�
 |---|---|---|---|
 | 1. 観測パージ | `test_case_observations` | committed セッションの観測で `created_at < now − OBSERVATION_RETENTION_MS`（既定 90 日）。ただし `(test_case_id, origin)` ごとの最新 committed 観測は期間に関係なく残す | 500 行 × 100 回 |
 | 2. 失効同期セッションの sweep | `sync_sessions` | `status = 'active' AND expires_at <= now` → `expired`（正しさは start/chunk/commit の遅延評価が保証し、cron は表示整合と掃除の補助） | 1 文 |
-| 3. 失効 UI セッションの削除 | `sessions` | `expires_at <= now` | 500 行 × 50 回 |
-| 4. 同期作業データの削除 | `sync_staging`, `sync_seen` | committed / expired セッションの行 | 各 500 行 × 50 回 |
-| 5. 古い同期セッションの削除 | `sync_sessions` | committed は `committed_at`、expired は `expires_at` が `now − OBSERVATION_RETENTION_MS` より前。ただし (project, origin) ごとの最新 committed セッション、観測が参照するセッション、作業データが残るセッションは残す | 500 行 × 50 回 |
-| 6. 件数スナップショット | 11 テーブル | `COUNT(*)` を `table_counts` としてログに出す（容量監視用） | — |
+| 3. 放棄セッションの観測パージ | `test_case_observations` | commit されずに失効した（`status = 'expired'`）セッションの観測で、そのセッションの `expires_at < now − OBSERVATION_RETENTION_MS`。どの読み取りも committed セッション（または commit 中のセッション自身）で絞るため誰も読まない行。消えると手順 6 がセッションも削除できる（C2-01） | 500 行 × 100 回 |
+| 4. 失効 UI セッションの削除 | `sessions` | `expires_at <= now` | 500 行 × 50 回 |
+| 5. 同期作業データの削除 | `sync_staging`, `sync_seen` | committed / expired セッションの行 | 各 500 行 × 50 回 |
+| 6. 古い同期セッションの削除 | `sync_sessions` | committed は `committed_at`、expired は `expires_at` が `now − OBSERVATION_RETENTION_MS` より前。ただし (project, origin) ごとの最新 committed セッション、観測が参照するセッション、作業データが残るセッションは残す | 500 行 × 50 回 |
+| 7. 件数スナップショット | 11 テーブル | `COUNT(*)` を `table_counts` としてログに出す（容量監視用） | — |
 
 - どの削除も `WHERE rowid IN (SELECT rowid … LIMIT n)` で小分けにする（D1 は `DELETE … LIMIT` を拒否する。G-02）。上限に達した分は次の実行に持ち越す。
 - 観測パージの「最新は残す」判定は `ix_obs_tc_time` を使う相関 `EXISTS`（B-25 で ROW_NUMBER の全走査から変更）。削除側・残す側の両方に `status = 'committed'` を課す（未確定の観測を最新と誤認しない）。

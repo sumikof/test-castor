@@ -1,6 +1,6 @@
 // Periodic maintenance (crons/maintenance.ts, operations §4.1): observation retention, lazy-expiry
-// sweep, expired UI sessions, sync work data, old sync sessions and a table-count snapshot, logged as
-// one JSON line.
+// sweep, observations of abandoned sync sessions, expired UI sessions, sync work data, old sync
+// sessions and a table-count snapshot, logged as one JSON line.
 import {
   apiTokens,
   organizations,
@@ -23,6 +23,9 @@ interface MaintenanceLimits {
   /** Rows per DELETE and DELETEs per run of the observation purge. */
   purgeBatch: number;
   purgeMaxIterations: number;
+  /** Rows per DELETE and DELETEs per run of the purge of abandoned (expired) sessions' observations. */
+  abandonedBatch: number;
+  abandonedMaxIterations: number;
   uiSessionBatch: number;
   uiSessionMaxIterations: number;
   /** Rows per DELETE (of each table) and rounds per run of the sync work-data purge. */
@@ -36,6 +39,8 @@ interface MaintenanceLimits {
 const DEFAULT_MAINTENANCE_LIMITS: MaintenanceLimits = {
   purgeBatch: 500,
   purgeMaxIterations: 100,
+  abandonedBatch: 500,
+  abandonedMaxIterations: 100,
   uiSessionBatch: 500,
   uiSessionMaxIterations: 50,
   workdataBatch: 500,
@@ -50,6 +55,8 @@ export interface MaintenanceSummary {
   observations_purged: number;
   observations_purge_iterations: number;
   sync_sessions_expired: number;
+  abandoned_observations_purged: number;
+  abandoned_observations_iterations: number;
   ui_sessions_deleted: number;
   ui_session_iterations: number;
   sync_workdata_purged: number;
@@ -106,6 +113,22 @@ async function sweepExpiredSyncSessions(at: number): Promise<number> {
     .update(syncSessions)
     .set({ status: 'expired' })
     .where(and(eq(syncSessions.status, 'active'), lte(syncSessions.expiresAt, at)));
+  return changesOf(result);
+}
+
+/**
+ * Deletes up to `batch` observations of sync sessions that never committed (C2-01): status `expired`
+ * and expired before `cutoff` (expiry + retention). Every observation read joins a committed session
+ * (or the session being committed), so nothing reads these rows; once they are gone the sync session
+ * sweep can delete the session. Seeks ix_obs_project_token per expired session.
+ */
+async function purgeAbandonedObservationBatch(cutoff: number, batch: number): Promise<number> {
+  const result = await db.delete(testCaseObservations).where(sql`rowid IN (
+    SELECT o.rowid FROM sync_sessions s
+    JOIN test_case_observations o ON o.project_id = s.project_id AND o.sync_token = s.token
+    WHERE s.status = 'expired' AND s.expires_at < ${cutoff}
+    LIMIT ${batch}
+  )`);
   return changesOf(result);
 }
 
@@ -185,7 +208,10 @@ async function tableCounts(): Promise<Record<string, number>> {
 
 export interface MaintenanceOptions {
   at: number;
-  /** Committed observations older than this are purged (the newest per test case and origin stays). */
+  /**
+   * Committed observations older than this are purged (the newest per test case and origin stays);
+   * observations of sessions that expired more than this long ago are purged entirely.
+   */
   observationRetentionMs: number;
   limits?: MaintenanceLimits;
 }
@@ -202,6 +228,10 @@ export async function runMaintenance({
     return { n, done: n < limits.purgeBatch };
   });
   const syncSessionsExpired = await sweepExpiredSyncSessions(at);
+  const abandoned = await repeat(limits.abandonedMaxIterations, async () => {
+    const n = await purgeAbandonedObservationBatch(cutoff, limits.abandonedBatch);
+    return { n, done: n < limits.abandonedBatch };
+  });
   const uiSessions = await repeat(limits.uiSessionMaxIterations, async () => {
     const n = await deleteExpiredUiSessionBatch(at, limits.uiSessionBatch);
     return { n, done: n < limits.uiSessionBatch };
@@ -220,6 +250,8 @@ export async function runMaintenance({
     observations_purged: purge.deleted,
     observations_purge_iterations: purge.iterations,
     sync_sessions_expired: syncSessionsExpired,
+    abandoned_observations_purged: abandoned.deleted,
+    abandoned_observations_iterations: abandoned.iterations,
     ui_sessions_deleted: uiSessions.deleted,
     ui_session_iterations: uiSessions.iterations,
     sync_workdata_purged: workdata.deleted,
