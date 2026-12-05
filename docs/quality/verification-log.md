@@ -20,3 +20,14 @@
 
 旧アプリに対する同一回帰スイートの基準値（移行前、commit e709f84）: API 178/178、UI 47/47。
 新アプリでの件数増（API 183）は意図的な仕様変更に伴う追加テスト（`docs/migration/feature-mapping.md` の AC-175 以降）。
+
+## 改善サイクル 1 完了時（2026-12-05, commit 0204c81）
+
+| ゲート | コマンド | 終了コード | 結果 |
+|---|---|---|---|
+| Lint（oxlint）+ 未使用検査（knip）+ 型 + 単体/DB | `npm run check` | 0 | 23 ファイル / 289 テスト合格、knip 0 件 |
+| プロダクションビルド | `npm run build` | 0 | — |
+| API 回帰 | `tests/regression/run.sh api` | 0 | 183/183 |
+| UI 回帰（Playwright） | `tests/regression/run.sh ui` | 0 | 50/50（長文折返し・二重送信防止の新規 3 件を含む） |
+| セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 0 failing（27 チェック） |
+| 作業ツリー | `git status --short` | — | 実行前後とも 0 行（一時ファイルの残留なし） |
