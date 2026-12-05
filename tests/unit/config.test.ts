@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { envSchema } from '../../env';
-import { ConfigError, getConfig, getSigningKeys, parseSigningKeys } from '../../src/server/config';
+import { ConfigError, getConfig, getSetupToken, getSigningKeys, parseSigningKeys } from '../../src/server/config';
 
 const runtimeEnv = vi.hoisted(() => ({ values: {} as Record<string, unknown> }));
 
@@ -173,5 +173,36 @@ describe('getSigningKeys / getConfig (lazy, from void/env)', () => {
     expect(getSigningKeys()).toBe(first);
     runtimeEnv.values = { SESSION_SIGNING_KEYS: `{"k1":"${SECRET1}","k2":"${SECRET2}"}`, SESSION_ACTIVE_KEY_ID: 'k2' };
     expect(getSigningKeys().activeKeyId).toBe('k2');
+  });
+});
+
+describe('getSetupToken (C3-01, fail-closed initial-setup secret)', () => {
+  afterEach(() => {
+    runtimeEnv.values = {};
+  });
+
+  it('unset, blank or shorter than 32 bytes → null (setup refused)', () => {
+    for (const value of [undefined, '', '   ', 'x'.repeat(31), ` ${'x'.repeat(31)} `]) {
+      runtimeEnv.values = { SETUP_TOKEN: value };
+      expect(getSetupToken(), JSON.stringify(value)).toBeNull();
+    }
+  });
+
+  it('a value of at least 32 bytes is returned trimmed', () => {
+    runtimeEnv.values = { SETUP_TOKEN: ` ${'t'.repeat(32)}\n` };
+    expect(getSetupToken()).toBe('t'.repeat(32));
+    runtimeEnv.values = { SETUP_TOKEN: '鍵'.repeat(11) }; // 33 bytes
+    expect(getSetupToken()).toBe('鍵'.repeat(11));
+  });
+
+  it('the tokens shipped for local use (compose, regression and probe scripts) satisfy the minimum', () => {
+    const files = ['compose.yaml', 'tests/regression/run.sh', 'tests/security/probe.sh'];
+    for (const file of files) {
+      const text = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+      const match = /SETUP_TOKEN:-([A-Za-z0-9-]+)\}/.exec(text);
+      expect(match, file).not.toBeNull();
+      runtimeEnv.values = { SETUP_TOKEN: match![1] };
+      expect(getSetupToken(), file).toBe(match![1]);
+    }
   });
 });

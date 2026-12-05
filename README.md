@@ -37,7 +37,8 @@ docker compose up --build
 | 組織・プロジェクト | Dev Organization / Sample Project（テストケース 1 件） |
 
 シード無しで `/setup` から始めるには `SEED_DEV_DATA=0 docker compose up --build`（既存データがあれば先に `docker compose down -v`）。
-開発用の署名鍵は `compose.yaml` の既定値で与えられる（ローカル専用。本番では使わない）。
+セットアップトークン欄には `compose.yaml` の既定値 `dev-only-setup-token-not-for-production` を入れる。
+開発用の署名鍵とセットアップトークンは `compose.yaml` の既定値で与えられる（ローカル専用。本番では使わない）。
 ヘルスチェックは `GET /api/v1/health`（`{"status":"ok"}`）。詳細は [docs/development.md §5](docs/development.md#5-docker-でのローカル開発)。
 
 ## ホストで直接動かす（Node 24）
@@ -47,7 +48,8 @@ Node.js **24.22 以上**が必要（void CLI の要件。`package.json` の `eng
 ```sh
 npm ci
 echo 'SESSION_SIGNING_KEYS={"dev":"dev-only-signing-key-not-for-production"}' > .env   # ローカル専用の鍵
-npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と管理者を作る
+echo 'SETUP_TOKEN=dev-only-setup-token-not-for-production' >> .env                       # ローカル専用（/setup で入力）
+npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と管理者を作る（トークン欄に上の値）
 ```
 
 - `.env` は gitignore 済み。`.env.example` のような `.env.*` ファイルを置くと Void の dev サーバが起動しないので置かない（変数の正本は `env.ts`）。
@@ -91,6 +93,7 @@ CI（`.github/workflows/ci.yml`、GitHub Actions）は push（main）と pull re
 |---|---|---|
 | `SESSION_SIGNING_KEYS` | なし（**本番は必須**） | セッション署名鍵。JSON `{"<keyId>":"<secret>"}`。secret は 32 バイト以上（例 `openssl rand -base64 32`）、鍵 ID は数字だけ不可。未設定・不正ならセッションを扱う要求は 500（fail-closed）。`env.ts` では optional 宣言なので、デプロイ時に未設定でも止まらない — [docs/deployment.md](docs/deployment.md) のチェックリストで確認する |
 | `SESSION_ACTIVE_KEY_ID` | なし | 新規署名に使う鍵 ID。鍵が 2 つ以上なら必須（鍵ローテーション） |
+| `SETUP_TOKEN` | なし（**セットアップ時は必須**） | 初期セットアップ用の一度きりの秘密（ADR-0012、SC-30）。組織 0 件の間、`/setup` はこの値の入力を、`POST /api/v1/setup` は `X-Setup-Token` ヘッダを要求する。未設定・32 バイト未満ならセットアップは常に拒否（fail-closed。dev でも同じ）。生成例 `openssl rand -base64 32`。セットアップ後は削除してよい |
 | `SESSION_TTL_MS` | `604800000`（7 日） | セッション有効期間（延長なしの固定期間） |
 | `PBKDF2_ITERATIONS` | `600000` | パスワードハッシュの反復回数 |
 | `LOGIN_RATE_LIMIT_WINDOW_MS` | `900000`（15 分） | ログイン失敗・現パスワード検証失敗のレート制限の窓 |
@@ -108,12 +111,14 @@ Cloudflare Workers へ `void deploy` でデプロイする。secret の設定、
 Durable Object 追加（ロールバック不可）、ロールバック手順は [docs/deployment.md](docs/deployment.md)。
 
 ```sh
-npx void secret put SESSION_SIGNING_KEYS   # 値: {"k1":"<openssl rand -base64 32 の出力>"}
 npx void deploy                            # ビルド → D1 マイグレーション適用 → アップロード → cron 登録
+npx void secret put SESSION_SIGNING_KEYS   # 値: {"k1":"<openssl rand -base64 32 の出力>"}
+npx void secret put SETUP_TOKEN            # 値: openssl rand -base64 32 の出力（手元に控える）
 ```
 
-デプロイ後、ブラウザで `/setup` を開いて最初の組織と管理者を作る（一度きり。以後 `/setup` は `/login` へリダイレクトし、
-`POST /api/v1/setup` は 409 `SETUP_ALREADY_COMPLETE`）。
+secret の設定後、ブラウザで `/setup` を開き、控えた `SETUP_TOKEN` を入力して最初の組織と管理者を作る（一度きり。以後 `/setup` は `/login` へリダイレクトし、
+`POST /api/v1/setup` は 409 `SETUP_ALREADY_COMPLETE`）。`SETUP_TOKEN` を設定するまでセットアップは誰にもできない（fail-closed）。
+初回デプロイは Worker が存在しないので secret より先に `void deploy`（または GitHub Actions の Deploy）が要る。順序は [docs/deployment.md §9](docs/deployment.md#9-初回デプロイの記録2026-12-05)。
 
 ## 衛星同期クイックスタート（curl）
 
@@ -125,7 +130,8 @@ npx void deploy                            # ビルド → D1 マイグレーシ
 B=http://127.0.0.1:5173
 
 # 1. 初期セットアップ（組織 0 件のときだけ。Docker の開発用シードを使うなら不要: 2. で admin@example.com / dev-admin-password）
-curl -s -X POST $B/api/v1/setup -H 'content-type: application/json' \
+#    X-Setup-Token はサーバの SETUP_TOKEN（ローカルは compose.yaml / .env の dev-only-setup-token-not-for-production）
+curl -s -X POST $B/api/v1/setup -H 'content-type: application/json' -H 'x-setup-token: dev-only-setup-token-not-for-production' \
   -d '{"organization_name":"Org","admin_email":"a@example.com","admin_password":"password1","admin_display_name":"Admin"}'
 
 # 2. ログイン（セッション Cookie を jar に保存）

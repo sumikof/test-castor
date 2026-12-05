@@ -2,7 +2,7 @@ import { defineHandler, defineHead } from 'void';
 import type { InferProps } from 'void';
 import { emailSchema, nameSchema, passwordSchema } from '../src/schemas/limits';
 import { LIMITS } from '../src/schemas/limit-values';
-import { isSetupComplete, setupOrganization } from '../src/server/setup';
+import { isSetupComplete, setupOrganization, verifySetupToken } from '../src/server/setup';
 import { formString, formState, readForm, setQueryFlash } from '../src/ui/server/page';
 import type { FormState } from '../src/ui/server/page';
 import { SETUP_MSG } from '../src/ui/messages';
@@ -41,6 +41,14 @@ export const actions = {
     const password = formString(body, 'admin_password');
     const confirm = formString(body, 'admin_password_confirm');
     const errors: Record<string, string> = {};
+    // C3-01 / ADR-0012: the operator's SETUP_TOKEN secret. Never echoed back into the form.
+    const tokenCheck = await verifySetupToken(formString(body, 'setup_token'));
+    if (tokenCheck === 'not_configured') {
+      errors.setup_token = SETUP_MSG.tokenNotConfigured;
+    } else if (tokenCheck === 'mismatch') {
+      errors.setup_token =
+        formString(body, 'setup_token').trim() === '' ? SETUP_MSG.tokenRequired : SETUP_MSG.tokenInvalid;
+    }
     if (values.organization_name === '') {
       errors.organization_name = SETUP_MSG.orgNameRequired;
     } else if (!nameSchema.safeParse(values.organization_name).success) {

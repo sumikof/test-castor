@@ -7,6 +7,8 @@
 #
 # Signing keys come from the shell (SESSION_SIGNING_KEYS / SESSION_ACTIVE_KEY_ID, see env.ts). When
 # SESSION_SIGNING_KEYS is unset an ephemeral random key is generated, so sessions end with the server.
+# Likewise SETUP_TOKEN (ADR-0012): when unset, an ephemeral token is generated and printed once, so a
+# fresh preview database can be set up through /setup.
 # Secret values are never written to disk:
 # - `vite preview` gives the Worker only the variables NAMED in the root `.env` and takes their values
 #   from the shell first (Void 1.13 withLocalPreviewBindings + @cloudflare/vite-plugin loadEnv). For
@@ -63,6 +65,11 @@ if [ -z "${SESSION_SIGNING_KEYS:-}" ] && ! grep -q '^SESSION_SIGNING_KEYS=.' "$E
   echo "[preview] SESSION_SIGNING_KEYS not set: using an ephemeral key (sessions end with this server)"
 fi
 if [ -n "${SESSION_SIGNING_KEYS:-}" ]; then export SESSION_SIGNING_KEYS; fi
+if [ -z "${SETUP_TOKEN:-}" ] && ! grep -q '^SETUP_TOKEN=.' "$ENV_FILE" 2>/dev/null; then
+  SETUP_TOKEN="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("base64url"))')"
+  echo "[preview] SETUP_TOKEN not set: ephemeral setup token for /setup on this server: $SETUP_TOKEN"
+fi
+if [ -n "${SETUP_TOKEN:-}" ]; then export SETUP_TOKEN; fi
 
 if [ -s "$ENV_FILE" ] && [ -n "$(tail -c1 "$ENV_FILE")" ]; then echo >>"$ENV_FILE"; fi
 for name in $(sed -n 's/^  \([A-Z][A-Z0-9_]*\):.*/\1/p' env.ts); do

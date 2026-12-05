@@ -74,6 +74,7 @@ npm run dev
 |---|---|---|
 | `SESSION_SIGNING_KEYS` | なし | セッション署名鍵。JSON オブジェクト `{"<keyId>":"<secret>"}`。セッションを扱う処理で初めて検証され、未設定・不正なら fail-closed（起動自体は止めない）。鍵 ID に数字だけの名前は使えない。secret は 32 バイト以上（短いと不正扱い。生成例 `openssl rand -base64 32`） |
 | `SESSION_ACTIVE_KEY_ID` | なし | 署名に使う鍵 ID。鍵が 2 つ以上なら必須 |
+| `SETUP_TOKEN` | なし | 初期セットアップの秘密（ADR-0012）。組織 0 件の間、`/setup` の「セットアップトークン」欄と `POST /api/v1/setup` の `X-Setup-Token` にこの値が要る。未設定・32 バイト未満ならセットアップは拒否（dev でも fail-closed） |
 | `SESSION_TTL_MS` | 604800000（7 日） | セッション有効期間 |
 | `PBKDF2_ITERATIONS` | 600000 | パスワードハッシュの反復回数 |
 | `LOGIN_RATE_LIMIT_WINDOW_MS` / `LOGIN_RATE_LIMIT_MAX` | 900000 / 5 | ログイン失敗のレート制限（`(email, IP)` 単位）。現パスワード検証（ユーザー単位）も同じ値 |
@@ -85,13 +86,14 @@ npm run dev
 
 数値の変数は、未設定・空・数値でない・0 以下なら既定値になる（旧実装と同じ）。
 
-開発用の署名鍵の例（`.env`）:
+開発用の署名鍵とセットアップトークンの例（`.env`）:
 
 ```sh
 SESSION_SIGNING_KEYS={"dev":"dev-only-signing-key-not-for-production"}
+SETUP_TOKEN=dev-only-setup-token-not-for-production
 ```
 
-本番の値は `void secret put SESSION_SIGNING_KEYS` で設定する（`docs/deployment.md`）。
+本番の値は `void secret put SESSION_SIGNING_KEYS` / `void secret put SETUP_TOKEN` で設定する（`docs/deployment.md`）。
 
 ### 3.2 本番ビルドのローカル確認（`npm run preview:local`）
 
@@ -106,7 +108,7 @@ PREVIEW_PORT=4174 PREVIEW_PERSIST_TO=/path/to/state npm run preview:local
 - 署名鍵はシェルの `SESSION_SIGNING_KEYS` / `SESSION_ACTIVE_KEY_ID` を使う。未設定なら使い捨ての鍵を生成する（サーバーを止めるとセッションは無効）。
 - `PREVIEW_HOST`（既定 `127.0.0.1`）・`PREVIEW_PORT`（既定 `4173`）・`PREVIEW_PERSIST_TO`（既定 `.void/local-preview`）。
 - 秘密の値はディスクに書かない。実行中だけ `.env` に値なしの変数名の行を足し、終了時に `.env` と `.void/local-d1.json` を元に戻す。
-- シードは流さないので、初回は `/setup` から管理者を作る。
+- シードは流さないので、初回は `/setup` から管理者を作る。`SETUP_TOKEN` が未設定なら使い捨てのトークンを生成して起動時に 1 回表示する（それを入力する）。
 
 ## 4. 品質チェックとテスト
 
@@ -227,8 +229,9 @@ docker compose logs app | grep -E "Applied|dev-start"
 
 シードなしで起動する（`/setup` から組織を作る）: `SEED_DEV_DATA=0 docker compose up -d`（既存データがあるなら先に `docker compose down -v`）。
 
-開発用の署名鍵 `{"dev":"dev-only-signing-key-not-for-production"}` が `compose.yaml` の既定値になっている。
-シェルで `SESSION_SIGNING_KEYS` を設定すればそちらが優先される。この鍵と管理者パスワードはローカル専用。
+開発用の署名鍵 `{"dev":"dev-only-signing-key-not-for-production"}` とセットアップトークン `dev-only-setup-token-not-for-production`
+（シードなしで `/setup` を使うときに入力する）が `compose.yaml` の既定値になっている。
+シェルで `SESSION_SIGNING_KEYS` / `SETUP_TOKEN` を設定すればそちらが優先される。これらの値と管理者パスワードはローカル専用。
 
 ### 5.2 ベースイメージとプロキシ
 
@@ -287,6 +290,7 @@ npx void db reset                        # ローカル D1 を作り直して全
 | dev サーバーが `.env.*` について文句を言って起動しない | リポジトリ直下の `.env.example` などを消す（`.env` だけが許される） |
 | `Port 5173 is already in use` | 既存の dev サーバー（Docker を含む）を止めるか `VITE_PORT` を変える |
 | セッションを使う処理が `SESSION_SIGNING_KEYS` のエラーで 500 | §3.1 の形式で鍵を設定する（未設定・不正は意図的に fail-closed） |
+| `/setup` が「SETUP_TOKEN が設定されていない」、API が 403 `setup is disabled` | `.env` かシェルに 32 バイト以上の `SETUP_TOKEN` を設定して dev サーバーを再起動する（§3.1。意図的に fail-closed） |
 | `void db` が "local D1 state … is stale" | `npm run dev` を一度起動して `.void/local-d1.json` を更新する（§6） |
 | Docker で編集が反映されない | `VITE_USE_POLLING=1 docker compose up -d` |
 | 依存を更新したのにコンテナが古い | `package-lock.json` の変更は次の起動で反映される。`docker compose restart app` |

@@ -120,7 +120,7 @@ TMS Web Service が公開する REST API の仕様書。UI層・衛星サービ�
 | `SETUP_ALREADY_COMPLETE` | 409 | 初期セットアップ済み |
 | `PRECONDITION_REQUIRED` | 428 | If-Match ヘッダ未指定 |
 | `NO_DRIFT` | 422 | drift 未発生のテストケースに accept-fingerprint を実行 |
-| `FORBIDDEN` | 403 | role 超過（能力マトリクス上、認証は成功しているが権限が不足。[auth-security.md](./auth-security.md#到達面の分離)参照） |
+| `FORBIDDEN` | 403 | role 超過（能力マトリクス上、認証は成功しているが権限が不足。[auth-security.md](./auth-security.md#到達面の分離)参照）。クロスオリジンの変更要求（ADR-0006）、初期セットアップの `X-Setup-Token` 不足・不一致（SC-30）にも使う |
 | `INTERNAL` | 500 | 予期しないサーバーエラー。メッセージは固定文言のみを返し、詳細はサーバー側の構造化ログにのみ記録する |
 
 リクエスト本文がサイズ上限を超えた場合は HTTP **413** で、`code` は `VALIDATION_FAILED` のまま（新しいコードは追加しない）、
@@ -189,7 +189,7 @@ TMS Web Service が公開する REST API の仕様書。UI層・衛星サービ�
 
 | メソッド | パス | 用途 | 認証 |
 |---|---|---|---|
-| POST | `/api/v1/setup` | 初回セットアップ | 不要 |
+| POST | `/api/v1/setup` | 初回セットアップ | ユーザー認証不要。組織 0 件の間は `X-Setup-Token`（`SETUP_TOKEN`）必須、無い・誤りは 403（SC-30） |
 
 ### 認証
 

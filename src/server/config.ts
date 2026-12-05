@@ -134,3 +134,19 @@ export function getSigningKeys(): SigningKeys {
   }
   return cachedSigningKeys.value;
 }
+
+/** Minimum SETUP_TOKEN length in UTF-8 bytes; shorter values count as unset (fail-closed, C3-01). */
+const MIN_SETUP_TOKEN_BYTES = 32;
+
+/**
+ * The initial-setup secret (SETUP_TOKEN), or null when setup must be refused: unset, blank or
+ * shorter than 32 bytes. There is no development fallback: compose.yaml, the regression runner and
+ * the security probe supply their own value (ADR-0012).
+ */
+export function getSetupToken(): string | null {
+  const raw = env.SETUP_TOKEN;
+  if (raw === undefined || new TextEncoder().encode(raw.trim()).length < MIN_SETUP_TOKEN_BYTES) {
+    return null;
+  }
+  return raw.trim();
+}

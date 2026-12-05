@@ -2,13 +2,13 @@
 
 ## 概要
 
-初回デプロイ直後に組織と管理者アカウントを作成するAPI。Organization が0件のときのみ実行可能であり、認証不要で呼び出せる唯一のセットアップエンドポイント。
+初回デプロイ直後に組織と管理者アカウントを作成するAPI。Organization が0件のときのみ実行可能。ユーザー認証は不要だが、運用者が Worker secret に設定した一度きりの秘密 `SETUP_TOKEN` を `X-Setup-Token` ヘッダで提示する必要がある（SC-30、ADR-0012）。
 
 ## エンドポイント一覧
 
 | メソッド | パス | 用途 | 認証 |
 |---|---|---|---|
-| POST | `/api/v1/setup` | 初回セットアップ | 不要 |
+| POST | `/api/v1/setup` | 初回セットアップ | ユーザー認証不要・`X-Setup-Token` 必須 |
 
 ---
 
@@ -20,7 +20,19 @@
 
 ### 認証・認可
 
-認証不要。Organization が未存在であることが前提条件となる。
+ユーザー認証は不要。Organization が未存在であることが前提条件となる。
+
+Organization が未存在の間は、ヘッダ `X-Setup-Token: <SETUP_TOKEN の値>` が必須（SC-30、ADR-0012）。
+
+| 状況 | 応答 |
+|---|---|
+| ヘッダが無い・値が一致しない | 403 `FORBIDDEN`（`message`: `invalid or missing setup token (X-Setup-Token)`） |
+| サーバに `SETUP_TOKEN` が無い（未設定・空白・32 バイト未満） | 403 `FORBIDDEN`（`message`: `setup is disabled: SETUP_TOKEN is not configured on the server`） |
+| 値が一致する | 本文の検証へ進む |
+
+- 判定は本文の検証より前に行う（トークンが無ければ 422 にはならず 403）。比較は定数時間、前後の空白は無視する。
+- Organization が既に存在するときはヘッダを見ない（あってもなくても下記の 409）。
+- クロスオリジン（`Origin` 不一致）の要求はトークンより前に 403 `FORBIDDEN` で拒否される（ADR-0006）。
 
 ### リクエスト仕様
 
@@ -32,6 +44,12 @@
 | admin_display_name | string | yes | 管理者の表示名 |
 
 ### リクエスト例
+
+```http
+POST /api/v1/setup
+Content-Type: application/json
+X-Setup-Token: <SETUP_TOKEN の値>
+```
 
 ```json
 {
@@ -80,12 +98,14 @@
 
 | エラーコード | HTTP | 条件 |
 |---|---|---|
-| `SETUP_ALREADY_COMPLETE` | 409 | Organization が既に存在する |
-| `VALIDATION_FAILED` | 422 | 入力値バリデーションエラー |
+| `FORBIDDEN` | 403 | Organization 未存在で、`X-Setup-Token` が無い・一致しない、またはサーバに `SETUP_TOKEN` が設定されていない（SC-30）。クロスオリジン要求 |
+| `SETUP_ALREADY_COMPLETE` | 409 | Organization が既に存在する（`X-Setup-Token` の有無に関係なく） |
+| `VALIDATION_FAILED` | 422 | 入力値バリデーションエラー（トークンが正しいときのみ） |
 
 ### 業務ルール
 
 - Organization が1件以上存在する場合、このエンドポイントは一切の操作を受け付けない
+- Organization が0件の間は `SETUP_TOKEN` を知っている者（運用者）だけが実行できる。セットアップ後は secret を削除してよい
 - 組織と管理者ユーザーは単一トランザクションで同時に作成される
 - 作成された管理者は `admin` ロールを持つ
 

@@ -1,7 +1,7 @@
 # デプロイ・カットオーバー手順（Cloudflare Workers）
 
-TMS を Cloudflare Workers へデプロイする手順と、旧 Hono 実装が動いている既存 Worker / D1 から Void 実装へ切り替える
-初回カットオーバーの予行手順（設計レビュー H5）。構成は [architecture.md](architecture.md)、データ移行は [data-migration.md](data-migration.md)。
+TMS を Cloudflare Workers へデプロイする手順。§6 は旧 Hono 実装が既存 Worker / D1 で動いている場合のカットオーバー手順（設計レビュー H5）だが、
+**旧実装は一度も配備されていない**ので現時点では適用しない（§6 冒頭）。構成は [architecture.md](architecture.md)、データ移行は [data-migration.md](data-migration.md)。
 
 > **検証状況（2026-12-05）**: 旧実装は一度も Cloudflare に配備されていない。新実装の初回デプロイを作業用コンテナから試み、
 > D1 `tms` の作成と 4 件のマイグレーション適用までは Cloudflare 上で実行・確認した（§8）。Worker のアップロードは作業環境側の制約で
@@ -17,6 +17,7 @@ TMS を Cloudflare Workers へデプロイする手順と、旧 Hono 実装が�
 | Durable Object `RateLimiterDurableObject`（binding `RATE_LIMITER`） | `durable-objects/rate-limiter.ts` | SQLite バックエンドの新クラス。マイグレーションタグ `void-durable-rate-limiter-v1` は `void.lock.json` に記録済み |
 | Cron Trigger `0 * * * *` | `crons/maintenance.ts` の `export const cron` | デプロイ時に Void が登録する |
 | Worker secret `SESSION_SIGNING_KEYS`（と必要なら `SESSION_ACTIVE_KEY_ID`） | `env.ts` | **手で設定する**（§3） |
+| Worker secret `SETUP_TOKEN` | `env.ts` | **初期セットアップ前に手で設定する**（§3.1、ADR-0012）。セットアップ後は削除してよい |
 
 `void.config.ts` と `void.lock.json` の `database_id` は本番 D1 `tms` の実 ID（2026-12-05 作成）。`void.lock.json` には Cloudflare のアカウント ID も記録される（秘密ではない）。
 注意: Void はプレースホルダとして `local` だけを認識する。UUID 形式の値（例 `00000000-…`）は実 ID とみなされ、D1 の自動作成が行われない。
@@ -58,6 +59,20 @@ npx void secret list
 
 鍵のローテーション: 新しい鍵を追加して `SESSION_ACTIVE_KEY_ID` を新しい鍵 ID にし、旧セッションの有効期限（既定 7 日）が過ぎたら旧鍵を外す。
 
+### 3.1 `SETUP_TOKEN`（初期セットアップの秘密、ADR-0012）
+
+組織が 0 件の間、`/setup` と `POST /api/v1/setup` はこの値を知っている者にしか使えない（SC-30）。**未設定ならセットアップは誰にもできない**（fail-closed）ので、
+Worker が公開された直後でも第三者に先取りされることはない（SEC-10 / C3-01）。`SESSION_SIGNING_KEYS` と同じく `env.ts` では optional 宣言で、`void deploy` は未設定を検出しない。
+
+```sh
+openssl rand -base64 32            # 値を生成して手元（パスワードマネージャ等）に控える。32 バイト未満は未設定と同じ扱い
+npx void secret put SETUP_TOKEN    # TTY ならマスク入力
+```
+
+- ブラウザの `/setup` では「セットアップトークン」欄に入力する。API なら `-H 'x-setup-token: <値>'`。
+- 組織ができた後はトークンを見ない。セットアップ後は `SETUP_TOKEN` を削除してよい（削除しても `/setup` は `/login` へリダイレクトするだけ）。
+- 開発用の値（`compose.yaml` の `dev-only-setup-token-not-for-production`、回帰スイート・プローブの値）は使わない。リポジトリは公開されている。
+
 その他の変数（[README の表](../README.md#環境変数)）はすべて既定値があり、通常は設定不要。変える場合も `void secret put` で設定する
 （`void secret sync <file>` は `env.ts` に宣言したキーだけを受け付ける）。
 
@@ -76,23 +91,34 @@ Void は次を行う: 不足リソースの作成 → ビルド → secret と�
 
 ## 5. デプロイ後のスモーク
 
+管理者が要らない確認を基本にする（初回デプロイ直後はまだ管理者がいない）。
+
 ```sh
 B=https://<デプロイ先ホスト>
 curl -s $B/api/v1/health                                    # {"status":"ok"}（DB・鍵に依存しない）
-curl -sI $B/login | grep -i -E 'content-security-policy|strict-transport-security|x-frame-options'
-curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/api/v1/auth/login \
-  -H 'content-type: application/json' -d '{"email":"<admin>","password":"<password>"}'   # 200（500 なら §3）
+curl -sI $B/api/v1/health | grep -i -E 'content-security-policy|strict-transport-security|x-frame-options|x-content-type-options'
 curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/api/v1/auth/login \
   -H 'content-type: application/json' -H 'origin: https://evil.example' -d '{}'         # 403（Origin 検査）
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/api/v1/auth/login \
+  -H 'content-type: application/json' -d '{"email":"nobody@example.invalid","password":"wrong-password"}'   # 401（500 なら §3 の鍵）
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/api/v1/setup \
+  -H 'content-type: application/json' -d '{}'                                            # セットアップ前は 403（422 ならトークン検査が効いていない）。後は 422
+# セットアップ後: 管理者でのログインが 200
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/api/v1/auth/login \
+  -H 'content-type: application/json' -d '{"email":"<admin>","password":"<password>"}'
 npx void db status                                          # 保留中のマイグレーション 0 件
 npx void project logs                                       # 次の正時に maintenance_run の JSON ログ
 ```
 
 HSTS は Worker も付けるが（`max-age=31536000; includeSubDomains`、preload なし）、独自ドメインを使う場合はゾーン側の HTTPS 強制・HSTS 設定もあわせて確認する。
 
-## 6. 初回カットオーバー（既存 Worker / D1 からの切替）
+## 6. 初回カットオーバー（既存 Worker / D1 からの切替）— 現時点では該当なし
 
-旧実装は `wrangler deploy` で Worker `tms-web-service` と D1 `tms` に配備されていた（`wrangler.jsonc`: D1 binding `DB`、
+> **旧実装は一度も Cloudflare に配備されていない**（2026-12-05 時点。§9 で D1 `tms` を新規作成し、Worker もまだ無い）。
+> この節は、旧実装が既存の Worker / D1 で稼働している**仮定の**環境から切り替える場合の手順として残している。
+> 現在の初回デプロイは §9 の手順だけで行い、この節の手順（ステージングの複製、既存 Worker へのリンク、`d1_migrations` の 0000〜0002 の確認など）は実行しない。
+
+旧実装を配備していた場合、旧実装は `wrangler deploy` で Worker `tms-web-service` と D1 `tms` に配備されていた（`wrangler.jsonc`: D1 binding `DB`、
 `migrations_dir: "migrations"`、`triggers.crons: ["0 * * * *"]`、`vars.SESSION_TTL_MS`、assets binding `ASSETS`、secret `SESSION_SIGNING_KEYS`）。
 新実装は同じ Worker 名・同じ D1・同じ binding 名で動かす。**本番の前に、本番のコピーで作ったステージング Worker / D1 で全手順を予行する。**
 
@@ -122,7 +148,7 @@ HSTS は Worker も付けるが（`max-age=31536000; includeSubDomains`、preloa
 3. 旧 Worker の変数 `SESSION_TTL_MS`（plain var）は新実装では不要（`env.ts` の既定値が同じ 7 日）。リンク後に `env.ts` のキーと同名の plain var が
    残ると衝突する可能性がある（Void 1.13 は `env.ts` のキーを secret として扱う）。予行で警告・エラーが出たら Cloudflare 側で var を削除する。
 4. 旧 `ASSETS` binding は不要（Void が静的ファイルを配信する）。
-5. `SESSION_SIGNING_KEYS` が §3 のチェックリストを満たすことを確認する（特に 32 バイト以上）。
+5. `SESSION_SIGNING_KEYS` が §3 のチェックリストを満たすことを確認する（特に 32 バイト以上）。既存組織があるので `SETUP_TOKEN` は不要。
 
 ### 6.3 Durable Object の追加（ロールバック不可）
 
@@ -174,11 +200,14 @@ HSTS は Worker も付けるが（`max-age=31536000; includeSubDomains`、preloa
 作業用コンテナのネットワークプロキシが Authorization ヘッダを保存済みの API トークンで上書きするため拒否された。Void やアプリの不具合ではない。
 D1 は空のままマイグレーション済みなので、復元ポイントへ戻す必要はない。
 
-残りの手順:
+残りの手順（この順に行う）:
 
 1. GitHub リポジトリの secret に `CLOUDFLARE_API_TOKEN`（Workers Admin・D1 Edit）と `CLOUDFLARE_ACCOUNT_ID` を登録する。
-2. `main` にマージしたあと、Actions の **Deploy** を手動実行する（`main` を選ぶ）。`deploy.yml` が `npm run check` → `void deploy` を実行し、Worker・Durable Object・Cron Trigger を作る。
-   初期管理者が未作成の間は `/setup` が認証なしで開いているため（`docs/quality/cycle-3-evaluation.md` C3-01）、デプロイ直後に 3〜4 を続けて行う。マージだけではデプロイしない。
-3. `SESSION_SIGNING_KEYS` を設定する（§3）。設定までログインは 500 になる。
-4. §5 のスモークを実行し、`/setup` で初期管理者を作る。結果をこの表に追記する。
+2. **デプロイ**: `main` にマージしたあと、Actions の **Deploy** を手動実行する（`main` を選ぶ）。`deploy.yml` が `npm run check` → `void deploy` を実行し、
+   Worker・Durable Object・Cron Trigger を作る。初回は Worker が存在しないので secret より先にデプロイが要る。
+   この時点で公開 URL ができるが、`SETUP_TOKEN` が未設定の間はセットアップが常に拒否される（fail-closed、ADR-0012）ので先取りされない。急ぐ必要はない。
+3. **secret の設定**: `SESSION_SIGNING_KEYS`（§3）と `SETUP_TOKEN`（§3.1）を設定する（`npx void secret put <NAME>`、または Cloudflare ダッシュボードの
+   Worker → Settings → Variables and Secrets で Secret として追加）。鍵の設定まではログインが 500、`SETUP_TOKEN` の設定まではセットアップが 403。
+4. **セットアップ**: ブラウザで `/setup` を開き、控えた `SETUP_TOKEN` を入力して初期管理者を作る。終わったら `SETUP_TOKEN` は削除してよい。
+5. **スモーク**: §5 を実行する（管理者でのログイン 200 を含む）。結果をこの表に追記する。
 

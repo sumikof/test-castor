@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ADMIN, ADMIN_STATE } from './helpers/env';
+import { ADMIN, ADMIN_STATE, SETUP_TOKEN } from './helpers/env';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -14,7 +14,7 @@ test('fresh instance: every page redirects to /setup', async ({ page }) => {
   }
   await expect(page.getByTestId('setup-title')).toBeVisible();
   await expect(page.getByTestId('setup-form')).toBeVisible();
-  for (const id of ['setup-org-name', 'setup-admin-email', 'setup-admin-password', 'setup-admin-password-confirm', 'setup-admin-display-name', 'setup-submit']) {
+  for (const id of ['setup-token', 'setup-org-name', 'setup-admin-email', 'setup-admin-password', 'setup-admin-password-confirm', 'setup-admin-display-name', 'setup-submit']) {
     await expect(page.getByTestId(id)).toBeVisible();
   }
 });
@@ -35,8 +35,34 @@ test('setup form without JavaScript: server-side validation re-renders with fiel
   await expect(page.getByTestId('setup-admin-password-confirm-error')).not.toBeEmpty();
   await expect(page.getByTestId('setup-admin-display-name-error')).not.toBeEmpty();
   await expect(page.getByTestId('setup-org-name-error')).toBeEmpty();
+  await expect(page.getByTestId('setup-token-error')).not.toBeEmpty(); // no token entered
   // entered (non-secret) values are kept
   await expect(page.getByTestId('setup-org-name')).toHaveValue(ADMIN.organizationName);
+  await ctx.close();
+});
+
+// C3-01 / ADR-0012: a fully valid form with a wrong setup token must not set the instance up.
+test('setup form without JavaScript: a wrong setup token is refused and nothing is created', async ({ browser }) => {
+  test.skip(SETUP_TOKEN === '', 'TMS_SETUP_TOKEN is not set (target without the setup secret)');
+  const ctx = await browser.newContext({ javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  await page.goto('/setup');
+  await page.getByTestId('setup-token').fill(`${SETUP_TOKEN}-wrong`);
+  await page.getByTestId('setup-org-name').fill(ADMIN.organizationName);
+  await page.getByTestId('setup-admin-email').fill(ADMIN.email);
+  await page.getByTestId('setup-admin-password').fill(ADMIN.password);
+  await page.getByTestId('setup-admin-password-confirm').fill(ADMIN.password);
+  await page.getByTestId('setup-admin-display-name').fill(ADMIN.displayName);
+  await page.getByTestId('setup-submit').click();
+  await expect(page).toHaveURL(/\/setup(\?setup)?$/);
+  await expect(page.getByTestId('setup-token-error')).toContainText('セットアップトークンが正しくありません');
+  for (const id of ['setup-org-name-error', 'setup-admin-email-error', 'setup-admin-password-error', 'setup-admin-display-name-error']) {
+    await expect(page.getByTestId(id)).toBeEmpty();
+  }
+  await expect(page.getByTestId('setup-token')).toHaveValue(''); // the secret is not echoed back
+  // still not set up: / keeps redirecting to /setup
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/setup$/);
   await ctx.close();
 });
 
@@ -48,6 +74,7 @@ test('setup with JavaScript: client-side validation, then success → /login wit
   await page.getByTestId('setup-admin-password-confirm').blur();
   await expect(page.getByTestId('setup-admin-password-confirm-error')).not.toBeEmpty();
 
+  await page.getByTestId('setup-token').fill(SETUP_TOKEN);
   await page.getByTestId('setup-org-name').fill(ADMIN.organizationName);
   await page.getByTestId('setup-admin-email').fill(ADMIN.email);
   await page.getByTestId('setup-admin-password-confirm').fill(ADMIN.password);

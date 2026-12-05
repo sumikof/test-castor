@@ -7,7 +7,7 @@
 | 種別 | ページ |
 | URL | `/setup` |
 | 対応 UC | UC-02 |
-| 認証 | 不要 |
+| 認証 | ユーザー認証不要。運用者のセットアップトークン（Worker secret `SETUP_TOKEN`）が必要（SC-30、ADR-0012） |
 | 必要ロール | なし（Organization 未存在時のみアクセス可） |
 | スペック状況 | API定義済み |
 
@@ -27,6 +27,8 @@
 ┌──────────────────────────────────────┐
 │         TMS セットアップ             │
 │                                      │
+│  セットアップトークン [__________]   │
+│   運用者がサーバの SETUP_TOKEN に…   │
 │  組織名       [________________]     │
 │                                      │
 │  管理者メール [________________]     │
@@ -52,6 +54,7 @@
 
 | 要素名 | 型 | data-testid | 必須 | バリデーション | 備考 |
 |---|---|---|---|---|---|
+| セットアップトークン | password-input | `setup-token` | yes | サーバの `SETUP_TOKEN` と一致（サーバ側で判定。前後の空白は無視） | type="password"、autocomplete="off"。送信後に再表示しない。補足文 `setup-token-hint`、エラー `setup-token-error`（SC-30） |
 | 組織名 | text-input | `setup-org-name` | yes | 空文字不可、最大長TBD | placeholder: 例「株式会社Example」 |
 | 管理者メール | email-input | `setup-admin-email` | yes | メールアドレス形式（RFC 5322） | type="email" |
 | パスワード | password-input | `setup-admin-password` | yes | パスワードポリシー準拠（最低文字数等） | type="password" |
@@ -77,6 +80,7 @@
 | 成功 | 201 レスポンス | `/login` にリダイレクト |
 | エラー（409） | Organization 既存 | エラーメッセージ表示 + `/login` にリダイレクト |
 | エラー（422） | バリデーション失敗 | 該当フィールドにインラインエラー表示 |
+| エラー（トークン） | セットアップトークンが未入力・不一致、またはサーバに `SETUP_TOKEN` が無い | 200 で再描画し `setup-token-error` に「セットアップトークンを入力してください」「セットアップトークンが正しくありません」「サーバに SETUP_TOKEN が設定されていないため、セットアップできません。運用者に連絡してください」のいずれか。組織は作られない。トークン欄は空に戻る（他の欄の値は保持） |
 | リダイレクト済み | Organization が既に存在 | `/login` に自動リダイレクト（画面表示されない） |
 
 ---
@@ -93,13 +97,14 @@
 
 | メソッド | パス | トリガー | リクエストボディ |
 |---|---|---|---|
-| POST | `/api/v1/setup` | 送信ボタンクリック | `{ organization_name, admin_email, admin_password, admin_display_name }` |
+| POST | `/api/v1/setup` | 送信ボタンクリック | `{ organization_name, admin_email, admin_password, admin_display_name }` + ヘッダ `X-Setup-Token`（ページはフォーム欄 `setup_token` をサーバ側で照合） |
 
 **レスポンス処理:**
 
 | ステータス | 処理 |
 |---|---|
 | 201 | 成功トースト → `/login` にリダイレクト |
+| 403 `FORBIDDEN`（トークン） | `setup-token-error` にエラー表示（ページは 200 再描画） |
 | 409 `SETUP_ALREADY_COMPLETE` | エラーメッセージ表示 → `/login` にリダイレクト |
 | 422 `VALIDATION_FAILED` | `details[].path` に基づきフィールド単位のインラインエラー表示 |
 
@@ -120,6 +125,7 @@
 
 | フィールド | エラー条件 | エラーメッセージ例 |
 |---|---|---|
+| セットアップトークン | 空文字 | 「セットアップトークンを入力してください」 |
 | 組織名 | 空文字 | 「組織名を入力してください」 |
 | 管理者メール | 空文字 | 「メールアドレスを入力してください」 |
 | 管理者メール | 不正な形式 | 「有効なメールアドレスを入力してください」 |
@@ -132,6 +138,7 @@
 
 | コード | HTTP | エラーメッセージ例 |
 |---|---|---|
+| `FORBIDDEN`（トークン） | 403 | 「セットアップトークンが正しくありません」／「サーバに SETUP_TOKEN が設定されていないため、セットアップできません。運用者に連絡してください」 |
 | `SETUP_ALREADY_COMPLETE` | 409 | 「セットアップは既に完了しています」 |
 | `VALIDATION_FAILED` | 422 | フィールドごとのインラインエラー |
 

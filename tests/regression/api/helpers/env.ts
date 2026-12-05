@@ -12,3 +12,10 @@ export const ADMIN = {
   displayName: 'Regression Admin',
   organizationName: 'Regression Org',
 };
+
+/**
+ * Initial-setup secret (SETUP_TOKEN on the server, ADR-0012), sent as `X-Setup-Token`. run.sh sets
+ * it. Unset only for targets without the check (the legacy implementation): the refusal checks of
+ * api/global-setup.ts are then skipped instead of setting the target up without a token.
+ */
+export const SETUP_TOKEN = process.env.TMS_SETUP_TOKEN || undefined;

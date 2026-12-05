@@ -172,6 +172,12 @@ decoding (reject `=` and non-canonical trailing bits) would make the format cano
 §3.11). A freshly deployed, publicly reachable instance can be taken over by anyone who calls setup first. Run
 setup before routing traffic (deployment checklist), or protect it with a one-time setup secret.
 
+**Remediated (2026-12-05, improvement cycle 3, C3-01 / ADR-0012 / SC-30):** while no organization exists, setup requires
+the Worker secret `SETUP_TOKEN` (`X-Setup-Token` header on the API, `setup_token` form field on `/setup`), compared
+in constant time after SHA-256. Missing, wrong or unconfigured (unset / shorter than 32 bytes) → 403 `FORBIDDEN`
+(page: field error, 200), no development fallback. Guarded by `tests/db/setup-token.test.ts`, `tests/unit/config.test.ts`,
+`tests/regression/api/setup.test.ts`, `tests/regression/ui/00-setup.spec.ts` and three `SEC-10` lines in `tests/security/probe.sh`.
+
 ### SEC-11 (Info): sync token is part of the URL path
 
 `/sync/:token/chunk|commit` puts `syn_…` into access logs and traces. Exposure is limited because chunk and commit
@@ -243,7 +249,7 @@ Every handler calls `requireApiActor` first, then `resolveProject` (if under `/p
 
 | Route | auth | min role | Live result |
 |---|---|---|---|
-| POST setup, POST auth/login, GET health | none | — | intended (setup is one-shot, see SEC-10) |
+| POST setup, POST auth/login, GET health | none (setup: `X-Setup-Token` while no organization exists) | — | intended (setup is one-shot and needs `SETUP_TOKEN`, see SEC-10) |
 | GET auth/me, POST auth/logout, PATCH auth/password | session | any | token gets 403, anonymous gets 401 |
 | GET projects | session | viewer | viewer 200 |
 | POST projects, PATCH projects/:pid | session | admin | viewer and editor get 403 |

@@ -132,6 +132,8 @@ D1 固有の制約に対する実装規約（`tests/db/d1-patterns.test.ts` が�
 - `src/server/config.ts` の `getConfig()` が数値設定を、`getSigningKeys()` が `SESSION_SIGNING_KEYS` / `SESSION_ACTIVE_KEY_ID` を返す。
   署名鍵は最初に使う時に解析・検証し（JSON オブジェクト、secret は 32 バイト以上、数字だけの鍵 ID 禁止、複数鍵なら active 必須）、不正・未設定なら `ConfigError`（fail-closed）。
 - `SESSION_SIGNING_KEYS` は `env.ts` で optional 宣言になっている（Void 1.13 の dev の不具合回避。ADR-0001）。そのため `void deploy` は未設定を検出しない — 本番では必ず secret を設定する（[deployment.md](deployment.md)）。
+- `getSetupToken()` が初期セットアップの秘密 `SETUP_TOKEN` を返す（未設定・32 バイト未満は `null` = セットアップ拒否。fail-closed、開発用フォールバックなし）。
+  照合は `src/server/setup.ts` の `verifySetupToken()`（SHA-256 後の定数時間比較）で、API とページが共有する（ADR-0012）。同じく optional 宣言。
 
 ### 4.6 セキュリティヘッダ・キャッシュ
 - `void.config.ts` の `routing.headers` が全応答に `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` を付ける。

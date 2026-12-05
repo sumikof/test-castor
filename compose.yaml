@@ -19,6 +19,8 @@ services:
       SEED_DEV_DATA: ${SEED_DEV_DATA:-1}
       # DEV-ONLY signing key. Never reuse it anywhere else.
       SESSION_SIGNING_KEYS: ${SESSION_SIGNING_KEYS:-{"dev":"dev-only-signing-key-not-for-production"}}
+      # DEV-ONLY initial-setup secret (ADR-0012), typed into /setup when SEED_DEV_DATA=0.
+      SETUP_TOKEN: ${SETUP_TOKEN:-dev-only-setup-token-not-for-production}
     volumes:
       - .:/app
       - node-modules:/app/node_modules
