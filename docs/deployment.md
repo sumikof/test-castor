@@ -224,7 +224,10 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 | secret の設定（Cloudflare API `PUT /workers/scripts/tms-web-service/secrets`） | `SESSION_SIGNING_KEYS` と `SETUP_TOKEN` を設定。値はリポジトリにも記録にも残さない。誤ったトークンでのセットアップは 403（`invalid or missing setup token`） |
 | `bash scripts/smoke.sh https://tms-web-service.robogame.workers.dev` | 終了コード 0（6 PASS / 0 failing）。health の応答時間は 5 回で 0.09〜0.24 秒 |
 
-未完了（運用者の操作が必要）: 手順 4 のセットアップ（`/setup` で初期管理者を作成）と、§5 のうち管理者でのログインの確認。
+| 初期セットアップ（運用者、`/setup`） | **500**。Worker のログ（`tails` API）: `NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。D1 は組織・ユーザーとも 0 件のまま（書き込み前に失敗）。未知のアドレスでのログインも同じ 500 |
+| 修正（ADR-0013、SC-31） | 反復回数の既定・上限を 100,000 に。スモークに「未知のアドレスでのログインが 401」を追加（修正前の本番で FAIL になることを確認） |
+
+未完了（運用者の操作が必要）: 修正の配備後に、手順 4 のセットアップ（`/setup` で初期管理者を作成）と、§5 のうち管理者でのログインの確認。
 `vars.TMS_BASE_URL` に上記の URL を設定すると、以降の Deploy でスモークが自動で走る。
 
 ## 10. GitHub Actions からのデプロイ（`.github/workflows/deploy.yml`、C3-02）

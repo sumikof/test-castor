@@ -97,7 +97,7 @@ CI（`.github/workflows/ci.yml`、GitHub Actions）は push（main）と pull re
 | `SESSION_ACTIVE_KEY_ID` | なし | 新規署名に使う鍵 ID。鍵が 2 つ以上なら必須（鍵ローテーション） |
 | `SETUP_TOKEN` | なし（**セットアップ時は必須**） | 初期セットアップ用の一度きりの秘密（ADR-0012、SC-30）。組織 0 件の間、`/setup` はこの値の入力を、`POST /api/v1/setup` は `X-Setup-Token` ヘッダを要求する。未設定・32 バイト未満ならセットアップは常に拒否（fail-closed。dev でも同じ）。生成例 `openssl rand -base64 32`。セットアップ後は削除してよい |
 | `SESSION_TTL_MS` | `604800000`（7 日） | セッション有効期間（延長なしの固定期間） |
-| `PBKDF2_ITERATIONS` | `600000` | パスワードハッシュの反復回数 |
+| `PBKDF2_ITERATIONS` | `100000` | パスワードハッシュの反復回数（1〜100,000。Workers の上限、ADR-0013） |
 | `LOGIN_RATE_LIMIT_WINDOW_MS` | `900000`（15 分） | ログイン失敗・現パスワード検証失敗のレート制限の窓 |
 | `LOGIN_RATE_LIMIT_MAX` | `5` | 窓あたりの失敗上限（`(email, IP)` 単位、パスワード変更はユーザー単位） |
 | `LOGIN_RATE_LIMIT_ACCOUNT_MAX` | `20` | 窓あたりの失敗上限（email 単位・全 IP 合算） |

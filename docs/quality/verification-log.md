@@ -85,3 +85,18 @@
 | 修正（`docker/entrypoint.sh`: チェックアウトの所有者の uid/gid で dev サーバーを動かす） | 作業環境で確認: uid 1001 所有・新規ボリュームで healthy、PID 1 は uid 1001、`/login` 200、再起動後も healthy、`compose run` で単体テスト 226/226。root 所有のチェックアウトで旧ボリュームを再利用しても healthy |
 | ジョブ `docker`（run 47519754037、GitHub ランナー、上書きなし） | **success**: `docker compose up --build --detach --wait` で healthy、health `{"status":"ok"}`、`GET /login` 200、dev サーバーは uid 1001。所要 87 秒 |
 | `npm run check` | 終了コード 0、314/314 |
+
+## 本番の初期セットアップが 500（2026-12-05、ADR-0013 / SC-31）
+
+| 検証 | 結果 |
+|---|---|
+| 原因の特定（Worker の `tails` API で例外を取得） | `NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。未知のアドレスでのログインでも同じ 500 を再現。D1 は組織・ユーザーとも 0 件（書き込みなし） |
+| 新しいスモークの確認（修正前の本番） | `unknown-user login` が FAIL（500、401 を期待）。この障害をスモークで検出できる |
+| `npm run check` | 終了コード 0、318/318（上限・`unsupported`・設定の境界・旧 600,000 回ハッシュのログインのテストを追加） |
+| `tests/regression/run.sh api` / `ui` | 終了コード 0、186/186・52/52 |
+| `tests/security/probe.sh` | 終了コード 0、0 failing |
+| Docker（旧シードの 600,000 回ハッシュが残るボリューム） | シードの `UPDATE` で `i=100000` に置き換わり、`admin@example.com` のログインが 200 |
+| 移行手順の SQL（`docs/data-migration.md` §3.3） | `node:sqlite` で、600,000 回のハッシュだけが抽出されることを確認。一時パスワードの `UPDATE` 文を出力するコマンドも実行して確認 |
+
+途中で見つけたこと: `env.ts` から `src/server/auth/password.ts` を import すると、dev サーバーで環境変数がすべて未設定扱いになり、回帰スイートが失敗した
+（`SETUP_TOKEN is not configured`）。import をやめて値を `env.ts` に書き、単体テストで定数との一致を確かめる形にした。CLAUDE.md の注意点に追記した。

@@ -17,3 +17,4 @@ Void 移行（2026-12）で行った主要な設計判断。各 ADR は「状況
 | [0010](0010-toolchain-and-testing.md) | ツールチェーン（Node 24・素の Vite/Vitest・oxlint）とテスト戦略 | Accepted |
 | [0011](0011-docker-local-dev.md) | ローカル開発は Docker Compose 上の Void 開発サーバ（workerd） | Accepted |
 | [0012](0012-setup-token.md) | 初期セットアップを一度きりの秘密 `SETUP_TOKEN` で保護する | Accepted |
+| [0013](0013-pbkdf2-workers-ceiling.md) | PBKDF2 の反復回数を Workers の上限 100,000 に合わせる | Accepted |

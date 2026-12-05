@@ -58,8 +58,8 @@ Organization 1──N Project 1──N TestCase 1──N TestCaseObservation
 ### パスワードハッシュ仕様
 
 - **形式:** PHC string（アルゴリズム識別子＋パラメータ＋per-userソルト＋ハッシュを内包）
-  - 例: `$pbkdf2-sha256$i=600000$<salt>$<hash>`
-- **既定:** WebCrypto PBKDF2-SHA256・イテレーション600,000（OWASP 2023基準）・16バイトCSPRNGソルト
+  - 例: `$pbkdf2-sha256$i=100000$<salt>$<hash>`
+- **既定:** WebCrypto PBKDF2-SHA256・イテレーション100,000（Workers の上限。旧実装は 600,000。ADR-0013）・16バイトCSPRNGソルト
 - **検証:** PHC の識別子とパラメータを解析して検証（未知ユーザーでもダミー導出で時間を揃える）
 - **移行:** ログイン成功時、保存済みの反復回数が設定値（`PBKDF2_ITERATIONS`）より少なければ透過再ハッシュ
 - **実装:** `src/server/auth/password.ts`（[auth-security.md](./auth-security.md#パスワード保存)）

@@ -4,7 +4,7 @@ import { createHash, createHmac, pbkdf2Sync } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SigningKeys } from '../../src/server/config';
 import { hashApiToken, newApiToken } from '../../src/server/auth/api-token';
-import { hashPassword, parsePhc, verifyPassword } from '../../src/server/auth/password';
+import { hashPassword, parsePhc, PBKDF2_MAX_ITERATIONS, verifyPassword } from '../../src/server/auth/password';
 import { newSessionId, signSessionId, verifySignedSessionId } from '../../src/server/auth/session-cookie';
 
 const LEGACY_PHC_1000 = '$pbkdf2-sha256$i=1000$Edb9j+pz/btja+FyMsdqkg$gy7UtnqM96T/lZ1bshq97VqnugxBsgICqei9JWjX2l0';
@@ -26,12 +26,18 @@ describe('password (PBKDF2-SHA256 PHC)', () => {
     expect(await verifyPassword('correct horse battery staple', LEGACY_PHC_1000, 1000)).toEqual({
       ok: true,
       needsRehash: false,
+      unsupported: false,
     });
     expect(await verifyPassword('パスワード-ünïcødé', LEGACY_PHC_UNICODE, 2000)).toEqual({
       ok: true,
       needsRehash: false,
+      unsupported: false,
     });
-    expect(await verifyPassword('wrong', LEGACY_PHC_1000, 1000)).toEqual({ ok: false, needsRehash: false });
+    expect(await verifyPassword('wrong', LEGACY_PHC_1000, 1000)).toEqual({
+      ok: false,
+      needsRehash: false,
+      unsupported: false,
+    });
   });
 
   it('produces $pbkdf2-sha256$i=N$salt$hash with a 16-byte salt and 32-byte key (unpadded base64)', async () => {
@@ -47,12 +53,18 @@ describe('password (PBKDF2-SHA256 PHC)', () => {
     expect(await verifyPassword('correct horse battery staple', LEGACY_PHC_1000, 2000)).toEqual({
       ok: true,
       needsRehash: true,
+      unsupported: false,
     });
     expect(await verifyPassword('correct horse battery staple', LEGACY_PHC_1000, 500)).toEqual({
       ok: true,
       needsRehash: false,
+      unsupported: false,
     });
-    expect(await verifyPassword('wrong', LEGACY_PHC_1000, 2000)).toEqual({ ok: false, needsRehash: false });
+    expect(await verifyPassword('wrong', LEGACY_PHC_1000, 2000)).toEqual({
+      ok: false,
+      needsRehash: false,
+      unsupported: false,
+    });
   });
 
   it('missing or malformed hashes fail without throwing and still spend one derivation', async () => {
@@ -68,9 +80,34 @@ describe('password (PBKDF2-SHA256 PHC)', () => {
       '$pbkdf2-sha256$i=1000$Edb9j+pz/btja+FyMsdqkg',
     ]) {
       derive.mockClear();
-      expect(await verifyPassword('anything', phc, 1000)).toEqual({ ok: false, needsRehash: false });
+      expect(await verifyPassword('anything', phc, 1000)).toEqual({
+        ok: false,
+        needsRehash: false,
+        unsupported: false,
+      });
       expect(derive).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('refuses iteration counts the Workers runtime rejects (above 100,000; ADR-0013)', async () => {
+    expect(PBKDF2_MAX_ITERATIONS).toBe(100_000);
+    await expect(hashPassword('s3cret-pass', 100_001)).rejects.toThrow(RangeError);
+    await expect(hashPassword('s3cret-pass', 600_000)).rejects.toThrow(RangeError);
+    expect(await hashPassword('s3cret-pass', 100_000)).toMatch(/^\$pbkdf2-sha256\$i=100000\$/);
+  });
+
+  it('a well-formed hash above the ceiling fails as unsupported without throwing, after one derivation', async () => {
+    const derive = vi.spyOn(crypto.subtle, 'deriveBits');
+    derive.mockClear();
+    // The legacy default (600,000 iterations): only the iteration count matters here.
+    const legacy600k = LEGACY_PHC_1000.replace('$i=1000$', '$i=600000$');
+    expect(await verifyPassword('correct horse battery staple', legacy600k, 1000)).toEqual({
+      ok: false,
+      needsRehash: false,
+      unsupported: true,
+    });
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive.mock.calls[0]?.[0]).toMatchObject({ iterations: 1000 });
   });
 });
 

@@ -217,6 +217,20 @@ describe('login', () => {
     expect(kept?.passwordHash).toBe(strongHash);
   });
 
+  it('a hash above the Workers PBKDF2 ceiling is an ordinary failure, logged for a password reset (ADR-0013)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // A well-formed legacy hash with 600,000 iterations (the old default): only the count matters.
+    const legacyHash = (await hashPassword(PASSWORD, 1000)).replace('$i=1000$', '$i=600000$');
+    const legacy = await insertUser('admin', legacyHash);
+    expect(await login({ email: legacy.email, password: PASSWORD, ip: 'c' })).toEqual({ ok: false, reason: 'invalid' });
+    expect(await sessionCount(legacy.id)).toBe(0);
+    expect(JSON.parse(String(warn.mock.calls.at(-1)?.[0]))).toMatchObject({
+      msg: 'auth_failure',
+      user_id: legacy.id,
+      password_hash_unsupported: true,
+    });
+  });
+
   it('wrong password, unknown email and users without a password are the same failure, logged as auth_failure', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { email } = await insertUser();

@@ -6,7 +6,8 @@
 #
 # Checks: GET /api/v1/health is 200 {"status":"ok"} (retried for up to ~60 s while the new version
 # propagates), the production security headers on it (nosniff, X-Frame-Options, HSTS, CSP) and that
-# a cross-origin unauthenticated POST /api/v1/auth/login is refused with 403 (Origin check, ADR-0006).
+# a cross-origin unauthenticated POST /api/v1/auth/login is refused with 403 (Origin check, ADR-0006),
+# and that a same-origin login with an unknown address is 401 (password hashing works, ADR-0013).
 # Exit code = number of failed checks. Prints no response bodies beyond the health JSON.
 set -uo pipefail
 
@@ -38,6 +39,15 @@ done
 status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "$B/api/v1/auth/login" \
   -H 'content-type: application/json' -H 'origin: https://evil.example' -d '{}' || true)"
 [ "$status" = "403" ] && pass "cross-origin login refused (403)" || fail "cross-origin login" "got ${status:-no response}, expected 403"
+
+# A same-origin login with an unknown address runs the password-hash path (one PBKDF2 derivation)
+# and must be an ordinary 401: a 500 here means the runtime refuses the configured PBKDF2 settings
+# (ADR-0013). Writes nothing; counts as one failed attempt for the rate limiter.
+status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "$B/api/v1/auth/login" \
+  -H 'content-type: application/json' -H "origin: $B" \
+  -d '{"email":"smoke-unknown@example.invalid","password":"smoke-not-a-password"}' || true)"
+[ "$status" = "401" ] && pass "unknown-user login is 401 (password hashing works)" \
+  || fail "unknown-user login" "got ${status:-no response}, expected 401"
 
 echo "---- $FAILS failing smoke check(s) against $B"
 exit "$FAILS"

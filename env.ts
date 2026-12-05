@@ -10,6 +10,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 const positiveNumber = (fallback: number) => z.coerce.number().positive().catch(fallback);
 
+/**
+ * Integer in 1..max; anything else falls back to max. Only for PBKDF2_ITERATIONS: the Workers runtime
+ * rejects PBKDF2 above 100,000 iterations (ADR-0013). Kept as a literal here (env.ts imports nothing
+ * from src/); tests/unit/config.test.ts checks it equals PBKDF2_MAX_ITERATIONS.
+ */
+const cappedInteger = (max: number) => z.coerce.number().int().positive().max(max).catch(max);
+
 /** The schema object itself, exported for unit tests of the fallback rules. */
 export const envSchema = {
   // JSON object {"<keyId>":"<secret>"}. Required at runtime for session operations only and
@@ -24,7 +31,7 @@ export const envSchema = {
   // runtime (src/server/config.ts `getSetupToken`): unset or shorter than 32 bytes = setup refused.
   SETUP_TOKEN: string().optional(),
   SESSION_TTL_MS: positiveNumber(7 * DAY_MS),
-  PBKDF2_ITERATIONS: positiveNumber(600_000),
+  PBKDF2_ITERATIONS: cappedInteger(100_000),
   LOGIN_RATE_LIMIT_WINDOW_MS: positiveNumber(900_000),
   LOGIN_RATE_LIMIT_MAX: positiveNumber(5),
   // Failed logins per email from all addresses together, same window (SEC-04, SC-28).
