@@ -72,7 +72,7 @@ commit の工程 0〜7 はすべて `SYNC_COMMIT_WINDOW_LIMIT`（既定 500 行�
 | `UPDATE/DELETE … LIMIT` | 使えない（G-02）。Miniflare は受け付けるのでローカルテストでは検出できない |
 | トランザクション | 対話的トランザクション無し。原子性は `db.batch([...])` で得る |
 | 単一ライタ | chunk は追記のみ、commit は集合指向の文で書き込みを最小化 |
-| 読み取りレプリカ | 資格情報付き要求は `first-primary`。匿名ページと health は DB を読まない |
+| 読み取りレプリカ | 資格情報付き要求は `first-primary`。health と匿名ページは原則 DB を読まない。例外: `/`・`/login`・`/setup` の GET は、その isolate で組織の存在をまだ確認していない間だけ `organizations` を 1 行読む（`middleware/05.setup-redirect.ts`。存在が分かれば isolate 内でキャッシュ） |
 | Time Travel | `void db restore --bookmark/--timestamp` で過去の時点に戻せる（Free 7 日 / Paid 30 日）。[deployment.md §7](deployment.md#7-ロールバック) |
 
 ## 5. 採用していない最適化

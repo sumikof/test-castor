@@ -40,7 +40,7 @@ docker compose up --build
 
 ## ホストで直接動かす（Node 24）
 
-Node.js **24.22 以上**が必要（void CLI の要件。`.node-version`）。
+Node.js **24.22 以上**が必要（void CLI の要件。`package.json` の `engines` が `>=24.22`。`.node-version` はメジャー版 `24` だけを指定するので、版管理ツールが古い 24.x を選んだら 24.22 以上に上げる）。
 
 ```sh
 npm ci
@@ -49,7 +49,7 @@ npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と�
 ```
 
 - `.env` は gitignore 済み。`.env.example` のような `.env.*` ファイルを置くと Void の dev サーバが起動しないので置かない（変数の正本は `env.ts`）。
-- dev サーバは 1 チェックアウトにつき 1 つ（ポート 5173 固定、`.void/local-d1.json` を共有）。Docker 版と同時に起動しない。
+- dev サーバは 1 チェックアウトにつき 1 つ（`.void/local-d1.json` を共有）。ポートは既定 5173 で `strictPort`（使用中なら起動失敗）、`VITE_PORT=5180 npm run dev` で変更できる。Docker 版と同時に起動しない。
 - 手順の詳細・トラブルシュートは [docs/development.md](docs/development.md)。
 
 ## npm scripts
@@ -60,11 +60,12 @@ npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と�
 | `npm run build` | `vite build`: 本番ビルド |
 | `npm run preview:local` | `scripts/preview-local.sh`: build → プレビュー用 D1 にマイグレーション → `vite preview`（127.0.0.1:4173）。本番相当の確認はこちら |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | `oxlint .` |
+| `npm run lint` | `oxlint .`（クライアントコードからの zod / サーバモジュール import 禁止も含む） |
+| `npm run lint:unused` | `knip`: 未使用のファイル・export・依存の検出 |
 | `npm run format` / `npm run format:check` | `oxfmt .` / `oxfmt --check .` |
 | `npm test` | `vitest run`（unit + 実 D1 を使う db テスト） |
 | `npm run test:regression` | `tests/regression/run.sh`: 新しい dev サーバに対する API / UI 回帰スイート |
-| `npm run check` | lint → typecheck → test（コミット前に必ず通す） |
+| `npm run check` | lint → lint:unused（knip）→ format:check → typecheck → test（コミット前に必ず通す。CI も同じ） |
 
 `postinstall` は `void prepare`（`.void/` に型などを生成）。DB 操作は `npx void db status|migrate|execute|reset|generate`。
 
@@ -73,7 +74,7 @@ npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と�
 | 種類 | コマンド | 備考 |
 |---|---|---|
 | 単体 + DB | `npm test` | DB テストは Miniflare の実 D1 に全マイグレーションを適用して実行 |
-| 品質ゲート | `npm run check` | lint + typecheck + test |
+| 品質ゲート | `npm run check` | lint（oxlint）+ lint:unused（knip）+ format:check（oxfmt）+ typecheck + test |
 | 回帰（API / UI） | `npm run test:regression`（`tests/regression/run.sh api` / `ui`） | 空の一時 D1 で dev サーバを起動して流す。UI は Chromium が必要 |
 | セキュリティプローブ | `tests/security/probe.sh` | SEC-01..07 の再発検知。本番ビルドの CSP / HSTS も確認 |
 

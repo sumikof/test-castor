@@ -15,7 +15,8 @@ src/schemas/**  Zod 契約・列挙・エラーコード（どこからでも可
 
 - 依存は `routes | pages | middleware | crons → src/server → src/domain` の一方向。`src/domain` と `src/schemas` は Void・DB を import しない。
 - クライアントに届くコード（`pages/*.tsx`、`src/ui/**` の `server/` 以外）から `src/server/**`・`void/db`・`void/env`・zod を import しない。
-  上限値は `src/schemas/limit-values.ts`（zod なし）から import する。
+  上限値は `src/schemas/limit-values.ts`、列挙は `src/schemas/enums.ts`（どちらも zod なし）から import する。
+  `oxlint.config.ts` の `no-restricted-imports`（`src/domain/**` も対象、`import type` は可）が `npm run lint` で強制する（C2-04）。
 - 環境変数の正本は `env.ts`、DB 型の正本は `db/schema.ts`、エラーコードの正本は `src/schemas/errors.ts`、ロール要件の正本は `src/domain/rbac.ts` の能力表 `CAPABILITY_MIN_ROLE`（API・ページ・UI 表示の全部が読む）。
 
 ## 規約
@@ -56,17 +57,17 @@ Node **24.22+** が必須（`node --version` が 22 なら `export PATH=/opt/nod
 |---|---|
 | 依存導入 | `npm ci`（postinstall で `void prepare`） |
 | 開発サーバ | `npm run dev`（要 `.env` の `SESSION_SIGNING_KEYS`）または `docker compose up --build` |
-| 品質ゲート（コミット前に必ず） | `npm run check`（lint + typecheck + unit/db テスト） |
+| 品質ゲート（コミット前に必ず） | `npm run check`（oxlint → knip → oxfmt --check → tsc → unit/db テスト） |
 | 単体・DB テストを絞る | `npx vitest run --project unit` / `--project db` / `npx vitest run <file> -t "<name>"` |
 | 回帰スイート | `tests/regression/run.sh [api\|ui] [runner args]`（空の一時 D1 で dev サーバを起動。UI は Chromium が必要） |
 | セキュリティプローブ | `tests/security/probe.sh` |
-| 整形 | `npm run format` |
+| 整形 | `npm run format`（`format:check` は `check` の一部。生成物 `void.lock.json` は `.oxfmtrc.json` で除外） |
 | ローカル D1 | `npx void db status` / `execute "<sql>"` / `reset` |
 | 定期処理を手動実行 | dev サーバに `POST /__void/scheduled`（ヘッダ `x-void-dev-trigger: $(cat .void/dev-trigger-token)`） |
 
 ## 注意点（gotchas）
 
-- **dev サーバは 1 チェックアウトに 1 つ**: ポート 5173 は `strictPort`、ローカル D1 の場所は起動のたびに `.void/local-d1.json` に記録される。
+- **dev サーバは 1 チェックアウトに 1 つ**: ポートは既定 5173 で `strictPort`（`VITE_PORT` で変更可）、ローカル D1 の場所は起動のたびに `.void/local-d1.json` に記録される。
   Docker 版とホスト版、別の `vite dev` を同時に動かさない。回帰スイート・プローブは終了時に `.void/local-d1.json` を元に戻す。
 - `void db` は `.void/local-d1.json` が指す保存先を操作する（`VOID_PERSIST_TO` を付けても効かない）。"local D1 state … is stale" なら `npm run dev` を一度起動する。
 - **`env.ts` の `SESSION_SIGNING_KEYS` は optional 宣言**（Void 1.13 の不具合: 必須キーに `.env` の値があると `vite dev` が落ちる）。
