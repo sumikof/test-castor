@@ -3,5 +3,13 @@
   "printWidth": 120,
   "singleQuote": true,
   "sortPackageJson": false,
-  "ignorePatterns": ["docs/**", "tests/regression/**", "db/migrations/**", "public/**", "*.md", "package-lock.json"]
+  "ignorePatterns": [
+    "docs/**",
+    "tests/regression/**",
+    "db/migrations/**",
+    "public/**",
+    "*.md",
+    "package-lock.json",
+    "void.lock.json"
+  ]
 }

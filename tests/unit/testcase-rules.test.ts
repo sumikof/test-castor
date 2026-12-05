@@ -66,7 +66,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ ownership: 'machine', status: 'draft', title: 'old' });
     const result = computeHumanPatch(row, { title: 'new' });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes).toEqual({ title: { before: 'old', after: 'new' } });
     expect(result.ownershipTransition).toBe(true);
     expect(result.values).toEqual({ title: 'new' });
@@ -77,7 +79,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ ownership: 'machine', status: 'draft' });
     const result = computeHumanPatch(row, { status: 'approved' });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.statusChange).toEqual({ from: 'draft', to: 'approved' });
     expect(result.ownershipTransition).toBe(true);
   });
@@ -86,7 +90,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ ownership: 'machine', status: 'draft', title: 'same' });
     const result = computeHumanPatch(row, { title: 'same', status: 'draft' });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes).toEqual({});
     expect(result.ownershipTransition).toBe(false);
     expect(result.values).toEqual({});
@@ -97,7 +103,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ title: 'old' });
     const result = computeHumanPatch(row, { title: 'new' });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(Object.keys(result.changes)).toEqual(['title']);
   });
 
@@ -105,7 +113,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ target: 'com.example.Foo#bar', ownership: 'human' });
     const result = computeHumanPatch(row, { target: null });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes.target).toEqual({ before: 'com.example.Foo#bar', after: null });
     expect(result.values.target).toBeNull();
     expect(result.ownershipTransition).toBe(false); // 既に human
@@ -115,7 +125,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ ownership: 'machine', target: null, parameters: null, metadata: null });
     const result = computeHumanPatch(row, { target: null });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes).toEqual({});
     expect(result.ownershipTransition).toBe(false); // machine 所有でも実変更なしなら遷移しない
     expect(result.statusChange).toBeNull();
@@ -137,7 +149,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ status: 'draft', ownership: 'human', title: 'old' });
     const result = computeHumanPatch(row, { status: 'approved', title: 'new' });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes).toEqual({
       title: { before: 'old', after: 'new' },
       status: { before: 'draft', after: 'approved' },
@@ -150,7 +164,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ parameters: [{ inputs: { age: 1 }, expected: 'ok' }] });
     const result = computeHumanPatch(row, { parameters: [{ inputs: { age: 1 }, expected: 'ok' }] });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes.parameters).toBeUndefined();
     expect(result.values.parameters).toBeUndefined();
   });
@@ -163,7 +179,9 @@ describe('computeHumanPatch', () => {
     const next = [{ inputs: { age: 2 }, expected: 'ng' }];
     const result = computeHumanPatch(row, { parameters: next });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes.parameters).toEqual({
       before: [{ inputs: { age: 1 }, expected: 'ok' }],
       after: next,
@@ -175,7 +193,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ parameters: [{ inputs: {}, expected: 'x' }], ownership: 'human' });
     const result = computeHumanPatch(row, { parameters: null });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes.parameters).toEqual({ before: [{ inputs: {}, expected: 'x' }], after: null });
     expect(result.values.parameters).toBeNull();
   });
@@ -184,7 +204,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ metadata: { tags: ['a'] }, ownership: 'human' });
     const result = computeHumanPatch(row, { metadata: { tags: ['a', 'b'] } });
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes.metadata).toEqual({ before: { tags: ['a'] }, after: { tags: ['a', 'b'] } });
     expect(result.values.metadata).toEqual({ tags: ['a', 'b'] });
   });
@@ -193,7 +215,9 @@ describe('computeHumanPatch', () => {
     const row = makeRow({ ownership: 'machine' });
     const result = computeHumanPatch(row, {});
     expect(result.ok).toBe(true);
-    if (!result.ok) {throw new Error('unreachable');}
+    if (!result.ok) {
+      throw new Error('unreachable');
+    }
     expect(result.changes).toEqual({});
     expect(result.values).toEqual({});
     expect(result.ownershipTransition).toBe(false);
