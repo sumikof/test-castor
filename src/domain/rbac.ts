@@ -1,6 +1,6 @@
 /**
- * Roles and the capability table (feature-inventory §3.9) — the single place that decides which role
- * may do what: API routes (`requireApiActor` role), page loaders/actions (`requirePageUser` capability)
+ * Roles and the capability table (docs/auth-security.md, docs/architecture.md) — the single place
+ * that decides which role may do what: API routes (`requireApiActor` role), page loaders/actions (`requirePageUser` capability)
  * and the UI's rendering (`useCapabilities`) all read it. Framework-free so client code can import it.
  * API tokens have no role; a route states whether it accepts them (guards.ts `auth`).
  */
