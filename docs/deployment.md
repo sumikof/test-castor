@@ -227,6 +227,8 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 | 初期セットアップ（運用者、`/setup`） | **500**。Worker のログ（`tails` API）: `NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。D1 は組織・ユーザーとも 0 件のまま（書き込み前に失敗）。未知のアドレスでのログインも同じ 500 |
 | 修正（ADR-0013、SC-31） | 反復回数の既定・上限を 100,000 に。スモークに「未知のアドレスでのログインが 401」を追加（修正前の本番で FAIL になることを確認） |
 
+| Deploy（`2ffb935`、run 47521640182） | 失敗: `void deploy` が "the existing Worker has dashboard-managed routes or visibility that Void cannot safely republish" で停止（アップロード前、本番は前の版のまま）。2 回目以降のデプロイでは、Worker の workers.dev・プレビュー URL の設定を設定ファイルで宣言する必要がある。`void.config.ts` の `cloudflare` に `workers_dev: true`・`preview_urls: false` を追加（当時の値は API で `enabled: true`・`previews_enabled: true`、カスタムドメインなし。版ごとのプレビュー URL は本番の D1 と secret で古い版を公開してしまうので無効にした） |
+
 未完了（運用者の操作が必要）: 修正の配備後に、手順 4 のセットアップ（`/setup` で初期管理者を作成）と、§5 のうち管理者でのログインの確認。
 `vars.TMS_BASE_URL` に上記の URL を設定すると、以降の Deploy でスモークが自動で走る。
 
@@ -258,10 +260,13 @@ Cloudflare の API トークンを直すまでは、`main` の CI が成功す�
       トークン・Worker・D1 への各要求の HTTP ステータスと Cloudflare のエラーコードが出る（トークンの値は出ない）。
       `Worker read` が 2xx でないとき（Worker 未作成の 404 / 10007 は正常）や `D1 read` が 2xx でないときは、トークンの権限（Workers Scripts Edit・D1 Edit）と
       対象アカウント（Account Resources）、`CLOUDFLARE_ACCOUNT_ID` を確認する。
+- [ ] Deploy が `dashboard-managed routes or visibility that Void cannot safely republish` で止まるときは、Worker の公開設定
+      （workers.dev・プレビュー URL・ルート）が `void.config.ts` の `cloudflare`（`workers_dev`・`preview_urls`・`routes`）と食い違っている。
+      ダッシュボードではなく設定ファイルで変える。現在は `workers_dev: true`・`preview_urls: false`、ルートなし（§9.1）。
 - [ ] ブランチ保護（任意）: `main` への push を PR 経由に限り、CI を必須チェックにする。
 
 ワークフローの action（`actions/checkout`・`setup-node`・`upload-artifact`）はタグではなくコミット SHA で固定し、コメントに版を書く（C3-10）。
 更新は `.github/dependabot.yml`（github-actions・npm、週次）の PR で行い、CI を通してからマージする。
 
-スモークは管理者・secret が無くても通る確認だけ（health 200、ヘッダ、Origin 検査 403）なので、`SESSION_SIGNING_KEYS`・`SETUP_TOKEN` の設定前の初回デプロイでも成功する。
+スモークは管理者・secret が無くても通る確認だけ（health 200、ヘッダ、Origin 検査 403、未知のアドレスでのログイン 401）なので、`SESSION_SIGNING_KEYS`・`SETUP_TOKEN` の設定前の初回デプロイでも成功する。
 

@@ -2,6 +2,8 @@
   "version": 1,
   "source": {
     "name": "tms-web-service",
+    "workers_dev": true,
+    "preview_urls": false,
     "d1_databases": [
       {
         "binding": "DB",
@@ -39,7 +41,9 @@
         ]
       }
     ],
-    "account_id": "52649df385fff86cf42a01c2307c23db"
+    "account_id": "52649df385fff86cf42a01c2307c23db",
+    "workers_dev": true,
+    "preview_urls": false
   },
-  "text": "{\n  \"name\": \"tms-web-service\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"tms\",\n      \"database_id\": \"deb0549f-2f62-4cee-96f1-b196097638d9\",\n      \"migrations_dir\": \"db/migrations\",\n      \"migrations_table\": \"d1_migrations\"\n    }\n  ],\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"RATE_LIMITER\",\n        \"class_name\": \"RateLimiterDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-rate-limiter-v1\",\n      \"new_sqlite_classes\": [\n        \"RateLimiterDurableObject\"\n      ]\n    }\n  ],\n  \"account_id\": \"52649df385fff86cf42a01c2307c23db\"\n}\n"
+  "text": "{\n  \"name\": \"tms-web-service\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"tms\",\n      \"database_id\": \"deb0549f-2f62-4cee-96f1-b196097638d9\",\n      \"migrations_dir\": \"db/migrations\",\n      \"migrations_table\": \"d1_migrations\"\n    }\n  ],\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"RATE_LIMITER\",\n        \"class_name\": \"RateLimiterDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-rate-limiter-v1\",\n      \"new_sqlite_classes\": [\n        \"RateLimiterDurableObject\"\n      ]\n    }\n  ],\n  \"account_id\": \"52649df385fff86cf42a01c2307c23db\",\n  \"workers_dev\": true,\n  \"preview_urls\": false\n}\n"
 }
