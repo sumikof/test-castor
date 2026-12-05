@@ -1,0 +1,35 @@
+/**
+ * Roles and the capability table (feature-inventory §3.9) — the single place that decides which role
+ * may do what. API tokens have no role; a route states whether it accepts them (guards.ts `auth`).
+ */
+
+import { ROLES } from '../../schemas/enums';
+import type { Role } from '../../schemas/enums';
+
+const ROLE_RANK: Readonly<Record<Role, number>> = { viewer: 1, editor: 2, admin: 3 };
+
+export function isRole(value: string): value is Role {
+  return (ROLES as ReadonlyArray<string>).includes(value);
+}
+
+/** True when `role` is at least `minRole` (viewer < editor < admin). */
+export function hasRole(role: Role, minRole: Role): boolean {
+  return ROLE_RANK[role] >= ROLE_RANK[minRole];
+}
+
+/** Minimum user role per capability. */
+export const CAPABILITY_MIN_ROLE = {
+  'project.read': 'viewer',
+  'project.write': 'admin',
+  'testcase.read': 'viewer',
+  'testcase.write': 'editor',
+  'sync.status': 'viewer',
+  'token.manage': 'admin',
+  'user.manage': 'admin',
+} as const satisfies Record<string, Role>;
+
+export type Capability = keyof typeof CAPABILITY_MIN_ROLE;
+
+export function can(role: Role, capability: Capability): boolean {
+  return hasRole(role, CAPABILITY_MIN_ROLE[capability]);
+}
