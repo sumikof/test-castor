@@ -173,7 +173,7 @@ URL・`data-testid`・リダイレクト先・フラッシュ文言は維持す�
 - 内容: `npm run start:node` / `maintenance:node`、オンプレ用 Dockerfile・compose（web + maintenance）、`@hono/node-server`・`better-sqlite3`・`@libsql/client` を削除。実行環境は Cloudflare Workers（直接デプロイ、または利用者の Cloudflare アカウント上の自己ホスト Void Platform）のみ。環境変数 `TMS_DB_PATH`・`PORT`・`MAINTENANCE_INTERVAL_SECONDS` は不要になる。B-01（Node 再起動時のマイグレーション再実行失敗）は対象ごと消える。
 - 理由: ADR-0004（Void の `target: 'node'` は `void/db`・`void/env`・Durable State を使うアプリをビルドできない。両立には抽象層と二重ビルドが必要）。
 - 影響: **インターネットから隔離された（air-gapped）環境では運用できなくなる。** オンプレ SQLite の利用者は `docs/data-migration.md`（P0 が作成）の手順で D1 へ移行が必要（§4）。Docker はローカル開発専用になる。
-- **承認状況: プロダクトオーナーの事後確認対象**（feature-inventory §10 では「維持必須・撤去は PO 判断」としていた。ADR-0004「承認状況」）。移行完了報告で明示すること。撤回時は dual-target 案（`void-research.md` §5）を再検討。
+- **承認状況: 2026-12-05 にプロダクトオーナーが承認済み**（feature-inventory §10 では「維持必須・撤去は PO 判断」としていた。ADR-0004「承認状況」）。
 - AC: AC-172 廃止（置換 AC-195）、AC-173 変更。
 
 ### SC-02 CSRF 対策: 二重送信トークン → Origin 検査
