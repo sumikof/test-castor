@@ -26,7 +26,7 @@
   --spacing-3: 16px;
   --spacing-4: 24px;
   --spacing-5: 32px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif;
 }
 
 * {
@@ -112,7 +112,7 @@ a:hover {
   display: none;
 }
 .user-menu > summary:after {
-  content: " \25BE";
+  content: ' \25BE';
 }
 .user-menu[open] > summary {
   background: var(--color-bg);
@@ -327,7 +327,7 @@ textarea:focus {
   color: transparent;
 }
 .btn.is-loading::after {
-  content: "";
+  content: '';
   position: absolute;
   width: 16px;
   height: 16px;
@@ -499,7 +499,7 @@ th {
 .filter-panel {
   margin-bottom: var(--spacing-3);
 }
-.filter-panel [data-testid="btn-clear-filters"] {
+.filter-panel [data-testid='btn-clear-filters'] {
   display: inline-block;
   margin-top: var(--spacing-1);
 }
@@ -630,7 +630,7 @@ th {
 .pagination span.btn {
   width: auto;
 }
-.pagination span.btn[aria-disabled="true"] {
+.pagination span.btn[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
   pointer-events: none;
@@ -774,7 +774,7 @@ form .dialog-actions .btn {
 }
 
 /* S-13 Gherkin */
-#tab-panel pre[data-testid="gherkin-content"] {
+#tab-panel pre[data-testid='gherkin-content'] {
   background: var(--color-bg);
   border-radius: var(--radius);
   padding: var(--spacing-3);
@@ -804,7 +804,7 @@ form .dialog-actions .btn {
 }
 
 /* machine 所有権警告ダイアログ(S-11) */
-[data-testid="dialog-machine-warning"] p {
+[data-testid='dialog-machine-warning'] p {
   max-width: 420px;
 }
 
@@ -862,6 +862,6 @@ form .dialog-actions .btn {
 }
 
 /* ---- S-20(Task 21): パスワードポリシーのリアルタイムフィードバック ---- */
-[data-testid="password-policy-length"].policy-met {
+[data-testid='password-policy-length'].policy-met {
   color: var(--color-success);
 }
