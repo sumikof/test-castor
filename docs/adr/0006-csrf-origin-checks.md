@@ -9,7 +9,7 @@ Void はページアクション（`pages/**` の POST/PUT/PATCH/DELETE）に対
 ## 決定
 - ページフォームの CSRF 対策は Void の Origin 検査に委ね、`_csrf` 隠しフィールドと Cookie を廃止する。
 - `routes/api/**` の**Bearer トークンを伴わないすべての状態変更要求**（POST/PUT/PATCH/DELETE。未認証の `POST /api/v1/auth/login`・`/api/v1/setup` を含む＝ログイン CSRF 対策）に Origin 検査を適用する:
-  `Origin` が存在して自オリジンと不一致（`null` を含む）、または `Sec-Fetch-Site` が `same-origin`/`none` 以外なら 403 `CSRF_FAILED`。
+  `Origin` が存在して自オリジンと不一致（`null` を含む）、または `Sec-Fetch-Site` が `same-origin`/`none` 以外なら 403 `FORBIDDEN`（旧 CSRF 失敗と同じコード）。
   `hono/csrf` はフォーム系 Content-Type しか検査しないため（JSON・text/plain 本文の送信を防げない）、全 Content-Type を対象にする自前の小関数とする。
 - Bearer トークン認証の要求は Cookie を使わないため対象外。
 - 互換: 旧クライアントが送る `X-CSRF-Token` ヘッダは無視して受理する（送っても害はない）。`csrf` Cookie は発行しない。
