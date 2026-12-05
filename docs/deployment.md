@@ -177,7 +177,8 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 残りの手順:
 
 1. GitHub リポジトリの secret に `CLOUDFLARE_API_TOKEN`（Workers Admin・D1 Edit）と `CLOUDFLARE_ACCOUNT_ID` を登録する。
-2. `main` へのマージ（または Actions の **Deploy** の手動実行）で `deploy.yml` が `npm run check` → `void deploy` を実行し、Worker・Durable Object・Cron Trigger を作る。
+2. `main` にマージしたあと、Actions の **Deploy** を手動実行する（`main` を選ぶ）。`deploy.yml` が `npm run check` → `void deploy` を実行し、Worker・Durable Object・Cron Trigger を作る。
+   初期管理者が未作成の間は `/setup` が認証なしで開いているため（`docs/quality/cycle-3-evaluation.md` C3-01）、デプロイ直後に 3〜4 を続けて行う。マージだけではデプロイしない。
 3. `SESSION_SIGNING_KEYS` を設定する（§3）。設定までログインは 500 になる。
 4. §5 のスモークを実行し、`/setup` で初期管理者を作る。結果をこの表に追記する。
 

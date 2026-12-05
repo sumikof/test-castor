@@ -1,6 +1,7 @@
-# Production deploy to Cloudflare Workers (docs/deployment.md §4). Runs on every push to main and
-# on manual dispatch. The quality gate runs first; `void deploy` then builds, applies pending D1
-# migrations (printing a restore bookmark), uploads the Worker and assets, and checks readiness.
+# Production deploy to Cloudflare Workers (docs/deployment.md §4). Manual dispatch only: until the
+# setup takeover window is closed (docs/quality/cycle-3-evaluation.md C3-01), a deploy must be
+# followed immediately by the operator's setup, so merging to main does not deploy on its own.
+# The quality gate runs first; `void deploy` then builds, applies pending D1 migrations (printing a restore bookmark), uploads the Worker and assets, and checks readiness.
 #
 # Repository secrets: CLOUDFLARE_API_TOKEN (Workers Admin for the first deploy, Workers Editor
 # afterwards, plus D1 Edit) and CLOUDFLARE_ACCOUNT_ID. SESSION_SIGNING_KEYS is a Worker secret set
@@ -8,8 +9,6 @@
 name: Deploy
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
