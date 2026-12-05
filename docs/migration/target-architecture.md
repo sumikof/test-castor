@@ -130,7 +130,7 @@ feature-inventory §2 の URL・testid・リダイレクト・フラッシュ文
 ### 担当（ディレクトリ単位で排他）
 | 担当 | 書き込み範囲 |
 |---|---|
-| P0 Platform | ルート設定一式（package.json, vite/void config, tsconfig, env.ts, Docker, .env.example）, `db/**`, `middleware/01-03,05`, `src/server/{config,errors,clock,db-utils,validation}.ts`, `src/schemas/errors.ts`, `tests/db/` ハーネス, `docs/data-migration.md`, 旧ファイル削除 |
+| P0 Platform | ルート設定一式（package.json, vite/void config, tsconfig, env.ts, Docker）, `db/**`, `middleware/01-03,05`, `src/server/{config,errors,clock,db-utils,validation}.ts`, `src/schemas/errors.ts`, `tests/db/` ハーネス, `docs/data-migration.md`, 旧ファイル削除 |
 | B1 Backend A | `src/server/auth/**`, `src/server/{users,projects,tokens,setup,rate-limit}.ts`, `durable-objects/**`, `middleware/04.session.ts`, `routes/api/v1/{health,setup,auth,users}/**`, `routes/api/v1/projects/index.ts`, `routes/api/v1/projects/[pid]/index.ts`, `routes/api/v1/projects/[pid]/tokens/**` |
 | B2 Backend B | `src/domain/**`, `src/schemas/**`（errors.ts 以外）, `src/server/{testcases,history,serializers,maintenance}.ts`, `src/server/sync/**`, `routes/api/v1/projects/[pid]/{testcases,sync}/**`, `crons/**` |
 | F1 Frontend | `pages/**`, `src/ui/**`, `public/**` |
