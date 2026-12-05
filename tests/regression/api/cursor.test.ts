@@ -52,23 +52,21 @@ describe('cursor predicate scoping', () => {
     cursorFromA = first.body.next_cursor;
   });
 
-  it('[legacy-bug?] a cursor applied to ANOTHER project returns rows of the first project (total 0 but items > 0)', async () => {
-    // Correct behaviour would be items=[] (project B is empty). Legacy: the cursor predicate
-    // "(created_at < X) OR (created_at = X AND id < Y)" is AND-ed without parentheses, so the second
-    // branch escapes every other condition (project, org, filters).
+  it('a cursor applied to another project does not leak rows', async () => {
+    // SC-21: the cursor predicate "(created_at < X) OR (created_at = X AND id < Y)" is parenthesised
+    // and AND-ed with the scope, so project B (empty) stays empty. Legacy returned A's rows here.
     const r = await admin.get(tcPath(b) + `?limit=50&cursor=${encodeURIComponent(cursorFromA)}`);
     expect(r.status).toBe(200);
     expect(r.body.total).toBe(0);
-    expect(r.body.items.length).toBe(9);
-    expect(r.body.items.every((i: any) => i.ownership === 'machine')).toBe(true);
+    expect(r.body.items.length).toBe(0);
   });
 
-  it('[legacy-bug?] a cursor makes rows that do not match the filter appear (status=approved returns drafts)', async () => {
+  it('a cursor makes rows that do not match the filter appear (status=approved returns drafts)', async () => {
+    // SC-21: the filter still applies with a cursor, so no draft is returned.
     const r = await admin.get(tcPath(a) + `?status=approved&limit=50&cursor=${encodeURIComponent(cursorFromA)}`);
     expect(r.status).toBe(200);
     expect(r.body.total).toBe(0);
-    expect(r.body.items.length).toBe(9);
-    expect(r.body.items.every((i: any) => i.status === 'draft')).toBe(true);
+    expect(r.body.items.length).toBe(0);
   });
 
   it('without filters/cross-project use, a walk over rows sharing one created_at is still complete and duplicate-free', async () => {

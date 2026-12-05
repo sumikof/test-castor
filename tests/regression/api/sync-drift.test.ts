@@ -155,7 +155,7 @@ describe('drift / stale detection across syncs', () => {
     expectError(await admin.post(tcPath(pid, id.r1, '/accept-fingerprint'), undefined, { headers: ifMatch(3) }), 422, 'NO_DRIFT');
   });
 
-  it('[legacy-bug?] accept-fingerprint is recorded in history as action "status_changed" (delta drift/fingerprint)', async () => {
+  it('accept-fingerprint is recorded in history as action "status_changed" (delta drift/fingerprint)', async () => {
     const h = await admin.get(tcPath(pid, id.r1, '/history'));
     const top = h.body.items[0];
     expect(top.action).toBe('status_changed');

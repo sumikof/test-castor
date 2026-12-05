@@ -99,7 +99,7 @@ describe('unified error envelope', () => {
   it('every documented error class uses {error:{code,message,retryable[,details]}}', async () => {
     const admin = await adminClient();
     expectError(await new Client().get('/api/v1/auth/me'), 401, 'UNAUTHORIZED', { retryable: false, details: false });
-    expectError(await admin.post('/api/v1/projects', { name: 'x' }, { csrf: false }), 403, 'FORBIDDEN', { retryable: false });
+    expectError(await admin.post('/api/v1/projects', { name: 'x' }, { headers: { origin: 'https://evil.example' } }), 403, 'FORBIDDEN', { retryable: false });
     expectError(await admin.post('/api/v1/projects', {}), 422, 'VALIDATION_FAILED', { retryable: false, details: true });
   });
 
@@ -111,10 +111,10 @@ describe('unified error envelope', () => {
     expectError(r, 422, 'VALIDATION_FAILED');
   });
 
-  it('[legacy-bug?] malformed JSON body → 500 INTERNAL (expected 400/422), still a safe envelope without internals', async () => {
+  it('malformed JSON body → 422 VALIDATION_FAILED', async () => {
     const admin = await adminClient();
     const r = await admin.req('POST', '/api/v1/projects', { rawBody: '{"name":', headers: { 'content-type': 'application/json' } });
-    const e = expectError(r, 500, 'INTERNAL', { retryable: true, details: false });
-    expect(e.message).toBe('internal error');
+    expectError(r, 422, 'VALIDATION_FAILED', { retryable: false });
+    expect(r.text).not.toMatch(/SyntaxError|Unexpected end|at .+:\d+/);
   });
 });

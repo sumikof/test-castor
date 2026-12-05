@@ -90,10 +90,10 @@ describe('testcases: create / read', () => {
     );
   });
 
-  it('[legacy-bug?] gherkin: continuation lines of a multi-line step are not indented', async () => {
+  it('gherkin: continuation lines of a multi-line step are not indented', async () => {
     const tc = await createTestCase(admin, pid, { title: 'ML', given: 'line1\nline2', when: 'w', then: 't' });
     const r = await admin.get(tcPath(pid, tc.id) + '?format=gherkin');
-    expect(r.text).toBe('Feature: ML\n\n  Scenario: ML\n    Given line1\nline2\n    When w\n    Then t');
+    expect(r.text).toBe('Feature: ML\n\n  Scenario: ML\n    Given line1\n      line2\n    When w\n    Then t');
   });
 });
 

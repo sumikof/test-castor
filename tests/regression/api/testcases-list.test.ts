@@ -100,7 +100,7 @@ describe('test case list', () => {
     expect((await admin.get(tcPath(pid) + '?limit=100')).status).toBe(200);
   });
 
-  it('[legacy-bug?] an unparseable cursor is silently ignored (200, first page) instead of 422', async () => {
+  it('an unparseable cursor falls back to the first page (documented)', async () => {
     const r = await admin.get(tcPath(pid) + '?limit=2&cursor=not-a-real-cursor');
     expect(r.status).toBe(200);
     expect(r.body.items.map((i: any) => i.title)).toEqual(['L6', 'L5']);
