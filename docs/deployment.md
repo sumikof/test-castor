@@ -213,6 +213,20 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 4. **セットアップ**: ブラウザで `/setup` を開き、控えた `SETUP_TOKEN` を入力して初期管理者を作る。終わったら `SETUP_TOKEN` は削除してよい。
 5. **スモーク**: §5 を実行する（管理者でのログイン 200 を含む）。結果をこの表に追記する。
 
+### 9.1 GitHub Actions からの初回デプロイ（2026-12-05）
+
+| 手順 | 結果 |
+|---|---|
+| Deploy（`065819b`、`0e70079` の 1 回目） | 失敗: "Could not verify existing Cloudflare Worker"。原因は 2 つ。1 回目の失敗で残った空の Worker（承認を得て削除）と、トークンに Workers Scripts・D1 の権限がなかったこと（事前チェックでは Worker read 403、D1 read 401/10000）。権限を追加して解消 |
+| Deploy（`0e70079` の 2 回目） | 失敗: 事前チェックは成功。`npm run check` で確率的に落ちるテスト（`tests/db/auth-session.test.ts` の偽造署名、約 1/4096）が 1 件失敗。PR #7 で決定的に修正 |
+| Deploy（`0878bd6`、run 47518751889） | **成功**。マイグレーションは適用済みで変更なし。`https://tms-web-service.robogame.workers.dev` に配備。`vars.TMS_BASE_URL` が未設定のため、ワークフロー内のスモークはスキップ |
+| secret 設定前の確認 | `GET /api/v1/health` 200、`/login` → `/setup` に 302、`POST /api/v1/setup` 403（`SETUP_TOKEN is not configured`、fail-closed） |
+| secret の設定（Cloudflare API `PUT /workers/scripts/tms-web-service/secrets`） | `SESSION_SIGNING_KEYS` と `SETUP_TOKEN` を設定。値はリポジトリにも記録にも残さない。誤ったトークンでのセットアップは 403（`invalid or missing setup token`） |
+| `bash scripts/smoke.sh https://tms-web-service.robogame.workers.dev` | 終了コード 0（6 PASS / 0 failing）。health の応答時間は 5 回で 0.09〜0.24 秒 |
+
+未完了（運用者の操作が必要）: 手順 4 のセットアップ（`/setup` で初期管理者を作成）と、§5 のうち管理者でのログインの確認。
+`vars.TMS_BASE_URL` に上記の URL を設定すると、以降の Deploy でスモークが自動で走る。
+
 ## 10. GitHub Actions からのデプロイ（`.github/workflows/deploy.yml`、C3-02）
 
 | 起動 | 条件 |

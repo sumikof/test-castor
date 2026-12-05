@@ -58,3 +58,18 @@
 
 独立レビュー（`docs/quality/cycle-4-evaluation.md`）: サイクル 3 は条件なしで受理。Critical / High / Medium は残っていない。
 指摘 C4-01〜03（ドキュメントの食い違い）は同じコミットで修正した。
+
+## 本番デプロイ（2026-12-05、`main` の 0878bd6）
+
+| ゲート | コマンド | 終了コード | 結果 |
+|---|---|---|---|
+| 単体・DB と静的検査 | `npm run check` | 0 | 27 ファイル / 314 テスト合格（偽造署名テストを決定的にした後。3 回再実行も合格） |
+| API 回帰 | `tests/regression/run.sh api` | 0 | 186/186 |
+| UI 回帰（Playwright） | `tests/regression/run.sh ui` | 0 | 52/52（46.4s） |
+| セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 0 failing |
+| Docker クリーン起動 | `docker compose down -v` → ビルドキャッシュ削除 → `up --build -d` | 0 | `healthy`、`GET /api/v1/health` 200 |
+| GitHub Actions CI（run 47518481875） | `.github/workflows/ci.yml` | success | — |
+| GitHub Actions Deploy（run 47518751889） | `.github/workflows/deploy.yml` | success | 事前チェック → check → `void deploy` すべて成功 |
+| 本番スモーク | `bash scripts/smoke.sh https://tms-web-service.robogame.workers.dev` | 0 | 6 PASS / 0 failing（secret 設定後） |
+
+未検証: 本番での初期セットアップと管理者ログイン（運用者が `SETUP_TOKEN` で実施する。`docs/deployment.md` §9.1）。
