@@ -44,7 +44,7 @@ export type PatchTestCaseInput = z.output<typeof patchTestCaseInput>;
 
 /** POST /projects/:pid/testcases/bulk. */
 export const bulkInput = z.object({
-  ids: z.array(z.string().min(1)).min(1).max(LIMITS.bulkMax),
+  ids: z.array(z.string().min(1).max(LIMITS.idMax)).min(1).max(LIMITS.bulkMax),
   action: z.enum(BULK_ACTIONS),
 });
 export type BulkInput = z.output<typeof bulkInput>;

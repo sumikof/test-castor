@@ -14,7 +14,7 @@ vi.mock('cloudflare:workers', () => ({
 }));
 vi.mock('void/durable', () => ({ defineDurableObject: (definition: unknown) => definition }));
 
-const { RateLimiterObject, rateStep } = await import('../../durable-objects/rate-limiter');
+const { RateLimiterObject, rateStep, releaseStep } = await import('../../durable-objects/rate-limiter');
 
 const LIMIT = { windowMs: 15 * 60_000, max: 5 };
 const T0 = 1_800_000_000_000;
@@ -45,6 +45,21 @@ describe('rateStep (legacy fixed-window semantics)', () => {
   });
 });
 
+describe('releaseStep (refund of a reserved attempt, SEC-02)', () => {
+  it('gives one counted attempt back within the open window', () => {
+    expect(releaseStep({ count: 3, resetAt: T0 + 10 }, T0)).toEqual({ count: 2, resetAt: T0 + 10 });
+  });
+
+  it('the last attempt given back closes the window (as if nothing had been counted)', () => {
+    expect(releaseStep({ count: 1, resetAt: T0 + 10 }, T0)).toBeUndefined();
+  });
+
+  it('nothing to give back without an open window', () => {
+    expect(releaseStep(undefined, T0)).toBeUndefined();
+    expect(releaseStep({ count: 4, resetAt: T0 }, T0)).toBeUndefined();
+  });
+});
+
 function fakeState() {
   const data = new Map<string, unknown>();
   const state = {
@@ -60,6 +75,9 @@ function fakeState() {
       },
       deleteAll: async () => {
         data.clear();
+      },
+      deleteAlarm: async () => {
+        state.alarm = null;
       },
     },
   };
@@ -95,6 +113,25 @@ describe('RateLimiterObject', () => {
     expect(await limiter.check(LIMIT.windowMs, LIMIT.max)).toEqual({ allowed: false, retryAfterSec: 900 });
     expect(await limiter.hit(LIMIT.windowMs, LIMIT.max)).toEqual({ allowed: false, retryAfterSec: 900 });
     expect(state.data.get('window')).toEqual({ count: 5, resetAt: T0 + LIMIT.windowMs });
+  });
+
+  it('release() refunds one attempt; a full window becomes usable again (SEC-02 reserve → refund on success)', async () => {
+    for (let i = 0; i < 5; i++) {
+      await limiter.hit(LIMIT.windowMs, LIMIT.max);
+    }
+    expect(await limiter.hit(LIMIT.windowMs, LIMIT.max)).toEqual({ allowed: false, retryAfterSec: 900 });
+    await limiter.release();
+    expect(state.data.get('window')).toEqual({ count: 4, resetAt: T0 + LIMIT.windowMs });
+    expect(await limiter.hit(LIMIT.windowMs, LIMIT.max)).toEqual({ allowed: true });
+  });
+
+  it('release() of the only attempt deletes the storage and the alarm', async () => {
+    await limiter.hit(LIMIT.windowMs, LIMIT.max);
+    await limiter.release();
+    expect(state.data.size).toBe(0);
+    expect(state.alarm).toBeNull();
+    await limiter.release();
+    expect(state.data.size).toBe(0);
   });
 
   it('the alarm deletes all storage once the window has ended (AC-198)', async () => {

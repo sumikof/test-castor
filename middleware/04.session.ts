@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'void';
 import { setSession } from 'void/db';
-import { bearerTokenOf } from '../src/server/auth/guards';
+import { presentsBearer } from '../src/server/auth/bearer';
 import { toSharedUser } from '../src/server/auth/request-context';
 import { readSessionCookie } from '../src/server/auth/session-cookie';
 import { resolveSession } from '../src/server/auth/sessions';
@@ -15,8 +15,8 @@ const SESSIONLESS_PATHS = new Set(['/api/v1/health']);
  * - `shared.currentUser` for pages: whitelisted public fields only (no hashes, no session id).
  *
  * Requests carrying credentials read from the D1 primary, so a lagging replica can never accept a
- * deleted session or a revoked token. Bearer requests skip cookies entirely (the token decides, in
- * guards.ts). Without a cookie nothing is read, so anonymous pages, health checks and token calls
+ * deleted session or a revoked token. Bearer requests (well-formed or not) skip cookies entirely
+ * (the token decides, in guards.ts; SEC-01). Without a cookie nothing is read, so anonymous pages, health checks and token calls
  * work without signing keys; a request that carries a session cookie while SESSION_SIGNING_KEYS is
  * missing or invalid fails with 500 (fail-closed, B-28).
  */
@@ -27,7 +27,7 @@ export default defineMiddleware(async (c, next) => {
   if (SESSIONLESS_PATHS.has(c.req.path)) {
     return next();
   }
-  if (bearerTokenOf(c) !== undefined) {
+  if (presentsBearer(c)) {
     setSession('first-primary');
     return next();
   }

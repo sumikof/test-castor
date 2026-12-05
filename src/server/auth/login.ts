@@ -3,7 +3,7 @@ import type { UserRow } from '@schema';
 import { db, eq } from 'void/db';
 import { now } from '../clock';
 import { getConfig, getSigningKeys } from '../config';
-import { checkLoginAttempt, checkPasswordAttempt, recordLoginFailure, recordPasswordFailure } from '../rate-limit';
+import { reserveLoginAttempt, reservePasswordAttempt } from '../rate-limit';
 import { hashPassword, verifyPassword } from './password';
 import { createSession, deleteUserSessionsStatement } from './sessions';
 import type { SessionUser } from './sessions';
@@ -17,26 +17,28 @@ export type LoginResult =
 
 /**
  * Password login shared by `POST /api/v1/auth/login` and the login page (feature-inventory E02):
- * rate-limit check (counts nothing) → user lookup by exact email across organizations (B-03) →
- * PBKDF2 verification (a dummy derivation for unknown users) → on failure count the attempt and log
- * `auth_failure`; on success rehash an outdated hash, set `last_login_at` and open a new session.
+ * reserve the attempt in the rate limiters (429 when (email, IP) or the email is over its limit;
+ * SEC-02, SEC-04) → user lookup by exact email across organizations (B-03) → PBKDF2 verification (a
+ * dummy derivation for unknown users) → on failure the attempt stays counted and `auth_failure` is
+ * logged; on success the reservation is given back, an outdated hash rehashed, `last_login_at` set
+ * and a new session opened.
  * Returns the signed cookie value; the caller sets the cookie.
  */
 export async function login(input: { email: string; password: string; ip: string }): Promise<LoginResult> {
   // Fail closed before any work when the signing keys are missing or invalid (B-28).
   getSigningKeys();
-  const gate = await checkLoginAttempt(input.email, input.ip);
-  if (!gate.allowed) {
-    return { ok: false, reason: 'rate_limited', retryAfterSec: gate.retryAfterSec };
+  const attempt = await reserveLoginAttempt(input.email, input.ip);
+  if (!attempt.allowed) {
+    return { ok: false, reason: 'rate_limited', retryAfterSec: attempt.retryAfterSec };
   }
   const { pbkdf2Iterations } = getConfig();
   const [user] = await db.select().from(users).where(eq(users.email, input.email)).limit(1);
   const check = await verifyPassword(input.password, user?.passwordHash ?? null, pbkdf2Iterations);
   if (!user || !check.ok) {
-    await recordLoginFailure(input.email, input.ip);
     console.warn(JSON.stringify({ event: 'auth_failure', email: input.email, ip: input.ip, at: now() }));
     return { ok: false, reason: 'invalid' };
   }
+  await attempt.release();
   const loggedInAt = now();
   await db
     .update(users)
@@ -59,7 +61,8 @@ export type PasswordChangeResult = 'changed' | 'invalid_current_password' | { ra
 
 /**
  * Changes the signed-in user's own password (`PATCH /api/v1/auth/password`, profile page): verifies
- * the current password under a per-user rate limit (B-20; failures count, success does not), stores
+ * the current password under a per-user rate limit (B-20; reserved before the PBKDF2 check and given
+ * back on success, so failures count, success does not, and bursts cannot pass: SEC-02), stores
  * the new hash and ends every other session of the user while keeping the current one.
  */
 export async function changeOwnPassword(
@@ -67,9 +70,9 @@ export async function changeOwnPassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<PasswordChangeResult> {
-  const gate = await checkPasswordAttempt(user.id);
-  if (!gate.allowed) {
-    return { rateLimitedFor: gate.retryAfterSec };
+  const attempt = await reservePasswordAttempt(user.id);
+  if (!attempt.allowed) {
+    return { rateLimitedFor: attempt.retryAfterSec };
   }
   const { pbkdf2Iterations } = getConfig();
   const [row] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, user.id));
@@ -77,9 +80,9 @@ export async function changeOwnPassword(
     ? await verifyPassword(currentPassword, row.passwordHash, pbkdf2Iterations)
     : undefined;
   if (!check?.ok) {
-    await recordPasswordFailure(user.id);
     return 'invalid_current_password';
   }
+  await attempt.release();
   const passwordHash = await hashPassword(newPassword, pbkdf2Iterations);
   await db.batch([
     db.update(users).set({ passwordHash, updatedAt: now() }).where(eq(users.id, user.id)),

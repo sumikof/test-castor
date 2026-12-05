@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { envSchema } from '../../env';
 import { ConfigError, getConfig, getSigningKeys, parseSigningKeys } from '../../src/server/config';
@@ -10,6 +11,9 @@ vi.mock('void/env', async (importOriginal) => ({
 }));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Signing secrets must be at least 32 bytes (SEC-07). */
+const SECRET1 = 'secret-one-0123456789abcdef0123456789';
+const SECRET2 = 'secret-two-0123456789abcdef0123456789';
 
 function validate(key: keyof typeof envSchema, raw: string | undefined): unknown {
   const result = envSchema[key]['~standard'].validate(raw);
@@ -28,6 +32,7 @@ describe('env.ts numeric settings (legacy parsePositiveInt semantics)', () => {
     expect(validate('PBKDF2_ITERATIONS', undefined)).toBe(600_000);
     expect(validate('LOGIN_RATE_LIMIT_WINDOW_MS', undefined)).toBe(900_000);
     expect(validate('LOGIN_RATE_LIMIT_MAX', undefined)).toBe(5);
+    expect(validate('LOGIN_RATE_LIMIT_ACCOUNT_MAX', undefined)).toBe(20);
     expect(validate('SYNC_RATE_LIMIT_WINDOW_MS', undefined)).toBe(60_000);
     expect(validate('SYNC_RATE_LIMIT_MAX', undefined)).toBe(120);
     expect(validate('OBSERVATION_RETENTION_MS', undefined)).toBe(90 * DAY_MS);
@@ -57,18 +62,18 @@ describe('env.ts numeric settings (legacy parsePositiveInt semantics)', () => {
 
 describe('parseSigningKeys', () => {
   it('single key → that key is active', () => {
-    expect(parseSigningKeys('{"k1":"secret1"}', undefined)).toEqual({
-      keys: new Map([['k1', 'secret1']]),
+    expect(parseSigningKeys(`{"k1":"${SECRET1}"}`, undefined)).toEqual({
+      keys: new Map([['k1', SECRET1]]),
       activeKeyId: 'k1',
     });
   });
 
   it('several keys → SESSION_ACTIVE_KEY_ID selects the signing key, all keys stay for verification', () => {
-    const parsed = parseSigningKeys('{"k1":"secret1","k2":"secret2"}', 'k2');
+    const parsed = parseSigningKeys(`{"k1":"${SECRET1}","k2":"${SECRET2}"}`, 'k2');
     expect(parsed.activeKeyId).toBe('k2');
     expect([...parsed.keys]).toEqual([
-      ['k1', 'secret1'],
-      ['k2', 'secret2'],
+      ['k1', SECRET1],
+      ['k2', SECRET2],
     ]);
   });
 
@@ -78,23 +83,23 @@ describe('parseSigningKeys', () => {
   });
 
   it('rejects an active key id that is not a key', () => {
-    expect(() => parseSigningKeys('{"k1":"secret1","k2":"secret2"}', 'k9')).toThrow('SESSION_ACTIVE_KEY_ID');
+    expect(() => parseSigningKeys(`{"k1":"${SECRET1}","k2":"${SECRET2}"}`, 'k9')).toThrow('SESSION_ACTIVE_KEY_ID');
   });
 
   it('rejects inherited property names as active key id', () => {
-    expect(() => parseSigningKeys('{"k1":"secret1"}', 'toString')).toThrow(ConfigError);
-    expect(() => parseSigningKeys('{"k1":"secret1"}', '__proto__')).toThrow(ConfigError);
+    expect(() => parseSigningKeys(`{"k1":"${SECRET1}"}`, 'toString')).toThrow(ConfigError);
+    expect(() => parseSigningKeys(`{"k1":"${SECRET1}"}`, '__proto__')).toThrow(ConfigError);
   });
 
   it('requires SESSION_ACTIVE_KEY_ID with several keys', () => {
-    expect(() => parseSigningKeys('{"k1":"secret1","k2":"secret2"}', undefined)).toThrow(
+    expect(() => parseSigningKeys(`{"k1":"${SECRET1}","k2":"${SECRET2}"}`, undefined)).toThrow(
       'SESSION_ACTIVE_KEY_ID must be set when multiple signing keys are configured',
     );
   });
 
   it('rejects purely numeric key ids, with or without an explicit active key', () => {
-    expect(() => parseSigningKeys('{"1":"secret1"}', undefined)).toThrow(/numeric/);
-    expect(() => parseSigningKeys('{"k1":"secret1","2":"secret2"}', 'k1')).toThrow(/numeric/);
+    expect(() => parseSigningKeys(`{"1":"${SECRET1}"}`, undefined)).toThrow(/numeric/);
+    expect(() => parseSigningKeys(`{"k1":"${SECRET1}","2":"${SECRET2}"}`, 'k1')).toThrow(/numeric/);
   });
 
   it('rejects invalid JSON, non-objects, empty objects and non-string or empty secrets', () => {
@@ -103,10 +108,35 @@ describe('parseSigningKeys', () => {
     }
   });
 
+  it('rejects secrets shorter than 32 bytes (fail-closed like a missing key, SEC-07)', () => {
+    expect(() => parseSigningKeys('{"k1":"a"}', undefined)).toThrow(ConfigError);
+    expect(() => parseSigningKeys(`{"k1":"${'x'.repeat(31)}"}`, undefined)).toThrow(/at least 32 bytes/);
+    expect(parseSigningKeys(`{"k1":"${'x'.repeat(32)}"}`, undefined).activeKeyId).toBe('k1');
+    // Bytes, not characters: 11 three-byte characters are 33 bytes.
+    expect(parseSigningKeys(`{"k1":"${'鍵'.repeat(11)}"}`, undefined).activeKeyId).toBe('k1');
+    // One weak key among strong ones fails the whole value.
+    expect(() => parseSigningKeys(`{"k1":"${SECRET1}","old":"short"}`, 'k1')).toThrow(/"old"/);
+  });
+
+  it('the keys shipped for local use (compose, regression and probe scripts) satisfy the minimum', () => {
+    const files = ['compose.yaml', 'tests/regression/run.sh', 'tests/security/probe.sh'];
+    const values = files.flatMap((file) =>
+      [
+        ...readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').matchAll(
+          /SESSION_SIGNING_KEYS[^{\n]*(\{"[^}]*\})/g,
+        ),
+      ].map((match) => [file, match[1]!] as const),
+    );
+    expect(values.map(([file]) => file)).toEqual(expect.arrayContaining(files));
+    for (const [file, raw] of values) {
+      expect(() => parseSigningKeys(raw, undefined), file).not.toThrow();
+    }
+  });
+
   it('treats "__proto__" as an ordinary key id and never resolves prototype members', () => {
-    const parsed = parseSigningKeys('{"__proto__":"secret1"}', undefined);
+    const parsed = parseSigningKeys(`{"__proto__":"${SECRET1}"}`, undefined);
     expect(parsed.activeKeyId).toBe('__proto__');
-    expect(parsed.keys.get('__proto__')).toBe('secret1');
+    expect(parsed.keys.get('__proto__')).toBe(SECRET1);
     expect(parsed.keys.get('toString')).toBeUndefined();
   });
 });
@@ -120,8 +150,17 @@ describe('getSigningKeys / getConfig (lazy, from void/env)', () => {
   });
 
   it('getConfig works without signing keys (health, cron and bearer paths never need them)', () => {
-    runtimeEnv.values = { SESSION_TTL_MS: 1000, SYNC_COMMIT_WINDOW_LIMIT: 7 };
-    expect(getConfig()).toMatchObject({ sessionTtlMs: 1000, commitWindowLimit: 7 });
+    runtimeEnv.values = {
+      SESSION_TTL_MS: 1000,
+      SYNC_COMMIT_WINDOW_LIMIT: 7,
+      LOGIN_RATE_LIMIT_WINDOW_MS: 60_000,
+      LOGIN_RATE_LIMIT_ACCOUNT_MAX: 30,
+    };
+    expect(getConfig()).toMatchObject({
+      sessionTtlMs: 1000,
+      commitWindowLimit: 7,
+      loginAccountRateLimit: { windowMs: 60_000, max: 30 },
+    });
   });
 
   it('getSigningKeys throws ConfigError only when a session operation asks for keys', () => {
@@ -129,10 +168,10 @@ describe('getSigningKeys / getConfig (lazy, from void/env)', () => {
   });
 
   it('re-parses when the raw values change and caches otherwise', () => {
-    runtimeEnv.values = { SESSION_SIGNING_KEYS: '{"k1":"a"}' };
+    runtimeEnv.values = { SESSION_SIGNING_KEYS: `{"k1":"${SECRET1}"}` };
     const first = getSigningKeys();
     expect(getSigningKeys()).toBe(first);
-    runtimeEnv.values = { SESSION_SIGNING_KEYS: '{"k1":"a","k2":"b"}', SESSION_ACTIVE_KEY_ID: 'k2' };
+    runtimeEnv.values = { SESSION_SIGNING_KEYS: `{"k1":"${SECRET1}","k2":"${SECRET2}"}`, SESSION_ACTIVE_KEY_ID: 'k2' };
     expect(getSigningKeys().activeKeyId).toBe('k2');
   });
 });

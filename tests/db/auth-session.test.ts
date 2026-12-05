@@ -37,7 +37,7 @@ vi.mock('../../src/server/config', async (importOriginal) => {
     ...actual,
     getConfig: () => TEST_CONFIG,
     getSigningKeys: () =>
-      actual.parseSigningKeys(signing.missing ? undefined : '{"k1":"test-signing-secret"}', undefined),
+      actual.parseSigningKeys(signing.missing ? undefined : '{"k1":"test-signing-secret-0123456789abcdef"}', undefined),
   };
 });
 
@@ -64,8 +64,27 @@ vi.mock('../../durable-objects/rate-limiter', async (importOriginal) => {
         put: async (key: string, value: unknown) => void data.set(key, structuredClone(value)),
         setAlarm: async () => undefined,
         deleteAll: async () => data.clear(),
+        deleteAlarm: async () => undefined,
       },
     };
+  };
+  // A Durable Object runs one call at a time (its input gate holds other calls while it awaits its own
+  // storage). Chaining every call on a per-object promise reproduces that for the in-memory stand-in.
+  const serialized = (object: InstanceType<typeof actual.RateLimiterObject>) => {
+    let queue: Promise<unknown> = Promise.resolve();
+    return new Proxy(object, {
+      get(target, property, receiver) {
+        const value: unknown = Reflect.get(target, property, receiver);
+        if (typeof value !== 'function') {
+          return value;
+        }
+        return (...args: Array<unknown>) => {
+          const result = queue.then(() => (value as (...a: Array<unknown>) => unknown).apply(target, args));
+          queue = result.catch(() => undefined);
+          return result;
+        };
+      },
+    });
   };
   return {
     ...actual,
@@ -76,7 +95,7 @@ vi.mock('../../durable-objects/rate-limiter', async (importOriginal) => {
         }
         let object = objects.get(key);
         if (!object) {
-          object = new actual.RateLimiterObject(memoryState() as never, {} as never);
+          object = serialized(new actual.RateLimiterObject(memoryState() as never, {} as never));
           objects.set(key, object);
         }
         return object;
@@ -224,6 +243,63 @@ describe('login', () => {
     expect((await login({ email, password: PASSWORD, ip: 'other-ip' })).ok).toBe(true);
   });
 
+  it('a parallel burst cannot exceed the limit: at most 5 of 40 passwords are evaluated (SEC-02)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { email } = await insertUser();
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => login({ email, password: `wrong-${i}`, ip: 'burst' })),
+    );
+    expect(results.filter((r) => !r.ok && r.reason === 'invalid')).toHaveLength(5);
+    expect(results.filter((r) => !r.ok && r.reason === 'rate_limited')).toHaveLength(35);
+    expect(warn).toHaveBeenCalledTimes(5);
+    expect(await login({ email, password: PASSWORD, ip: 'burst' })).toMatchObject({ reason: 'rate_limited' });
+  });
+
+  it('a parallel burst of correct passwords is not limited (each success gives its slot back)', async () => {
+    const { email } = await insertUser();
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => login({ email, password: PASSWORD, ip: 'good-burst' })),
+    );
+    expect(results.every((r) => r.ok)).toBe(true);
+    for (let i = 0; i < 10; i++) {
+      expect((await login({ email, password: PASSWORD, ip: 'good-burst' })).ok).toBe(true);
+    }
+  });
+
+  it('a per-account ceiling of 20 failures per window applies across IP addresses (SEC-04)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { email } = await insertUser();
+    const bystander = await insertUser();
+    for (let ip = 0; ip < 5; ip++) {
+      for (let i = 0; i < 4; i++) {
+        expect(await login({ email, password: 'wrong', ip: `rot-${ip}` })).toEqual({ ok: false, reason: 'invalid' });
+      }
+      // Successes in between neither count nor reset (legacy: only failures count); after the 20th
+      // failure even the right password is refused.
+      expect((await login({ email, password: PASSWORD, ip: `rot-${ip}` })).ok).toBe(ip < 4);
+    }
+    expect(await login({ email, password: 'wrong', ip: 'fresh-ip' })).toEqual({
+      ok: false,
+      reason: 'rate_limited',
+      retryAfterSec: 900,
+    });
+    expect(await login({ email, password: PASSWORD, ip: 'fresh-ip' })).toMatchObject({ reason: 'rate_limited' });
+    expect((await login({ email: bystander.email, password: PASSWORD, ip: 'fresh-ip' })).ok).toBe(true);
+  });
+
+  it('a request refused by one limiter is not counted by the other', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { email } = await insertUser();
+    for (let i = 0; i < 5; i++) {
+      await login({ email, password: 'wrong', ip: 'single' });
+    }
+    // 30 refusals from the blocked (email, ip) pair must not use up the account ceiling.
+    for (let i = 0; i < 30; i++) {
+      expect(await login({ email, password: 'wrong', ip: 'single' })).toMatchObject({ reason: 'rate_limited' });
+    }
+    expect((await login({ email, password: PASSWORD, ip: 'other' })).ok).toBe(true);
+  });
+
   it('fails open (and logs) when the rate limiter is unreachable', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -232,7 +308,7 @@ describe('login', () => {
     expect(await login({ email, password: 'wrong', ip: 'd' })).toEqual({ ok: false, reason: 'invalid' });
     expect((await login({ email, password: PASSWORD, ip: 'd' })).ok).toBe(true);
     const logged = error.mock.calls.map((call): unknown => JSON.parse(String(call[0])));
-    expect(logged[0]).toMatchObject({ event: 'rate_limiter_unavailable', limit: 'login', operation: 'check' });
+    expect(logged[0]).toMatchObject({ event: 'rate_limiter_unavailable', limit: 'login', operation: 'hit' });
     expect(JSON.stringify(logged)).not.toContain(email);
   });
 });
@@ -263,6 +339,36 @@ describe('changeOwnPassword', () => {
     }
     expect(await changeOwnPassword(resolved.user, PASSWORD, 'new-password-1')).toEqual({ rateLimitedFor: 900 });
     expect((await login({ email, password: PASSWORD, ip: 'f' })).ok).toBe(true);
+  });
+
+  it('a parallel burst of wrong current passwords evaluates at most 5 (SEC-02)', async () => {
+    const { id } = await insertUser();
+    const resolved = await resolveSession(await createSession(id));
+    if (resolved.status !== 'authenticated') {
+      throw new Error('expected a session');
+    }
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => changeOwnPassword(resolved.user, `wrong-${i}`, 'new-password-1')),
+    );
+    expect(results.filter((r) => r === 'invalid_current_password')).toHaveLength(5);
+    expect(results.filter((r) => typeof r === 'object')).toHaveLength(35);
+  });
+
+  it('successful changes give their slot back', async () => {
+    const { id } = await insertUser();
+    const resolved = await resolveSession(await createSession(id));
+    if (resolved.status !== 'authenticated') {
+      throw new Error('expected a session');
+    }
+    for (let i = 0; i < 4; i++) {
+      expect(await changeOwnPassword(resolved.user, 'wrong', 'x-password-1')).toBe('invalid_current_password');
+    }
+    let current = PASSWORD;
+    for (let i = 0; i < 3; i++) {
+      const next = `changed-password-${i}`;
+      expect(await changeOwnPassword(resolved.user, current, next)).toBe('changed');
+      current = next;
+    }
   });
 });
 
@@ -301,8 +407,14 @@ function guardedApp() {
   return app;
 }
 
-async function call(path: string, init: { cookie?: string; bearer?: string; method?: string } = {}) {
+async function call(
+  path: string,
+  init: { cookie?: string; bearer?: string; authorization?: string; method?: string } = {},
+) {
   const headers: Record<string, string> = {};
+  if (init.authorization !== undefined) {
+    headers.authorization = init.authorization;
+  }
   if (init.cookie !== undefined) {
     headers.cookie = `session=${init.cookie}`;
   }
@@ -371,6 +483,20 @@ describe('04.session + guards', () => {
     expect(withCookie.body.error).toMatchObject({ code: 'UNAUTHORIZED', message: 'invalid token' });
     await db.update(apiTokens).set({ revokedAt: 1 }).where(eq(apiTokens.id, row.id));
     expect((await call(`/api/v1/projects/${pid}/either`, { bearer: plaintext })).status).toBe(401);
+  });
+
+  it('a malformed bearer header never falls back to the session cookie (SEC-01)', async () => {
+    const admin = await insertUser('admin');
+    const cookie = await createSession(admin.id);
+    for (const authorization of ['Bearer\tbogus', 'Bearer', 'Bearer ', 'bearer\t\ttms_x']) {
+      const res = await call('/api/v1/session-only', { authorization, cookie });
+      expect(res.status, JSON.stringify(authorization)).toBe(401);
+      expect(res.body.error).toMatchObject({ code: 'UNAUTHORIZED', message: 'invalid token' });
+      // Pages see no signed-in user either.
+      expect((await call('/admin', { authorization, cookie })).status).toBe(302);
+    }
+    // Other schemes are not bearer credentials: the cookie still authenticates (legacy).
+    expect((await call('/api/v1/session-only', { authorization: 'Basic YTpi', cookie })).status).toBe(200);
   });
 
   it('users: another organization’s project is 404 NOT_FOUND', async () => {

@@ -9,8 +9,8 @@
  * - `requireApiActor(c, { auth, role? })` → `UserActor` for `auth: ['session']`, `TokenActor` for
  *   `auth: ['token']`, `ApiActor` (either) for both.
  *   A request with `Authorization: Bearer …` always takes the token path and never looks at cookies:
- *   unknown/revoked token → 401 UNAUTHORIZED "invalid token"; valid token on a route without
- *   `'token'` → 403 FORBIDDEN. Without a bearer: route without `'session'` → 401; no valid session →
+ *   unknown/revoked/malformed token (e.g. `Bearer<TAB>x`; parsing in ./bearer.ts) → 401 UNAUTHORIZED
+ *   "invalid token"; valid token on a route without `'token'` → 403 FORBIDDEN. Without a bearer: route without `'session'` → 401; no valid session →
  *   401 ("session expired" when the row had expired); `role` not met → 403 "insufficient role".
  *   Roles do not apply to tokens. A successful token call updates `last_used_at` (throttled).
  * - `resolveProject(actor, projectId)` → the project row. Users: projects of their organization only,
@@ -38,6 +38,7 @@ import { findProject } from '../projects';
 import { authenticateToken, touchTokenLastUsed } from '../tokens';
 import type { TokenPrincipal } from '../tokens';
 import type { Role } from '../../schemas/enums';
+import { bearerTokenOf, presentsBearer } from './bearer';
 import { hasRole } from './rbac';
 import './request-context';
 import type { SessionUser } from './sessions';
@@ -62,21 +63,16 @@ export interface ApiGuardOptions<M extends AuthMode> {
   role?: Role;
 }
 
-const BEARER_RE = /^Bearer (.+)$/i;
-
-/** The bearer token of the request, if it sends `Authorization: Bearer <token>` (scheme case-insensitive). */
-export function bearerTokenOf(c: CloudContext): string | undefined {
-  return BEARER_RE.exec(c.req.header('authorization') ?? '')?.[1];
-}
+export { bearerTokenOf, presentsBearer };
 
 export async function requireApiActor(c: CloudContext, options: ApiGuardOptions<'session'>): Promise<UserActor>;
 export async function requireApiActor(c: CloudContext, options: ApiGuardOptions<'token'>): Promise<TokenActor>;
 export async function requireApiActor(c: CloudContext, options: ApiGuardOptions<AuthMode>): Promise<ApiActor>;
 export async function requireApiActor(c: CloudContext, options: ApiGuardOptions<AuthMode>): Promise<ApiActor> {
   const modes = options.auth;
-  const bearer = bearerTokenOf(c);
-  if (bearer !== undefined) {
-    const token = await authenticateToken(bearer);
+  if (presentsBearer(c)) {
+    const bearer = bearerTokenOf(c);
+    const token = bearer === undefined ? undefined : await authenticateToken(bearer);
     if (!token) {
       throw new ApiError('UNAUTHORIZED', 'invalid token');
     }

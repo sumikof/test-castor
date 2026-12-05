@@ -2,8 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { defineDurableObject } from 'void/durable';
 
 /**
- * Fixed-window rate-limit counter, one instance per key (`login:<email>:<ip>`, `password:<userId>`,
- * `sync:<apiTokenId>`; ADR-0008). Shared by every isolate, unlike the legacy in-memory limiter (B-07).
+ * Fixed-window rate-limit counter, one instance per key (`login:<email>:<ip>`, `login-account:<email>`,
+ * `password:<userId>`, `sync:<apiTokenId>`; ADR-0008). Shared by every isolate, unlike the legacy in-memory limiter (B-07).
  *
  * Each RPC is atomic: the object handles one call at a time and only awaits its own storage, so a
  * read-modify-write cannot interleave with another call. An alarm at the end of the window deletes
@@ -51,17 +51,49 @@ export function rateStep(
   return { window: { count: window.count + 1, resetAt: window.resetAt }, decision: { allowed: true } };
 }
 
+/**
+ * Gives back one attempt counted by `hit` (a reservation that turned out not to be a failure, SEC-02).
+ * Returns the window to store, or undefined when nothing is left to keep (no open window, or the last
+ * counted attempt given back: then the window closes as if nothing had been counted).
+ */
+export function releaseStep(current: RateWindow | undefined, at: number): RateWindow | undefined {
+  if (current === undefined || current.resetAt <= at || current.count <= 1) {
+    return undefined;
+  }
+  return { count: current.count - 1, resetAt: current.resetAt };
+}
+
 const WINDOW_KEY = 'window';
 
 export class RateLimiterObject extends DurableObject {
-  /** Is the key under its limit? Counts nothing (e.g. before a login attempt). */
+  /** Is the key under its limit? Counts nothing. */
   async check(windowMs: number, max: number): Promise<RateDecision> {
     return this.#step({ windowMs, max }, false);
   }
 
-  /** Counts one attempt (a failed login, a sync request) and says whether it was within the limit. */
+  /**
+   * Counts one attempt and says whether it was within the limit (a denied call counts nothing). Sync
+   * requests are simply counted; password attempts reserve their slot here BEFORE the password is
+   * checked, so parallel requests can never all pass (SEC-02), and give it back with `release()`
+   * when the attempt was not a failure.
+   */
   async hit(windowMs: number, max: number): Promise<RateDecision> {
     return this.#step({ windowMs, max }, true);
+  }
+
+  /** Gives back one attempt counted by `hit()` in the current window (no-op without one). */
+  async release(): Promise<void> {
+    const current = await this.ctx.storage.get<RateWindow>(WINDOW_KEY);
+    if (current === undefined) {
+      return;
+    }
+    const window = releaseStep(current, Date.now());
+    if (window === undefined) {
+      await this.ctx.storage.deleteAll();
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    await this.ctx.storage.put(WINDOW_KEY, window);
   }
 
   override async alarm(): Promise<void> {

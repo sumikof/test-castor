@@ -12,7 +12,10 @@ export const setupInput = z.object({
 /** POST /api/v1/auth/login. */
 export const loginInput = z.object({ email: emailSchema, password: z.string().min(1).max(LIMITS.passwordMax) });
 /** PATCH /api/v1/auth/password. */
-export const changePasswordInput = z.object({ current_password: z.string().min(1), new_password: passwordSchema });
+export const changePasswordInput = z.object({
+  current_password: z.string().min(1).max(LIMITS.passwordMax),
+  new_password: passwordSchema,
+});
 /** POST /api/v1/users. */
 export const createUserInput = z.object({
   email: emailSchema,

@@ -7,13 +7,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import security, { CONTENT_SECURITY_POLICY } from '../../middleware/01.security';
 import apiErrors from '../../middleware/02.api-errors';
 import apiOrigin, { isCrossOriginRequest } from '../../middleware/03.api-origin';
+import bodyLimit, { bodyLimitFor, BODY_LIMITS } from '../../middleware/03.body-limit';
 import { ApiError } from '../../src/server/errors';
 
 const ORIGIN = 'http://tms.test';
 
 function createApp() {
   const app = new Hono();
-  app.use(security, apiErrors, apiOrigin);
+  app.use(security, apiErrors, apiOrigin, bodyLimit);
   // Void adds x-powered-by to its responses; reproduce it inside the chain.
   app.use(async (c, next) => {
     await next();
@@ -21,6 +22,10 @@ function createApp() {
   });
   app.get('/api/v1/ok', (c) => c.json({ ok: true }));
   app.post('/api/v1/ok', (c) => c.json({ ok: true }));
+  app.post('/api/v1/echo-length', async (c) => c.json({ length: (await c.req.text()).length }));
+  app.post('/api/v1/auth/login', async (c) => c.json({ length: (await c.req.text()).length }));
+  app.post('/api/v1/projects/:pid/sync/:token/chunk', async (c) => c.json({ length: (await c.req.text()).length }));
+  app.post('/page-action', async (c) => c.text(String((await c.req.text()).length)));
   app.get('/api/v1/api-error', () => {
     throw new ApiError('RATE_LIMITED', 'too many attempts', undefined, { headers: { 'Retry-After': '9' } });
   });
@@ -70,6 +75,16 @@ describe('01.security', () => {
     expect((await request('/page')).headers.get('content-security-policy')).toBe(CONTENT_SECURITY_POLICY);
     expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self';");
     expect(CONTENT_SECURITY_POLICY).not.toMatch(/script-src[^;]*unsafe/);
+  });
+
+  it('sends Strict-Transport-Security outside the dev server only (SEC-06)', async () => {
+    expect((await request('/page')).headers.get('strict-transport-security')).toBeNull();
+    vi.stubEnv('DEV', false);
+    for (const path of ['/page', '/api/v1/ok']) {
+      expect((await request(path)).headers.get('strict-transport-security'), path).toBe(
+        'max-age=31536000; includeSubDomains',
+      );
+    }
   });
 
   it('marks HTML private only when a session cookie is present', async () => {
@@ -161,9 +176,109 @@ describe('03.api-origin', () => {
     expect((await request('/api/v1/ok', { headers: { origin: 'https://evil.example' } })).status).toBe(200);
   });
 
+  it('a malformed bearer header (tab, missing token, other scheme) does not skip the origin check (SEC-01)', async () => {
+    for (const authorization of ['Bearer\tbogus', 'Bearer', 'Bearer ', 'Bearertms_abc', 'Basic YTpi']) {
+      const res = await post({ origin: 'https://evil.example', authorization });
+      expect(res.status, JSON.stringify(authorization)).toBe(403);
+    }
+  });
+
   it('isCrossOriginRequest compares the full origin', () => {
     expect(isCrossOriginRequest('https://a.test/x', 'https://a.test', undefined)).toBe(false);
     expect(isCrossOriginRequest('https://a.test/x', 'http://a.test', undefined)).toBe(true);
     expect(isCrossOriginRequest('https://a.test/x', undefined, 'Cross-Site')).toBe(true);
+  });
+});
+
+describe('03.body-limit (SEC-03)', () => {
+  const big = (bytes: number) => 'x'.repeat(bytes);
+
+  /** A body without Content-Length (chunked transfer), delivered in 64 KiB pieces. */
+  function chunked(bytes: number): ReadableStream<Uint8Array> {
+    let sent = 0;
+    return new ReadableStream({
+      pull(controller) {
+        if (sent >= bytes) {
+          controller.close();
+          return;
+        }
+        const size = Math.min(64 * 1024, bytes - sent);
+        sent += size;
+        controller.enqueue(new Uint8Array(size).fill(120));
+      },
+    });
+  }
+
+  const postBody = (path: string, body: BodyInit, headers: Record<string, string> = {}) => {
+    const init: RequestInit & { duplex?: 'half' } = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body,
+    };
+    if (body instanceof ReadableStream) {
+      // Node's fetch Request needs `duplex` for a stream body.
+      init.duplex = 'half';
+    }
+    return request(path, init);
+  };
+
+  it('picks the limit per route family', () => {
+    expect(bodyLimitFor('/api/v1/auth/login')).toBe(BODY_LIMITS.auth);
+    expect(bodyLimitFor('/api/v1/setup')).toBe(BODY_LIMITS.auth);
+    expect(bodyLimitFor('/api/v1/projects/p1/sync/syn_x/chunk')).toBe(BODY_LIMITS.syncChunk);
+    expect(bodyLimitFor('/api/v1/projects/p1/testcases')).toBe(BODY_LIMITS.default);
+    expect(BODY_LIMITS).toEqual({ auth: 64 * 1024, default: 1024 * 1024, syncChunk: 10 * 1024 * 1024 });
+  });
+
+  it('rejects a declared Content-Length over the limit with 413 and the envelope, without reading the body', async () => {
+    const res = await postBody('/api/v1/echo-length', big(BODY_LIMITS.default + 1), {
+      'content-length': String(BODY_LIMITS.default + 1),
+    });
+    expect(res.status).toBe(413);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'request body too large',
+        details: [{ path: '', msg: `request body exceeds ${BODY_LIMITS.default} bytes` }],
+        retryable: false,
+      },
+    });
+  });
+
+  it('caps chunked bodies without Content-Length while streaming', async () => {
+    const res = await postBody('/api/v1/echo-length', chunked(BODY_LIMITS.default + 1));
+    expect(res.status).toBe(413);
+    const ok = await postBody('/api/v1/echo-length', chunked(200_000));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ length: 200_000 });
+  });
+
+  it('bodies within the limit reach the handler unchanged', async () => {
+    const res = await postBody('/api/v1/echo-length', big(BODY_LIMITS.default));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ length: BODY_LIMITS.default });
+  });
+
+  it('auth endpoints get the small limit, sync chunks the large one', async () => {
+    expect((await postBody('/api/v1/auth/login', big(BODY_LIMITS.auth + 1))).status).toBe(413);
+    expect((await postBody('/api/v1/auth/login', big(BODY_LIMITS.auth))).status).toBe(200);
+    const chunk = '/api/v1/projects/p1/sync/syn_x/chunk';
+    expect((await postBody(chunk, big(5 * 1024 * 1024))).status).toBe(200);
+    expect((await postBody(chunk, big(BODY_LIMITS.syncChunk + 1))).status).toBe(413);
+  });
+
+  it('page actions: a declared Content-Length over the default limit is a plain 413', async () => {
+    const res = await postBody('/page-action', big(BODY_LIMITS.default + 1), {
+      'content-type': 'application/x-www-form-urlencoded',
+      'content-length': String(BODY_LIMITS.default + 1),
+    });
+    expect(res.status).toBe(413);
+    expect(await res.text()).toBe('Payload Too Large');
+    expect((await postBody('/page-action', 'a=1')).status).toBe(200);
+  });
+
+  it('GET requests are untouched', async () => {
+    expect((await request('/api/v1/ok')).status).toBe(200);
   });
 });

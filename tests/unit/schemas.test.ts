@@ -61,6 +61,10 @@ describe('schemas', () => {
       bulkInput.safeParse({ ids: Array.from({ length: 101 }, (_, i) => `id-${i}`), action: 'approve' }).success,
     ).toBe(false);
     expect(bulkInput.safeParse({ ids: ['a'], action: 'restore' }).success).toBe(true);
+    // SEC-05 / SC-29: ids are UUIDs; each is bounded so error entries never echo unbounded input.
+    expect(LIMITS.idMax).toBe(64);
+    expect(bulkInput.safeParse({ ids: ['i'.repeat(64)], action: 'approve' }).success).toBe(true);
+    expect(bulkInput.safeParse({ ids: ['i'.repeat(65)], action: 'approve' }).success).toBe(false);
     expect(
       bulkInput.safeParse({ ids: Array.from({ length: 100 }, (_, i) => `id-${i}`), action: 'approve' }).success,
     ).toBe(true);
@@ -79,16 +83,20 @@ describe('schemas', () => {
         observed: { title: 't', given: 'g', when: 'w', then: 't', parameters: [], source_ref: {}, schema_version: '1' },
       }).success,
     ).toBe(false);
-    // Test byte refine via unbounded source_ref field (not title which has 200 char limit)
+    // Every field within its own limit, but the whole observed over 256 KiB: control characters are
+    // escaped as \u00XX (6 bytes each) by JSON.stringify.
+    const step = '\u0001'.repeat(LIMITS.gwt);
     const oversized = {
       title: 't',
-      given: 'g',
-      when: 'w',
-      then: 't',
-      parameters: [],
-      source_ref: { blob: 'x'.repeat(LIMITS.observedBytes) },
+      given: step,
+      when: step,
+      then: step,
+      parameters: [{ inputs: 'x'.repeat(LIMITS.parametersBytes - 100), expected: 'e' }],
+      source_ref: {},
       schema_version: '1',
     };
+    expect(parametersSchema.safeParse(oversized.parameters).success).toBe(true);
+    expect(jsonBytes(oversized)).toBeGreaterThan(LIMITS.observedBytes);
     expect(observationSchema.safeParse({ external_ref: 'r', fingerprint: 'f', observed: oversized }).success).toBe(
       false,
     );
@@ -163,6 +171,14 @@ describe('B1: entities の共有スキーマ', () => {
     expect(sourceRefSchema.safeParse({ file: 'a.ts', line: 42 }).success).toBe(true);
     expect(sourceRefSchema.safeParse('string').success).toBe(false);
   });
+  it('sourceRefSchema: byte 上限 10KB を ±1 byte で識別 (SEC-05, SC-29)', () => {
+    expect(LIMITS.sourceRefBytes).toBe(10 * 1024);
+    const overhead = jsonBytes({ file: '' });
+    const atLimit = { file: 'x'.repeat(LIMITS.sourceRefBytes - overhead) };
+    expect(jsonBytes(atLimit)).toBe(LIMITS.sourceRefBytes);
+    expect(sourceRefSchema.safeParse(atLimit).success).toBe(true);
+    expect(sourceRefSchema.safeParse({ file: 'x'.repeat(LIMITS.sourceRefBytes - overhead + 1) }).success).toBe(false);
+  });
   it('confidenceSchema: 0..1 の数値', () => {
     expect(confidenceSchema.safeParse(0).success).toBe(true);
     expect(confidenceSchema.safeParse(1).success).toBe(true);
@@ -199,6 +215,13 @@ describe('B1: 認証・ユーザー系入力', () => {
   it('changePasswordInput: current は min 1、new は 8..128(D-06)', () => {
     expect(changePasswordInput.safeParse({ current_password: 'c', new_password: 'new-pass-1' }).success).toBe(true);
     expect(changePasswordInput.safeParse({ current_password: '', new_password: 'new-pass-1' }).success).toBe(false);
+    // SEC-05: bounded like every other password field.
+    expect(
+      changePasswordInput.safeParse({ current_password: 'c'.repeat(128), new_password: 'new-pass-1' }).success,
+    ).toBe(true);
+    expect(
+      changePasswordInput.safeParse({ current_password: 'c'.repeat(129), new_password: 'new-pass-1' }).success,
+    ).toBe(false);
     expect(changePasswordInput.safeParse({ current_password: 'c', new_password: 'a'.repeat(7) }).success).toBe(false);
   });
   it('createUserInput: role は enum、distinct 値 echo(識別)', () => {

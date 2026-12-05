@@ -4,6 +4,11 @@ import type { ErrorCode, ErrorEnvelope, ErrorStatus } from '../schemas/errors';
 export interface ApiErrorOptions {
   /** Extra response headers, e.g. `Retry-After` for RATE_LIMITED. */
   headers?: Record<string, string>;
+  /**
+   * HTTP status other than the code's own. Only 413 for an oversized body, which keeps the code
+   * VALIDATION_FAILED (no new error code in the contract; see `payloadTooLargeError`).
+   */
+  status?: 413;
 }
 
 /**
@@ -14,7 +19,7 @@ export interface ApiErrorOptions {
  */
 export class ApiError extends Error {
   readonly code: ErrorCode;
-  readonly status: ErrorStatus;
+  readonly status: ErrorStatus | 413;
   readonly retryable: boolean;
   readonly details: unknown;
   readonly headers: Record<string, string>;
@@ -23,7 +28,7 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
     this.code = code;
-    this.status = ERROR_DEFINITIONS[code].status;
+    this.status = options.status ?? ERROR_DEFINITIONS[code].status;
     this.retryable = ERROR_DEFINITIONS[code].retryable;
     this.details = details;
     this.headers = options.headers ?? {};
@@ -46,3 +51,17 @@ export function toErrorEnvelope(error: ApiError): ErrorEnvelope {
 export const INTERNAL_ERROR_ENVELOPE: ErrorEnvelope = {
   error: { code: 'INTERNAL', message: 'internal error', retryable: true },
 };
+
+/**
+ * 413 for a request body over its size limit (SEC-03). The code stays VALIDATION_FAILED, the existing
+ * code for "this input is not acceptable" (not retryable), so clients that switch on the documented
+ * error codes need no change; the HTTP status says why and `details` names the limit.
+ */
+export function payloadTooLargeError(maxBytes: number): ApiError {
+  return new ApiError(
+    'VALIDATION_FAILED',
+    'request body too large',
+    [{ path: '', msg: `request body exceeds ${maxBytes} bytes` }],
+    { status: 413 },
+  );
+}

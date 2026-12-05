@@ -11,6 +11,8 @@ export const LIMITS = {
   gwt: 10_000,
   parametersBytes: 100 * 1024,
   metadataBytes: 10 * 1024,
+  /** source_ref JSON bytes (SEC-05, SC-29; legacy had no bound). Same budget as metadata. */
+  sourceRefBytes: 10 * 1024,
   observedBytes: 256 * 1024,
   repoUrl: 2000,
   passwordMin: 8,
@@ -19,6 +21,8 @@ export const LIMITS = {
   fingerprint: 512,
   origin: 128,
   bulkMax: 100,
+  /** Length of one id in a bulk request (ids are UUIDs, 36 chars; SEC-05, SC-29). */
+  idMax: 64,
   pageMax: 100,
   pageDefault: 50,
 } as const;

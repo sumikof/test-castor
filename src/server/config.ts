@@ -17,7 +17,10 @@ export interface SigningKeys {
 export interface AppConfig {
   sessionTtlMs: number;
   pbkdf2Iterations: number;
+  /** Failed logins per (email, client IP). */
   loginRateLimit: { windowMs: number; max: number };
+  /** Failed logins per email across all client IPs (SEC-04, SC-28); same window as loginRateLimit. */
+  loginAccountRateLimit: { windowMs: number; max: number };
   syncRateLimit: { windowMs: number; max: number };
   observationRetentionMs: number;
   identityTtlMs: number;
@@ -34,6 +37,7 @@ export function getConfig(): AppConfig {
     sessionTtlMs: env.SESSION_TTL_MS,
     pbkdf2Iterations: env.PBKDF2_ITERATIONS,
     loginRateLimit: { windowMs: env.LOGIN_RATE_LIMIT_WINDOW_MS, max: env.LOGIN_RATE_LIMIT_MAX },
+    loginAccountRateLimit: { windowMs: env.LOGIN_RATE_LIMIT_WINDOW_MS, max: env.LOGIN_RATE_LIMIT_ACCOUNT_MAX },
     syncRateLimit: { windowMs: env.SYNC_RATE_LIMIT_WINDOW_MS, max: env.SYNC_RATE_LIMIT_MAX },
     observationRetentionMs: env.OBSERVATION_RETENTION_MS,
     identityTtlMs: env.IDENTITY_TTL_MS,
@@ -47,12 +51,17 @@ export function getConfig(): AppConfig {
  */
 const NUMERIC_KEY_ID_RE = /^\d+$/;
 
+/** Minimum secret length in UTF-8 bytes: 256 bits, the HMAC-SHA256 key size (SEC-07). */
+export const MIN_SIGNING_SECRET_BYTES = 32;
+
 /**
  * Parses SESSION_SIGNING_KEYS (JSON `{"keyId":"secret"}`) and SESSION_ACTIVE_KEY_ID.
  *
  * Fail-closed: a missing or invalid value throws ConfigError (there is no insecure development
  * fallback any more; compose.yaml supplies a dev key). Rules carried over from the legacy loader:
  * - the value must be a JSON object with at least one key, every secret a non-empty string;
+ * - every secret must be at least 32 bytes (UTF-8), so a weak key fails closed like a missing one
+ *   (SEC-07; generate one with `openssl rand -base64 32`);
  * - key ids must not be purely numeric;
  * - SESSION_ACTIVE_KEY_ID, when set, must be an own key of the object;
  * - with more than one key, SESSION_ACTIVE_KEY_ID is required.
@@ -78,6 +87,12 @@ export function parseSigningKeys(raw: string | undefined, explicitActiveKeyId: s
   for (const [keyId, secret] of Object.entries(parsed)) {
     if (typeof secret !== 'string' || secret === '') {
       throw new ConfigError(`SESSION_SIGNING_KEYS["${keyId}"] must be a non-empty string secret`);
+    }
+    if (new TextEncoder().encode(secret).length < MIN_SIGNING_SECRET_BYTES) {
+      throw new ConfigError(
+        `SESSION_SIGNING_KEYS["${keyId}"] must be at least ${MIN_SIGNING_SECRET_BYTES} bytes ` +
+          '(generate one with `openssl rand -base64 32`)',
+      );
     }
     if (NUMERIC_KEY_ID_RE.test(keyId)) {
       throw new ConfigError(

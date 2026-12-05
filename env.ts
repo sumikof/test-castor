@@ -23,6 +23,8 @@ export const envSchema = {
   PBKDF2_ITERATIONS: positiveNumber(600_000),
   LOGIN_RATE_LIMIT_WINDOW_MS: positiveNumber(900_000),
   LOGIN_RATE_LIMIT_MAX: positiveNumber(5),
+  // Failed logins per email from all addresses together, same window (SEC-04, SC-28).
+  LOGIN_RATE_LIMIT_ACCOUNT_MAX: positiveNumber(20),
   SYNC_RATE_LIMIT_WINDOW_MS: positiveNumber(60_000),
   SYNC_RATE_LIMIT_MAX: positiveNumber(120),
   OBSERVATION_RETENTION_MS: positiveNumber(90 * DAY_MS),
