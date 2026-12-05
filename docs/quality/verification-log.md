@@ -100,3 +100,14 @@
 
 途中で見つけたこと: `env.ts` から `src/server/auth/password.ts` を import すると、dev サーバーで環境変数がすべて未設定扱いになり、回帰スイートが失敗した
 （`SETUP_TOKEN is not configured`）。import をやめて値を `env.ts` に書き、単体テストで定数との一致を確かめる形にした。CLAUDE.md の注意点に追記した。
+
+## 本番の修正版デプロイと初期セットアップ（2026-12-05、`main` の e1d23a1）
+
+| 検証 | 結果 |
+|---|---|
+| GitHub Actions CI / Deploy（run 47579057817） | どちらも success。それまでの失敗 3 件（公開設定の未宣言 2 件、workers.dev サブドメイン未指定 1 件）の経緯は `docs/deployment.md` §9.1 |
+| 本番スモーク `bash scripts/smoke.sh <本番 URL>` | 終了コード 0、7 PASS / 0 failing（未知のアドレスでのログインは 401） |
+| 初期セットアップと管理者ログイン（運用者が実施） | 完了。D1: 組織 1、ユーザー 1（管理者、ログイン済み）、セッション 1、ハッシュは `i=100000` |
+| セットアップ後の状態 | `/login` 200、`/setup` → `/login` に 302、`POST /api/v1/setup`（正しい本文）は 409 `SETUP_ALREADY_COMPLETE` |
+
+上の「未検証: 本番での初期セットアップと管理者ログイン」は、この記録で解消した。

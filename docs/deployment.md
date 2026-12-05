@@ -230,8 +230,11 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 | Deploy（`2ffb935`、run 47521640182） | 失敗: `void deploy` が "the existing Worker has dashboard-managed routes or visibility that Void cannot safely republish" で停止（アップロード前、本番は前の版のまま）。2 回目以降のデプロイでは、Worker の workers.dev・プレビュー URL の設定を設定ファイルで宣言する必要がある。`void.config.ts` の `cloudflare` に `workers_dev: true`・`preview_urls: false` を追加（当時の値は API で `enabled: true`・`previews_enabled: true`、カスタムドメインなし。版ごとのプレビュー URL は本番の D1 と secret で古い版を公開してしまうので無効にした） |
 | Deploy（`6f2c5a5`、run 47522494939） | 同じエラーで失敗。`routes` を宣言していなかったため、Void は「ダッシュボードのルートを保つ」（`preserveRoutes`）と判断した。既存の Worker の版にはその情報が無いので止まる（`@void/deploy-cloudflare` の `resolvePreservedTraffic`）。`routes: []` を追加。Void の `readCloudflareTriggerConfig` で生成設定を評価し、修正前は `preserveRoutes: true`、修正後は 3 項目とも `false` になることを確認 |
 | Deploy（`cb6ebdf`、run 47540978623） | 公開設定のチェックは通過し、マイグレーション確認とアップロードまで進んだ。その後 "the uploaded Worker Version has no preview URL, so Void cannot verify readiness" で停止。新しい版はアップロードされたが有効化されず、本番は前の版のまま（未知のアドレスでのログインは 500 のまま）。プレビュー URL を無効にしたので、新しいランナーでは `CLOUDFLARE_WORKERS_SUBDOMAIN` が要る。Deploy ワークフローが API（`GET /accounts/{id}/workers/subdomain`）から読んで渡すようにした |
+| Deploy（`e1d23a1`、run 47579057817） | **成功**。サブドメインを API から読んで渡し、新しい版の確認と有効化まで完了。workers.dev は有効、プレビュー URL は無効（API で確認）。secret 2 件は保持 |
+| `bash scripts/smoke.sh https://tms-web-service.robogame.workers.dev` | 終了コード 0（7 PASS / 0 failing）。未知のアドレスでのログインは 401（修正前は 500） |
+| 初期セットアップと管理者ログイン（運用者、ブラウザ） | **完了**。D1 を API で確認: 組織 1、ユーザー 1（管理者、`last_login_at` あり）、セッション 1、パスワードハッシュは `i=100000`。`/login` は 200、`/setup` は `/login` へ 302、正しい本文の `POST /api/v1/setup` は 409 `SETUP_ALREADY_COMPLETE` |
 
-未完了（運用者の操作が必要）: 修正の配備後に、手順 4 のセットアップ（`/setup` で初期管理者を作成）と、§5 のうち管理者でのログインの確認。
+初回デプロイの手順 1〜5 はすべて完了した。セットアップが済んだので、Worker secret `SETUP_TOKEN` は削除してよい（残っていても、組織がある間は使われない）。
 `vars.TMS_BASE_URL` に上記の URL を設定すると、以降の Deploy でスモークが自動で走る。
 
 ## 10. GitHub Actions からのデプロイ（`.github/workflows/deploy.yml`、C3-02）
