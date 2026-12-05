@@ -1,0 +1,160 @@
+// Middleware 01–03 composed in a plain Hono app the way Void composes them. Void's own error handler
+// is reproduced by `voidLikeOnError` (node_modules/void/dist/runtime/routing: `getResponse()` errors
+// answer with their response, anything else is logged and becomes the HTML 500 page).
+import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import security from '../../middleware/01.security';
+import apiErrors from '../../middleware/02.api-errors';
+import apiOrigin, { isCrossOriginRequest } from '../../middleware/03.api-origin';
+import { ApiError } from '../../src/server/errors';
+
+const ORIGIN = 'http://tms.test';
+
+function createApp() {
+  const app = new Hono();
+  app.use(security, apiErrors, apiOrigin);
+  // Void adds x-powered-by to its responses; reproduce it inside the chain.
+  app.use(async (c, next) => {
+    await next();
+    c.res.headers.set('x-powered-by', 'Void');
+  });
+  app.get('/api/v1/ok', (c) => c.json({ ok: true }));
+  app.post('/api/v1/ok', (c) => c.json({ ok: true }));
+  app.get('/api/v1/api-error', () => {
+    throw new ApiError('RATE_LIMITED', 'too many attempts', undefined, { headers: { 'Retry-After': '9' } });
+  });
+  app.get('/api/v1/validation', () => {
+    throw new ApiError('VALIDATION_FAILED', 'validation failed', [{ path: 'name', msg: 'Required' }]);
+  });
+  app.get('/api/v1/http-exception', () => {
+    throw new HTTPException(403, { message: 'nope' });
+  });
+  app.get('/api/v1/crash', () => {
+    throw new Error('leaked-db-password=hunter2');
+  });
+  app.get('/page', (c) => c.html('<p>page</p>'));
+  app.get('/page-crash', () => {
+    throw new Error('boom');
+  });
+  app.notFound((c) => c.html('<h1>not found</h1>', 404));
+  app.onError((error, c) => {
+    if (error instanceof ApiError || error instanceof HTTPException) {
+      return error.getResponse();
+    }
+    console.error(error);
+    return c.html('<h1>500</h1>', 500);
+  });
+  return app;
+}
+
+function request(path: string, init: RequestInit = {}) {
+  return createApp().request(`${ORIGIN}${path}`, init);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('01.security', () => {
+  it('marks every API response private, no-store and drops x-powered-by', async () => {
+    const res = await request('/api/v1/ok');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(res.headers.get('x-powered-by')).toBeNull();
+  });
+
+  it('marks HTML private only when a session cookie is present', async () => {
+    expect((await request('/page')).headers.get('cache-control')).toBeNull();
+    const res = await request('/page', { headers: { cookie: 'session=k1.sid.sig' } });
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+});
+
+describe('02.api-errors', () => {
+  it('turns an ApiError into its envelope, status and headers', async () => {
+    const res = await request('/api/v1/api-error');
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe('9');
+    expect(await res.json()).toEqual({
+      error: { code: 'RATE_LIMITED', message: 'too many attempts', retryable: true },
+    });
+  });
+
+  it('keeps details', async () => {
+    const res = await request('/api/v1/validation');
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'validation failed',
+        details: [{ path: 'name', msg: 'Required' }],
+        retryable: false,
+      },
+    });
+  });
+
+  it('maps HTTPException 403 to FORBIDDEN', async () => {
+    const res = await request('/api/v1/http-exception');
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: { code: 'FORBIDDEN', message: 'nope', retryable: false } });
+  });
+
+  it('answers unexpected errors with the fixed INTERNAL envelope and logs the details', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const res = await request('/api/v1/crash');
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ error: { code: 'INTERNAL', message: 'internal error', retryable: true } });
+    expect(text).not.toContain('hunter2');
+    expect(log.mock.calls.flat().join(' ')).toContain('hunter2');
+  });
+
+  it('answers an unknown API route with the NOT_FOUND envelope', async () => {
+    const res = await request('/api/v1/does-not-exist');
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(await res.json()).toEqual({ error: { code: 'NOT_FOUND', message: 'not found', retryable: false } });
+  });
+
+  it('leaves pages to the framework error pages', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await (await request('/nope')).text()).toBe('<h1>not found</h1>');
+    expect(await (await request('/page-crash')).text()).toBe('<h1>500</h1>');
+  });
+});
+
+describe('03.api-origin', () => {
+  const post = (headers: Record<string, string>) => request('/api/v1/ok', { method: 'POST', headers });
+
+  it('rejects cross-origin and opaque origins with 403 FORBIDDEN', async () => {
+    for (const origin of ['https://evil.example', 'null', 'http://tms.test:8080']) {
+      const res = await post({ origin });
+      expect(res.status, origin).toBe(403);
+      expect(await res.json()).toEqual({
+        error: { code: 'FORBIDDEN', message: 'cross-origin request rejected', retryable: false },
+      });
+    }
+  });
+
+  it('rejects Sec-Fetch-Site cross-site and same-site', async () => {
+    expect((await post({ 'sec-fetch-site': 'cross-site' })).status).toBe(403);
+    expect((await post({ 'sec-fetch-site': 'same-site' })).status).toBe(403);
+  });
+
+  it('accepts same-origin browser requests and clients without Origin (legacy X-CSRF-Token ignored)', async () => {
+    expect((await post({ origin: ORIGIN, 'sec-fetch-site': 'same-origin' })).status).toBe(200);
+    expect((await post({ 'sec-fetch-site': 'none' })).status).toBe(200);
+    expect((await post({ 'x-csrf-token': 'stale' })).status).toBe(200);
+  });
+
+  it('exempts bearer-token requests and safe methods', async () => {
+    expect((await post({ origin: 'https://evil.example', authorization: 'bearer tms_abc' })).status).toBe(200);
+    expect((await request('/api/v1/ok', { headers: { origin: 'https://evil.example' } })).status).toBe(200);
+  });
+
+  it('isCrossOriginRequest compares the full origin', () => {
+    expect(isCrossOriginRequest('https://a.test/x', 'https://a.test', undefined)).toBe(false);
+    expect(isCrossOriginRequest('https://a.test/x', 'http://a.test', undefined)).toBe(true);
+    expect(isCrossOriginRequest('https://a.test/x', undefined, 'Cross-Site')).toBe(true);
+  });
+});
