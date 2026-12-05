@@ -77,6 +77,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SUBDOMAIN_OVERRIDE: ${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::secret CLOUDFLARE_API_TOKEN is empty in this job"; exit 1; fi
           if ! printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -Eq '^[0-9a-f]{32}$'; then
@@ -98,6 +99,21 @@ jobs:
             echo "::error::the Cloudflare token cannot read the Worker or D1 of this account (docs/deployment.md §10). A 404 with code 10007 on 'Worker read' only means the Worker does not exist yet."
             exit 1
           fi
+          # `void deploy` verifies the uploaded version on workers.dev before it activates it. Preview
+          # URLs are off (void.config.ts), so on a fresh runner it needs the account's workers.dev
+          # subdomain (not a secret; it is part of the public URL). Read it from the API; the optional
+          # variable CLOUDFLARE_WORKERS_SUBDOMAIN overrides it.
+          subdomain="$SUBDOMAIN_OVERRIDE"
+          if [ -z "$subdomain" ]; then
+            subdomain="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain // empty' 2>/dev/null || true)"
+          fi
+          if ! printf '%s' "$subdomain" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'; then
+            echo "::error::could not read the account's workers.dev subdomain; set the Environment variable CLOUDFLARE_WORKERS_SUBDOMAIN (docs/deployment.md §10)"
+            exit 1
+          fi
+          echo "workers.dev subdomain: $subdomain"
+          echo "CLOUDFLARE_WORKERS_SUBDOMAIN=$subdomain" >> "$GITHUB_ENV"
       - if: steps.gate.outputs.deploy == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

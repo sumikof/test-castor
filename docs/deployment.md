@@ -229,6 +229,7 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 
 | Deploy（`2ffb935`、run 47521640182） | 失敗: `void deploy` が "the existing Worker has dashboard-managed routes or visibility that Void cannot safely republish" で停止（アップロード前、本番は前の版のまま）。2 回目以降のデプロイでは、Worker の workers.dev・プレビュー URL の設定を設定ファイルで宣言する必要がある。`void.config.ts` の `cloudflare` に `workers_dev: true`・`preview_urls: false` を追加（当時の値は API で `enabled: true`・`previews_enabled: true`、カスタムドメインなし。版ごとのプレビュー URL は本番の D1 と secret で古い版を公開してしまうので無効にした） |
 | Deploy（`6f2c5a5`、run 47522494939） | 同じエラーで失敗。`routes` を宣言していなかったため、Void は「ダッシュボードのルートを保つ」（`preserveRoutes`）と判断した。既存の Worker の版にはその情報が無いので止まる（`@void/deploy-cloudflare` の `resolvePreservedTraffic`）。`routes: []` を追加。Void の `readCloudflareTriggerConfig` で生成設定を評価し、修正前は `preserveRoutes: true`、修正後は 3 項目とも `false` になることを確認 |
+| Deploy（`cb6ebdf`、run 47540978623） | 公開設定のチェックは通過し、マイグレーション確認とアップロードまで進んだ。その後 "the uploaded Worker Version has no preview URL, so Void cannot verify readiness" で停止。新しい版はアップロードされたが有効化されず、本番は前の版のまま（未知のアドレスでのログインは 500 のまま）。プレビュー URL を無効にしたので、新しいランナーでは `CLOUDFLARE_WORKERS_SUBDOMAIN` が要る。Deploy ワークフローが API（`GET /accounts/{id}/workers/subdomain`）から読んで渡すようにした |
 
 未完了（運用者の操作が必要）: 修正の配備後に、手順 4 のセットアップ（`/setup` で初期管理者を作成）と、§5 のうち管理者でのログインの確認。
 `vars.TMS_BASE_URL` に上記の URL を設定すると、以降の Deploy でスモークが自動で走る。
@@ -265,6 +266,9 @@ Cloudflare の API トークンを直すまでは、`main` の CI が成功す�
       （workers.dev・プレビュー URL・ルート）を `void.config.ts` の `cloudflare` で宣言していない。`routes`・`workers_dev`・`preview_urls` の
       3 つとも書く（1 つでも省くと「ダッシュボードの値を保つ」扱いになり、既存の Worker では止まる）。変更もダッシュボードではなく設定ファイルで行う。
       現在は `routes: []`・`workers_dev: true`・`preview_urls: false`（§9.1）。
+- [ ] Deploy が `the uploaded Worker Version has no preview URL` で止まるときは、workers.dev のサブドメインが `void deploy` に渡っていない。
+      ワークフローは手順 **Check Cloudflare credentials** で API から読む（ログに `workers.dev subdomain: …` が出る）。読めないときは
+      Environment variable `CLOUDFLARE_WORKERS_SUBDOMAIN`（例 `my-team`。秘密ではない）を設定する。
 - [ ] ブランチ保護（任意）: `main` への push を PR 経由に限り、CI を必須チェックにする。
 
 ワークフローの action（`actions/checkout`・`setup-node`・`upload-artifact`）はタグではなくコミット SHA で固定し、コメントに版を書く（C3-10）。
