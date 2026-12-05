@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { defineMiddleware } from 'void';
 import type { ErrorCode } from '../src/schemas/errors';
 import { ApiError, INTERNAL_ERROR_ENVELOPE, toErrorEnvelope } from '../src/server/errors';
+import { errorFields, log } from '../src/server/log';
 
 function httpExceptionCode(status: number): ErrorCode | undefined {
   switch (status) {
@@ -17,7 +18,7 @@ function httpExceptionCode(status: number): ErrorCode | undefined {
   }
 }
 
-function isApiPath(path: string): boolean {
+export function isApiPath(path: string): boolean {
   return path === '/api' || path.startsWith('/api/');
 }
 
@@ -31,15 +32,7 @@ function envelopeResponse(c: Context, error: unknown): Response {
       return c.json(toErrorEnvelope(new ApiError(code, error.message || code.toLowerCase())), error.status);
     }
   }
-  console.error(
-    JSON.stringify({
-      level: 'error',
-      event: 'api_unhandled_error',
-      method: c.req.method,
-      path: c.req.path,
-      error: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : String(error),
-    }),
-  );
+  log('error', 'api_unhandled_error', { method: c.req.method, path: c.req.path, error: errorFields(error) });
   return c.json(INTERNAL_ERROR_ENVELOPE, 500);
 }
 

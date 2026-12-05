@@ -3,6 +3,7 @@ import RateLimiter from '../../durable-objects/rate-limiter';
 import type { RateDecision } from '../../durable-objects/rate-limiter';
 import { getConfig } from './config';
 import { ApiError } from './errors';
+import { log } from './log';
 
 /**
  * Rate limits (ADR-0008, feature-inventory §1.1.9), counted in the shared Durable Object
@@ -29,17 +30,13 @@ type Limit = { windowMs: number; max: number };
 const ALLOWED: RateDecision = { allowed: true };
 
 function logLimiterFailure(key: string, operation: string, error: unknown, path?: string): void {
-  console.error(
-    JSON.stringify({
-      level: 'error',
-      event: 'rate_limiter_unavailable',
-      operation,
-      // The kind of limit only: login keys contain an email address.
-      limit: key.slice(0, key.indexOf(':')),
-      path,
-      error: error instanceof Error ? error.message : String(error),
-    }),
-  );
+  log('error', 'rate_limiter_unavailable', {
+    operation,
+    // The kind of limit only: login keys contain an email address.
+    limit: key.slice(0, key.indexOf(':')),
+    path,
+    error: error instanceof Error ? error.message : String(error),
+  });
 }
 
 /** Counts one call; `counted` is false when the DO was unreachable (fail-open) or refused it. */

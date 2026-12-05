@@ -161,7 +161,7 @@ role は `viewer < editor < admin` の順序。トークンには role が無く
 - DO に届かない場合は **fail-open**（要求を許可し `rate_limiter_unavailable` をログに出す）。PBKDF2 のコストが総当たりを遅くする。
 - IP は `cf-connecting-ip`（無ければ `local`）。
 - 代償: 第三者が 20 回失敗させると、対象アカウントは 15 分間ログインできない。
-- ログイン失敗は `{"event":"auth_failure","email":…,"ip":…,"at":…}` を `console.warn` に出す（永続の監査表は無い。Workers Logs で監査する）。
+- ログイン失敗は `{"level":"warn","msg":"auth_failure","request_id":…,"email":…,"ip":…,"at":…}` を `console.warn` に出す（永続の監査表は無い。Workers Logs で監査する）。
 
 ---
 

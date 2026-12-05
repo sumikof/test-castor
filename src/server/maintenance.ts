@@ -18,6 +18,7 @@ import {
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { and, count, db, eq, lte, sql } from 'void/db';
 import { changesOf } from './db-utils';
+import { log } from './log';
 
 interface MaintenanceLimits {
   /** Rows per DELETE and DELETEs per run of the observation purge. */
@@ -49,8 +50,8 @@ const DEFAULT_MAINTENANCE_LIMITS: MaintenanceLimits = {
   syncSessionMaxIterations: 50,
 };
 
+/** Fields of the `maintenance_run` log line. */
 export interface MaintenanceSummary {
-  event: 'maintenance_run';
   now: number;
   observations_purged: number;
   observations_purge_iterations: number;
@@ -245,7 +246,6 @@ export async function runMaintenance({
     return { n, done: n < limits.syncSessionBatch };
   });
   const summary: MaintenanceSummary = {
-    event: 'maintenance_run',
     now: at,
     observations_purged: purge.deleted,
     observations_purge_iterations: purge.iterations,
@@ -260,6 +260,6 @@ export async function runMaintenance({
     sync_sessions_purge_iterations: syncSessionPurge.iterations,
     table_counts: await tableCounts(),
   };
-  console.log(JSON.stringify(summary));
+  log('info', 'maintenance_run', { ...summary });
   return summary;
 }

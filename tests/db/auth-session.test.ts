@@ -226,7 +226,12 @@ describe('login', () => {
       reason: 'invalid',
     });
     expect(warn).toHaveBeenCalledTimes(3);
-    expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({ event: 'auth_failure', email, ip: 'b' });
+    expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({
+      level: 'warn',
+      msg: 'auth_failure',
+      email,
+      ip: 'b',
+    });
   });
 
   it('5 failures per (email, ip) block the 6th attempt, even with the right password; successes do not count', async () => {
@@ -308,7 +313,12 @@ describe('login', () => {
     expect(await login({ email, password: 'wrong', ip: 'd' })).toEqual({ ok: false, reason: 'invalid' });
     expect((await login({ email, password: PASSWORD, ip: 'd' })).ok).toBe(true);
     const logged = error.mock.calls.map((call): unknown => JSON.parse(String(call[0])));
-    expect(logged[0]).toMatchObject({ event: 'rate_limiter_unavailable', limit: 'login', operation: 'hit' });
+    expect(logged[0]).toMatchObject({
+      level: 'error',
+      msg: 'rate_limiter_unavailable',
+      limit: 'login',
+      operation: 'hit',
+    });
     expect(JSON.stringify(logged)).not.toContain(email);
   });
 });

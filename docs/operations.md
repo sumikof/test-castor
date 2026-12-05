@@ -43,7 +43,7 @@ commit の工程 0〜7 はすべて `SYNC_COMMIT_WINDOW_LIMIT`（既定 500 行�
 ### 4.1 定期メンテナンス（cron）
 
 `crons/maintenance.ts`（`cron = '0 * * * *'`、毎時 0 分 UTC）が `src/server/maintenance.ts` の `runMaintenance()` を呼ぶ。手順は次の順で、1 回の実行が終わると
-結果を JSON 1 行（`"event":"maintenance_run"`）でログに出す。
+結果を JSON 1 行（`"level":"info","msg":"maintenance_run"`）でログに出す。
 
 | 手順 | 対象 | 条件 | 1 回の上限 |
 |---|---|---|---|
@@ -119,7 +119,7 @@ CREATE INDEX ix_tc_tags ON test_cases(project_id, tags_generated);
 
 | 何を | どこで |
 |---|---|
-| アプリログ（`maintenance_run`、`auth_failure`、`api_unhandled_error`、`rate_limiter_unavailable`） | `npx void project logs`（ライブ tail）/ Workers Logs |
+| アプリログ（JSON 1 行。`msg` がイベント名、`request_id` が `cf-ray`: `maintenance_run`、`auth_failure`、`api_unhandled_error`、`page_unhandled_error`、`rate_limiter_unavailable`、`token_last_used_update_failed`） | `npx void project logs`（ライブ tail）/ Workers Logs |
 | 要求ごとのステータス・時間 | `npx void project requests` |
 | 生存確認 | `GET /api/v1/health`（認証・DB・署名鍵に依存しない） |
 | 容量 | `maintenance_run.table_counts`、Cloudflare ダッシュボードの D1 |

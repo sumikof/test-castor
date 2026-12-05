@@ -1,9 +1,10 @@
-// Middleware 01–03 composed in a plain Hono app the way Void composes them. Void's own error handler
+// Middleware 00–03 composed in a plain Hono app the way Void composes them. Void's own error handler
 // is reproduced by `voidLikeOnError` (node_modules/void/dist/runtime/routing: `getResponse()` errors
 // answer with their response, anything else is logged and becomes the HTML 500 page).
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import requestContext from '../../middleware/00.request-context';
 import security, { CONTENT_SECURITY_POLICY } from '../../middleware/01.security';
 import apiErrors from '../../middleware/02.api-errors';
 import apiOrigin, { isCrossOriginRequest } from '../../middleware/03.api-origin';
@@ -14,7 +15,7 @@ const ORIGIN = 'http://tms.test';
 
 function createApp() {
   const app = new Hono();
-  app.use(security, apiErrors, apiOrigin, bodyLimit);
+  app.use(requestContext, security, apiErrors, apiOrigin, bodyLimit);
   // Void adds x-powered-by to its responses; reproduce it inside the chain.
   app.use(async (c, next) => {
     await next();
@@ -41,6 +42,11 @@ function createApp() {
   app.get('/page', (c) => c.html('<p>page</p>'));
   app.get('/page-crash', () => {
     throw new Error('boom');
+  });
+  // Void's error boundary renders a GET loader failure inside the page handler: only a 500 arrives.
+  app.get('/page-boundary-500', (c) => c.html('<h1>error page</h1>', 500));
+  app.get('/page-forbidden', () => {
+    throw new HTTPException(403, { message: 'nope' });
   });
   app.notFound((c) => c.html('<h1>not found</h1>', 404));
   app.onError((error, c) => {
@@ -144,6 +150,58 @@ describe('02.api-errors', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await (await request('/nope')).text()).toBe('<h1>not found</h1>');
     expect(await (await request('/page-crash')).text()).toBe('<h1>500</h1>');
+  });
+});
+
+/** The JSON lines the app logged (Void's own `console.error(error)` is not JSON). */
+function jsonLines(spy: { mock: { calls: Array<Array<unknown>> } }): Array<Record<string, unknown>> {
+  return spy.mock.calls
+    .map((call) => call[0])
+    .filter((line): line is string => typeof line === 'string' && line.startsWith('{'))
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+describe('00.request-context (C2-07)', () => {
+  it('logs a page 500 once with the cf-ray request id, without query string, cookies or body', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const res = await request('/page-crash?email=secret%40example.com', {
+      headers: { 'cf-ray': '8f00aa11bb22cc33-NRT', cookie: 'session=k1.sid.sig' },
+    });
+    expect(res.status).toBe(500);
+    const lines = jsonLines(error);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      level: 'error',
+      msg: 'page_unhandled_error',
+      request_id: '8f00aa11bb22cc33-NRT',
+      method: 'GET',
+      path: '/page-crash',
+      status: 500,
+      error: { name: 'Error', message: 'boom' },
+    });
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain('secret');
+    expect(text).not.toContain('k1.sid.sig');
+  });
+
+  it('logs a 500 rendered by the error boundary once, with status and without error details', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await request('/page-boundary-500')).status).toBe(500);
+    expect(jsonLines(error)).toEqual([
+      expect.objectContaining({ msg: 'page_unhandled_error', path: '/page-boundary-500', status: 500 }),
+    ]);
+    expect(jsonLines(error)[0]).not.toHaveProperty('error');
+  });
+
+  it('leaves API 500s to api_unhandled_error (one line, generated request id) and ignores 4xx pages', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await request('/api/v1/crash')).status).toBe(500);
+    expect((await request('/page-forbidden')).status).toBe(403);
+    expect((await request('/nope')).status).toBe(404);
+    const lines = jsonLines(error);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ level: 'error', msg: 'api_unhandled_error', path: '/api/v1/crash' });
+    expect(lines[0]?.request_id).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
 

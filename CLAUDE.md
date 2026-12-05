@@ -17,6 +17,7 @@ src/schemas/**  Zod 契約・列挙・エラーコード（どこからでも可
 - クライアントに届くコード（`pages/*.tsx`、`src/ui/**` の `server/` 以外）から `src/server/**`・`void/db`・`void/env`・zod を import しない。
   上限値は `src/schemas/limit-values.ts`、列挙は `src/schemas/enums.ts`（どちらも zod なし）から import する。
   `oxlint.config.ts` の `no-restricted-imports`（`src/domain/**` も対象、`import type` は可）が `npm run lint` で強制する（C2-04）。
+- ログは `src/server/log.ts` の `log(level, msg, fields)` だけで出す（JSON 1 行、`request_id` 付き。`console.*` を直接使わない。秘密・Cookie・本文を fields に入れない）。
 - 環境変数の正本は `env.ts`、DB 型の正本は `db/schema.ts`、エラーコードの正本は `src/schemas/errors.ts`、ロール要件の正本は `src/domain/rbac.ts` の能力表 `CAPABILITY_MIN_ROLE`（API・ページ・UI 表示の全部が読む）。
 
 ## 規約

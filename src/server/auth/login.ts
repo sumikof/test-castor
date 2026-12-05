@@ -3,6 +3,7 @@ import type { UserRow } from '@schema';
 import { db, eq } from 'void/db';
 import { now } from '../clock';
 import { getConfig, getSigningKeys } from '../config';
+import { log } from '../log';
 import { reserveLoginAttempt, reservePasswordAttempt } from '../rate-limit';
 import { hashPassword, verifyPassword } from './password';
 import { createSession, deleteUserSessionsStatement } from './sessions';
@@ -35,7 +36,7 @@ export async function login(input: { email: string; password: string; ip: string
   const [user] = await db.select().from(users).where(eq(users.email, input.email)).limit(1);
   const check = await verifyPassword(input.password, user?.passwordHash ?? null, pbkdf2Iterations);
   if (!user || !check.ok) {
-    console.warn(JSON.stringify({ event: 'auth_failure', email: input.email, ip: input.ip, at: now() }));
+    log('warn', 'auth_failure', { email: input.email, ip: input.ip, at: now() });
     return { ok: false, reason: 'invalid' };
   }
   await attempt.release();

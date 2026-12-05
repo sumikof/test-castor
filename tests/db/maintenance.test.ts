@@ -104,11 +104,11 @@ describe('runMaintenance', () => {
         syncSessionMaxIterations: 50,
       },
     });
-    expect(log).toHaveBeenCalledWith(JSON.stringify(summary));
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toEqual({ level: 'info', msg: 'maintenance_run', ...summary });
     log.mockRestore();
 
     expect(summary).toMatchObject({
-      event: 'maintenance_run',
       observations_purged: 5,
       observations_purge_iterations: 3,
     });
