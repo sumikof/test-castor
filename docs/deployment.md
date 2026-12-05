@@ -237,6 +237,10 @@ Cloudflare の API トークンを直すまでは、`main` の CI が成功す�
       リポジトリ secret に置いた同名の値は削除する（他のブランチのワークフローから読めないように）。
 - [ ] Environment variable: `TMS_BASE_URL`（例 `https://tms-web-service.<サブドメイン>.workers.dev`。最初のデプロイの出力で分かる）。
       未設定ならスモークは notice を出して skip される。初回デプロイの後に設定し、Deploy を手動で再実行するとスモークまで確認できる。
+- [ ] Deploy が `Could not verify existing Cloudflare Worker` で止まるときは、直前の手順 **Check Cloudflare credentials** のログを見る。
+      トークン・Worker・D1 への各要求の HTTP ステータスと Cloudflare のエラーコードが出る（トークンの値は出ない）。
+      `Worker read` が 2xx でないとき（Worker 未作成の 404 / 10007 は正常）や `D1 read` が 2xx でないときは、トークンの権限（Workers Scripts Edit・D1 Edit）と
+      対象アカウント（Account Resources）、`CLOUDFLARE_ACCOUNT_ID` を確認する。
 - [ ] ブランチ保護（任意）: `main` への push を PR 経由に限り、CI を必須チェックにする。
 
 ワークフローの action（`actions/checkout`・`setup-node`・`upload-artifact`）はタグではなくコミット SHA で固定し、コメントに版を書く（C3-10）。

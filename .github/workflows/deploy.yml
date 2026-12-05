@@ -69,6 +69,35 @@ jobs:
             exit 1
           fi
           echo "deploy=true" >> "$GITHUB_OUTPUT"
+      # Fails fast with Cloudflare's own error codes when the token or account cannot read the
+      # Worker or D1: `void deploy` only reports "Could not verify existing Cloudflare Worker".
+      # Prints HTTP status and Cloudflare error codes/messages only, never the token.
+      - name: Check Cloudflare credentials
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::secret CLOUDFLARE_API_TOKEN is empty in this job"; exit 1; fi
+          if ! printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -Eq '^[0-9a-f]{32}$'; then
+            echo "::error::variable CLOUDFLARE_ACCOUNT_ID is missing or not a 32-character hex account ID"; exit 1
+          fi
+          fail=0
+          check() {
+            body="$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4$2")"
+            code="$(printf '%s' "$body" | tail -n1)"
+            errors="$(printf '%s' "$body" | sed '$d' | jq -c '[.errors[]? | {code, message}]' 2>/dev/null || echo '?')"
+            echo "$1: HTTP $code $errors"
+            case "$3:$code" in info:*|*:2??|allow404:404) ;; *) fail=1 ;; esac
+          }
+          check "token (account-owned)" "/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" info
+          check "token (user-owned)" "/user/tokens/verify" info
+          check "Worker read" "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/tms-web-service/deployments" allow404
+          check "D1 read" "/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?per_page=1" required
+          if [ "$fail" = 1 ]; then
+            echo "::error::the Cloudflare token cannot read the Worker or D1 of this account (docs/deployment.md §10). A 404 with code 10007 on 'Worker read' only means the Worker does not exist yet."
+            exit 1
+          fi
       - if: steps.gate.outputs.deploy == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
