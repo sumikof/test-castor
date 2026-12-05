@@ -80,6 +80,8 @@ npm run dev            # http://127.0.0.1:5173 。初回は /setup で組織と�
 | 回帰（API / UI） | `npm run test:regression`（`tests/regression/run.sh api` / `ui`） | 空の一時 D1 で dev サーバを起動して流す。UI は Chromium が必要 |
 | セキュリティプローブ | `tests/security/probe.sh` | SEC-01..07 の再発検知。本番ビルドの CSP / HSTS も確認 |
 
+CI（`.github/workflows/ci.yml`、GitHub Actions）は push（main）と pull request ごとに `npm ci` → `npm run check` → `npm run build` → 回帰 API → 回帰 UI → セキュリティプローブを順に流し、失敗時は Playwright のレポートを成果物に残す。
+
 ## 環境変数
 
 正本は [`env.ts`](env.ts)。ローカルは `.env` かシェルの環境変数、本番は `void secret put <NAME>` で設定する。
