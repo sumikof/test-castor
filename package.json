@@ -16,7 +16,8 @@
     "format:check": "oxfmt --check .",
     "test": "vitest run",
     "test:regression": "tests/regression/run.sh",
-    "check": "npm run lint && npm run typecheck && npm run test"
+    "check": "npm run lint && npm run typecheck && npm run test",
+    "preview:local": "scripts/preview-local.sh"
   },
   "dependencies": {
     "@void/react": "1.13.1",
