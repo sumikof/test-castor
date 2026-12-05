@@ -103,3 +103,34 @@ feature-inventory §2 の URL・testid・リダイレクト・フラッシュ文
 | F1 画面 | Frontend | `pages/**`, `src/ui/**`, `public/app.css` |
 | Q 検証 | QA & Security | `tests/**`（regression は共有、単体/DB テストは各実装者が自分のモジュール分を書く） |
 | R レビュー | Independent Reviewer | 書き込みなし（指摘のみ） |
+
+## 7. 設計レビュー（Independent Reviewer, 2026-12-05）の反映
+
+| ID | 指摘 | 対応 |
+|---|---|---|
+| C1 | オンプレ廃止の PO 承認・データ移行手順 | ADR-0004 に承認状況（PO 事後確認対象）と air-gapped 不可を明記。`docs/data-migration.md` を作成しローカルで実演検証する（担当: Platform） |
+| H1 | ログイン CSRF（未認証 API） | ADR-0006: Bearer 無しの全変更系 `/api/*` に Origin 検査。`X-CSRF-Token` は無視して受理 |
+| H2 | JS 無しフローの未解決点 | P0 で先行スパイク: 検証エラー時の入力再描画、S-11 OCC 競合の再描画（200 + 入力保持）、S-17 POST 応答での平文トークン表示、アクション専用 `/logout`、アクションからの 403 画面。結果を本書 §8 に「UI パターン」として記載し Frontend が従う |
+| H3 | flash | `?flash=<固定キー>` 維持、B-19 は ID からサーバ側解決。ローダは副作用禁止 |
+| H4 | AC 変更一覧 | `docs/migration/feature-mapping.md`（旧→新対応表 + 変更 AC 一覧）を作成（担当: Business Analyst） |
+| H5 | 本番カットオーバー | `docs/deployment.md` にステージング予行手順（`void db status` で `d1_migrations` 確認、DO 追加、secrets、ロールバック）を記載。**本番デプロイは承認なしに実施しない** |
+| H6 | API エラー封筒と `_error`/`_not-found` の共存 | 未定義 `/api/*`、例外、ミドルウェア例外の封筒を回帰テストで明示検証 |
+| M1 | DO リミッタ | ADR-0008 に原子的操作・アラーム消去・fail-open を追記 |
+| M2 | 静的ヘッダ | `void.config.ts` の `routing.headers` で付与。CSP は本番（`vite preview`/デプロイ）で Playwright により違反ゼロを検証、dev では緩和。`defer` ストリーミングは使わない |
+| M3 | セットアップ誘導・未認証リダイレクト | 誘導は `/`, `/login`, `/setup` のみ、org 存在を isolate 内でキャッシュ。未認証は 302 `/login?flash=session_expired`（旧と同じ） |
+| M4 | DB テストハーネス | P0 で `vi.mock('void/db')` + Miniflare D1 を実証。不可なら dev サーバ統合テスト方式に切替 |
+| M5 | 担当重複・ミドルウェア順 | §6 を更新（下記） |
+| M6 | Docker | ポートは `127.0.0.1` にのみ公開、ビルドツール導入、シードはマイグレーション後 |
+| M7 | 回帰スイート | 旧アプリで 178/47 合格を確認済み（e709f84）。旧アプリは参照用ワークツリーで実行可能 |
+| L1–L6 | typedRoutes・head 既定・SESSION_TTL_MS の扱い・currentUser のフィールド限定・health の文書化・Content-Type/JSON 解析の互換・バンドル予算 | 実装で対応 |
+
+### ミドルウェア順序（確定）
+`01.security.ts`（x-powered-by 除去・認証済み応答の `Cache-Control`）→ `02.api-errors.ts`（/api の封筒化・未定義 API の 404 JSON）→ `03.api-origin.ts`（Bearer 無し変更系 /api の Origin 検査）→ `04.session.ts`（`currentUser`・`shared`）→ `05.setup-redirect.ts`。
+
+### 担当（ディレクトリ単位で排他）
+| 担当 | 書き込み範囲 |
+|---|---|
+| P0 Platform | ルート設定一式（package.json, vite/void config, tsconfig, env.ts, Docker, .env.example）, `db/**`, `middleware/01-03,05`, `src/server/{config,errors,clock,db-utils,validation}.ts`, `src/schemas/errors.ts`, `tests/db/` ハーネス, `docs/data-migration.md`, 旧ファイル削除 |
+| B1 Backend A | `src/server/auth/**`, `src/server/{users,projects,tokens,setup,rate-limit}.ts`, `durable-objects/**`, `middleware/04.session.ts`, `routes/api/v1/{health,setup,auth,users}/**`, `routes/api/v1/projects/index.ts`, `routes/api/v1/projects/[pid]/index.ts`, `routes/api/v1/projects/[pid]/tokens/**` |
+| B2 Backend B | `src/domain/**`, `src/schemas/**`（errors.ts 以外）, `src/server/{testcases,history,serializers,maintenance}.ts`, `src/server/sync/**`, `routes/api/v1/projects/[pid]/{testcases,sync}/**`, `crons/**` |
+| F1 Frontend | `pages/**`, `src/ui/**`, `public/**` |
