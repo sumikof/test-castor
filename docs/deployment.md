@@ -228,6 +228,7 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 | 修正（ADR-0013、SC-31） | 反復回数の既定・上限を 100,000 に。スモークに「未知のアドレスでのログインが 401」を追加（修正前の本番で FAIL になることを確認） |
 
 | Deploy（`2ffb935`、run 47521640182） | 失敗: `void deploy` が "the existing Worker has dashboard-managed routes or visibility that Void cannot safely republish" で停止（アップロード前、本番は前の版のまま）。2 回目以降のデプロイでは、Worker の workers.dev・プレビュー URL の設定を設定ファイルで宣言する必要がある。`void.config.ts` の `cloudflare` に `workers_dev: true`・`preview_urls: false` を追加（当時の値は API で `enabled: true`・`previews_enabled: true`、カスタムドメインなし。版ごとのプレビュー URL は本番の D1 と secret で古い版を公開してしまうので無効にした） |
+| Deploy（`6f2c5a5`、run 47522494939） | 同じエラーで失敗。`routes` を宣言していなかったため、Void は「ダッシュボードのルートを保つ」（`preserveRoutes`）と判断した。既存の Worker の版にはその情報が無いので止まる（`@void/deploy-cloudflare` の `resolvePreservedTraffic`）。`routes: []` を追加。Void の `readCloudflareTriggerConfig` で生成設定を評価し、修正前は `preserveRoutes: true`、修正後は 3 項目とも `false` になることを確認 |
 
 未完了（運用者の操作が必要）: 修正の配備後に、手順 4 のセットアップ（`/setup` で初期管理者を作成）と、§5 のうち管理者でのログインの確認。
 `vars.TMS_BASE_URL` に上記の URL を設定すると、以降の Deploy でスモークが自動で走る。
@@ -261,8 +262,9 @@ Cloudflare の API トークンを直すまでは、`main` の CI が成功す�
       `Worker read` が 2xx でないとき（Worker 未作成の 404 / 10007 は正常）や `D1 read` が 2xx でないときは、トークンの権限（Workers Scripts Edit・D1 Edit）と
       対象アカウント（Account Resources）、`CLOUDFLARE_ACCOUNT_ID` を確認する。
 - [ ] Deploy が `dashboard-managed routes or visibility that Void cannot safely republish` で止まるときは、Worker の公開設定
-      （workers.dev・プレビュー URL・ルート）が `void.config.ts` の `cloudflare`（`workers_dev`・`preview_urls`・`routes`）と食い違っている。
-      ダッシュボードではなく設定ファイルで変える。現在は `workers_dev: true`・`preview_urls: false`、ルートなし（§9.1）。
+      （workers.dev・プレビュー URL・ルート）を `void.config.ts` の `cloudflare` で宣言していない。`routes`・`workers_dev`・`preview_urls` の
+      3 つとも書く（1 つでも省くと「ダッシュボードの値を保つ」扱いになり、既存の Worker では止まる）。変更もダッシュボードではなく設定ファイルで行う。
+      現在は `routes: []`・`workers_dev: true`・`preview_urls: false`（§9.1）。
 - [ ] ブランチ保護（任意）: `main` への push を PR 経由に限り、CI を必須チェックにする。
 
 ワークフローの action（`actions/checkout`・`setup-node`・`upload-artifact`）はタグではなくコミット SHA で固定し、コメントに版を書く（C3-10）。
