@@ -11,7 +11,7 @@ export const parametersSchema = z
   .array(parameterRowSchema)
   .refine(jsonByteMax(LIMITS.parametersBytes), `parameters は ${LIMITS.parametersBytes} bytes 以内`);
 export const metadataSchema = z
-  .record(z.string(), z.unknown())
+  .record(z.string(), z.json())
   .refine(jsonByteMax(LIMITS.metadataBytes), `metadata は ${LIMITS.metadataBytes} bytes 以内`);
-export const sourceRefSchema = z.record(z.string(), z.unknown());
+export const sourceRefSchema = z.record(z.string(), z.json());
 export const confidenceSchema = z.number().min(0).max(1);
