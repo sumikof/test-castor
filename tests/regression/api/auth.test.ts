@@ -13,7 +13,7 @@ describe('POST /api/v1/auth/login', () => {
   let admin: Client;
   beforeAll(async () => { admin = await adminClient(); });
 
-  it('200 with {user:{id,email,display_name,role}} and session + csrf cookies', async () => {
+  it('200 with {user:{id,email,display_name,role}} and a session cookie (no csrf cookie)', async () => {
     const c = new Client();
     const r = await c.post('/api/v1/auth/login', { email: ADMIN.email, password: ADMIN.password });
     expect(r.status).toBe(200);
@@ -24,17 +24,14 @@ describe('POST /api/v1/auth/login', () => {
     expect(r.body.user.role).toBe('admin');
 
     const session = setCookieFor(r.headers, 'session');
-    const csrf = setCookieFor(r.headers, 'csrf');
     expect(session, 'session cookie').toBeTruthy();
-    expect(csrf, 'csrf cookie').toBeTruthy();
+    expect(setCookieFor(r.headers, 'csrf'), 'csrf cookie (removed by ADR-0006)').toBeFalsy();
     // Cookie attributes are a security contract (auth-security.md "Cookie 属性(必須)").
-    for (const ck of [session!, csrf!]) {
-      const lower = ck.toLowerCase();
-      expect(lower).toContain('httponly');
-      expect(lower).toContain('secure');
-      expect(lower).toContain('samesite=lax');
-      expect(lower).toContain('path=/');
-    }
+    const lower = session!.toLowerCase();
+    expect(lower).toContain('httponly');
+    expect(lower).toContain('secure');
+    expect(lower).toContain('samesite=lax');
+    expect(lower).toContain('path=/');
   });
 
   it('issues a NEW session id on every login (session fixation defence)', async () => {
@@ -144,6 +141,14 @@ describe('POST /api/v1/auth/logout', () => {
   it('401 when not logged in', async () => {
     expectError(await new Client().post('/api/v1/auth/logout'), 401, 'UNAUTHORIZED');
   });
+
+  it('a cross-site logout (Origin of another site, Origin: null, Sec-Fetch-Site: cross-site) is 403 and the session survives', async () => {
+    const c = await adminClient();
+    for (const headers of [{ origin: 'https://evil.example' }, { origin: 'null' }, { 'sec-fetch-site': 'cross-site' }]) {
+      expectError(await c.post('/api/v1/auth/logout', undefined, { headers }), 403, 'FORBIDDEN');
+    }
+    expect((await c.get('/api/v1/auth/me')).status).toBe(200);
+  });
 });
 
 describe('PATCH /api/v1/auth/password', () => {
@@ -183,12 +188,19 @@ describe('PATCH /api/v1/auth/password', () => {
     expect(ok.status).toBe(200);
   });
 
-  it('401 without a session; 403 FORBIDDEN without CSRF token', async () => {
+  it('401 without a session; without Origin it succeeds, a cross-site Origin is 403 FORBIDDEN', async () => {
     expectError(await new Client().patch('/api/v1/auth/password', { current_password: 'a', new_password: 'bbbbbbbb' }), 401, 'UNAUTHORIZED');
     const u = await createUser(admin, 'viewer');
     const c = await loggedIn(u.email, u.password);
+    const rejected = await c.patch(
+      '/api/v1/auth/password',
+      { current_password: u.password, new_password: 'Rejected-Pass-1' },
+      { headers: { origin: 'https://evil.example' } },
+    );
+    expectError(rejected, 403, 'FORBIDDEN');
+    expectError(await new Client().post('/api/v1/auth/login', { email: u.email, password: 'Rejected-Pass-1' }), 401, 'UNAUTHORIZED');
     const r = await c.patch('/api/v1/auth/password', { current_password: u.password, new_password: 'Changed-Pass-1' }, { csrf: false });
-    expectError(r, 403, 'FORBIDDEN');
+    expect(r.status).toBe(200);
   });
 });
 
