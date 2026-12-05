@@ -26,7 +26,7 @@ cleanup() {
     kill -TERM -- "-$SERVER_PID" 2>/dev/null || kill "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
   fi
-  if [ -f "$TMP/local-d1.json" ]; then cp "$TMP/local-d1.json" "$LOCAL_D1_STATE"; fi
+  if [ -f "$TMP/local-d1.json" ]; then cp "$TMP/local-d1.json" "$LOCAL_D1_STATE"; else rm -f "$LOCAL_D1_STATE"; fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT INT TERM
@@ -128,6 +128,11 @@ c="$(code -XPOST "$B/api/v1/auth/login" -H "$J" --data-binary @"$TMP/big.json")"
 c="$(code -XPOST "$B/api/v1/auth/login" -H "$J" -H 'Transfer-Encoding: chunked' --data-binary @"$TMP/big.json")"
 [ "$c" = "413" ] && pass "SEC-03 20 MB chunked body (no Content-Length) rejected (413)" || fail "SEC-03 chunked body" "got $c"
 grep -q '"code":"VALIDATION_FAILED"' "$TMP/body" && pass "SEC-03 413 uses the error envelope" || fail "SEC-03 413 envelope" "$(head -c 200 "$TMP/body")"
+node -e "process.stdout.write('email=a%40b.cd&password=x&pad=' + 'y'.repeat(2 * 1024 * 1024))" >"$TMP/big.form"
+c="$(code -XPOST "$B/login?login" -H "Origin: $B" -H 'content-type: application/x-www-form-urlencoded' \
+  -H 'Transfer-Encoding: chunked' --data-binary @"$TMP/big.form")"
+[ "$c" = "413" ] && pass "C1-12 2 MiB chunked page-action body (no Content-Length) rejected (413)" \
+  || fail "C1-12 chunked page-action body read and parsed" "got $c"
 
 # --- input bounds -------------------------------------------------------------------------------------
 c="$(code -b "$TMP/admin.jar" -XPATCH "$B/api/v1/auth/password" -H "$J" \

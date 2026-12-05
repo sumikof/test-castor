@@ -278,6 +278,14 @@ describe('03.body-limit (SEC-03)', () => {
     expect((await postBody('/page-action', 'a=1')).status).toBe(200);
   });
 
+  it('page actions: a chunked body without Content-Length is counted while streaming (C1-12)', async () => {
+    const form = { 'content-type': 'application/x-www-form-urlencoded' };
+    const res = await postBody('/page-action', chunked(BODY_LIMITS.default + 1), form);
+    expect(res.status).toBe(413);
+    expect(await res.text()).toBe('Payload Too Large');
+    expect((await postBody('/page-action', chunked(200_000), form)).status).toBe(200);
+  });
+
   it('GET requests are untouched', async () => {
     expect((await request('/api/v1/ok')).status).toBe(200);
   });

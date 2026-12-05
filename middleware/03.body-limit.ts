@@ -40,14 +40,20 @@ const apiLimiters = new Map(
   ]),
 );
 
+/** Page actions (form posts): plain-text 413, same counting as the /api limiters (C1-12). */
+const pageLimiter = bodyLimit({
+  maxSize: BODY_LIMITS.default,
+  onError: () => new Response('Payload Too Large', { status: 413, headers: { 'content-type': 'text/plain' } }),
+});
+
 /**
  * Rejects oversized request bodies before anything reads them (SEC-03):
  * - /api/*: 413 with the error envelope (`VALIDATION_FAILED`, see `payloadTooLargeError`). A declared
  *   `Content-Length` over the limit is refused without reading; a body without one (chunked) is
  *   counted while it streams and refused as soon as it passes the limit (hono/body-limit), so no
  *   handler ever buffers more than the limit.
- * - other paths (page actions): a declared `Content-Length` over the default limit gets a plain 413.
- *   Browsers always declare the length of a form post; the page layer's own parsing is left as is.
+ * - other paths (page actions): the same over the default limit, with a plain-text 413. Browsers
+ *   declare the length of a form post, but a chunked body is counted as well (C1-12).
  * Independent of the order relative to 03.api-origin (both only reject).
  */
 export default defineMiddleware(async (c, next) => {
@@ -58,9 +64,5 @@ export default defineMiddleware(async (c, next) => {
     const limiter = apiLimiters.get(bodyLimitFor(c.req.path));
     return limiter ? limiter(c, next) : next();
   }
-  const declared = Number(c.req.header('content-length') ?? '0');
-  if (declared > BODY_LIMITS.default) {
-    return new Response('Payload Too Large', { status: 413, headers: { 'content-type': 'text/plain' } });
-  }
-  return next();
+  return pageLimiter(c, next);
 });
