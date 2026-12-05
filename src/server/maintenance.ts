@@ -1,5 +1,6 @@
 // Periodic maintenance (crons/maintenance.ts, operations §4.1): observation retention, lazy-expiry
-// sweep, expired UI sessions, sync work data and a table-count snapshot, logged as one JSON line.
+// sweep, expired UI sessions, sync work data, old sync sessions and a table-count snapshot, logged as
+// one JSON line.
 import {
   apiTokens,
   organizations,
@@ -27,6 +28,9 @@ export interface MaintenanceLimits {
   /** Rows per DELETE (of each table) and rounds per run of the sync work-data purge. */
   workdataBatch: number;
   workdataMaxIterations: number;
+  /** Rows per DELETE and DELETEs per run of the sync session retention sweep. */
+  syncSessionBatch: number;
+  syncSessionMaxIterations: number;
 }
 
 export const DEFAULT_MAINTENANCE_LIMITS: MaintenanceLimits = {
@@ -36,6 +40,8 @@ export const DEFAULT_MAINTENANCE_LIMITS: MaintenanceLimits = {
   uiSessionMaxIterations: 50,
   workdataBatch: 500,
   workdataMaxIterations: 50,
+  syncSessionBatch: 500,
+  syncSessionMaxIterations: 50,
 };
 
 export interface MaintenanceSummary {
@@ -48,6 +54,8 @@ export interface MaintenanceSummary {
   ui_session_iterations: number;
   sync_workdata_purged: number;
   sync_workdata_iterations: number;
+  sync_sessions_purged: number;
+  sync_sessions_purge_iterations: number;
   table_counts: Record<string, number>;
 }
 
@@ -118,6 +126,40 @@ async function purgeSyncWorkdataBatch(batch: number): Promise<number> {
   return results.reduce((sum: number, result) => sum + changesOf(result), 0);
 }
 
+/**
+ * Deletes up to `batch` committed or expired sync sessions that ended before `cutoff` and that nothing
+ * reads any more (C1-04), so `sync_sessions` stays bounded:
+ * - a committed session is kept while it is the latest committed one of its (project, origin):
+ *   /sync/status and the S-08 list report it;
+ * - a session is kept while an observation refers to it: every observation read joins the session's
+ *   status (observation history, drift baseline, chunk/commit fences), and the newest observation of
+ *   a (test case, origin) is never purged;
+ * - a session is kept while it still has work data (sync_seen / sync_staging foreign keys; normally
+ *   purged by the step before).
+ * `test_case_identities.last_seen_sync_token` is only ever compared by value, so it keeps no session.
+ */
+async function purgeSyncSessionBatch(cutoff: number, batch: number): Promise<number> {
+  const result = await db.delete(syncSessions).where(sql`rowid IN (
+    SELECT s.rowid FROM sync_sessions s
+    WHERE (
+        (s.status = 'committed' AND s.committed_at < ${cutoff}
+          AND EXISTS (
+            SELECT 1 FROM sync_sessions newer
+            WHERE newer.project_id = s.project_id AND newer.status = 'committed'
+              AND newer.origin = s.origin AND newer.committed_at > s.committed_at
+          ))
+        OR (s.status = 'expired' AND s.expires_at < ${cutoff})
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM test_case_observations o WHERE o.project_id = s.project_id AND o.sync_token = s.token
+      )
+      AND NOT EXISTS (SELECT 1 FROM sync_seen WHERE sync_token = s.token)
+      AND NOT EXISTS (SELECT 1 FROM sync_staging WHERE sync_token = s.token)
+    LIMIT ${batch}
+  )`);
+  return changesOf(result);
+}
+
 const COUNTED_TABLES: ReadonlyArray<readonly [string, SQLiteTable]> = [
   ['organizations', organizations],
   ['users', users],
@@ -168,6 +210,10 @@ export async function runMaintenance({
     const n = await purgeSyncWorkdataBatch(limits.workdataBatch);
     return { n, done: n === 0 };
   });
+  const syncSessionPurge = await repeat(limits.syncSessionMaxIterations, async () => {
+    const n = await purgeSyncSessionBatch(cutoff, limits.syncSessionBatch);
+    return { n, done: n < limits.syncSessionBatch };
+  });
   const summary: MaintenanceSummary = {
     event: 'maintenance_run',
     now: at,
@@ -178,6 +224,8 @@ export async function runMaintenance({
     ui_session_iterations: uiSessions.iterations,
     sync_workdata_purged: workdata.deleted,
     sync_workdata_iterations: workdata.iterations,
+    sync_sessions_purged: syncSessionPurge.deleted,
+    sync_sessions_purge_iterations: syncSessionPurge.iterations,
     table_counts: await tableCounts(),
   };
   console.log(JSON.stringify(summary));

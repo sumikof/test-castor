@@ -1,6 +1,6 @@
 // E31: sync overview of a project (spec D-01).
-import { syncSessions, testCases } from '@schema';
-import { and, count, db, desc, eq, ne } from 'void/db';
+import { testCases } from '@schema';
+import { and, db, eq, ne, sql } from 'void/db';
 
 export interface SyncOriginSummary {
   origin: string;
@@ -21,36 +21,61 @@ export interface SyncStatus {
   };
 }
 
-async function countTestCases(where: ReturnType<typeof and>): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(testCases).where(where);
-  return row?.n ?? 0;
+interface LatestSessionRow {
+  origin: string;
+  committed_at: number | null;
+  created_count: number | null;
+  changed_count: number | null;
+  staled_count: number | null;
+}
+
+/**
+ * The latest committed session of every origin of the project (C1-04). A recursive CTE walks the
+ * distinct origins with one seek each on ix_sync_project_origin_committed (project_id, status,
+ * origin, committed_at), then takes each origin's newest row with one more seek, so the rows read
+ * grow with the number of origins, not with the number of sessions.
+ */
+async function latestCommittedSessions(projectId: string): Promise<Array<LatestSessionRow>> {
+  return db.all<LatestSessionRow>(sql`
+    WITH RECURSIVE origins(origin) AS (
+      SELECT (SELECT MIN(origin) FROM sync_sessions WHERE project_id = ${projectId} AND status = 'committed')
+      UNION ALL
+      SELECT (
+        SELECT MIN(origin) FROM sync_sessions
+        WHERE project_id = ${projectId} AND status = 'committed' AND origin > origins.origin
+      )
+      FROM origins WHERE origins.origin IS NOT NULL
+    )
+    SELECT s.origin, s.committed_at, s.created_count, s.changed_count, s.staled_count
+    FROM origins
+    JOIN sync_sessions s ON s.rowid = (
+      SELECT rowid FROM sync_sessions
+      WHERE project_id = ${projectId} AND status = 'committed' AND origin = origins.origin
+      ORDER BY committed_at DESC LIMIT 1
+    )
+    WHERE origins.origin IS NOT NULL`);
+}
+
+/** The three review counters in one pass over the project's test cases (C1-05). */
+async function currentCounts(projectId: string): Promise<SyncStatus['current']> {
+  const notArchived = ne(testCases.status, 'archived');
+  const [row] = await db
+    .select({
+      unreviewed: sql<number>`coalesce(sum(${and(eq(testCases.status, 'draft'), eq(testCases.ownership, 'machine'))}), 0)`,
+      drift: sql<number>`coalesce(sum(${and(eq(testCases.drift, 1), notArchived)}), 0)`,
+      stale: sql<number>`coalesce(sum(${and(eq(testCases.isStale, 1), notArchived)}), 0)`,
+    })
+    .from(testCases)
+    .where(eq(testCases.projectId, projectId));
+  return { unreviewed: row?.unreviewed ?? 0, drift: row?.drift ?? 0, stale: row?.stale ?? 0 };
 }
 
 export async function getSyncStatus(projectId: string): Promise<SyncStatus> {
-  const committed = await db
-    .select()
-    .from(syncSessions)
-    .where(and(eq(syncSessions.projectId, projectId), eq(syncSessions.status, 'committed')))
-    .orderBy(desc(syncSessions.committedAt));
-  const latestByOrigin = new Map<string, SyncOriginSummary>();
-  for (const row of committed) {
-    if (!latestByOrigin.has(row.origin)) {
-      latestByOrigin.set(row.origin, {
-        origin: row.origin,
-        lastCommittedAt: row.committedAt ?? 0,
-        lastSummary: { created: row.createdCount ?? 0, changed: row.changedCount ?? 0, staled: row.staledCount ?? 0 },
-      });
-    }
-  }
-  const [unreviewed, drift, stale] = await Promise.all([
-    countTestCases(
-      and(eq(testCases.projectId, projectId), eq(testCases.status, 'draft'), eq(testCases.ownership, 'machine')),
-    ),
-    countTestCases(and(eq(testCases.projectId, projectId), eq(testCases.drift, 1), ne(testCases.status, 'archived'))),
-    countTestCases(and(eq(testCases.projectId, projectId), eq(testCases.isStale, 1), ne(testCases.status, 'archived'))),
-  ]);
-  return {
-    origins: [...latestByOrigin.values()].sort((a, b) => a.origin.localeCompare(b.origin)),
-    current: { unreviewed, drift, stale },
-  };
+  const [latest, current] = await Promise.all([latestCommittedSessions(projectId), currentCounts(projectId)]);
+  const origins = latest.map((row) => ({
+    origin: row.origin,
+    lastCommittedAt: row.committed_at ?? 0,
+    lastSummary: { created: row.created_count ?? 0, changed: row.changed_count ?? 0, staled: row.staled_count ?? 0 },
+  }));
+  return { origins: origins.sort((a, b) => a.origin.localeCompare(b.origin)), current };
 }

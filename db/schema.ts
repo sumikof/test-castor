@@ -167,7 +167,8 @@ export const syncSessions = sqliteTable(
     uniqueIndex('uq_active_session')
       .on(t.projectId, t.origin)
       .where(sql`${t.status} = 'active'`),
-    index('ix_sync_project_committed').on(t.projectId, t.status, t.committedAt),
+    // Latest committed session per origin by index seeks (src/server/sync/status.ts, C1-04).
+    index('ix_sync_project_origin_committed').on(t.projectId, t.status, t.origin, t.committedAt),
     check('ck_sync_status', sql`${t.status} IN ('active','committed','expired')`),
   ],
 );

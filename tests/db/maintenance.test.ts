@@ -98,6 +98,8 @@ describe('runMaintenance', () => {
         uiSessionMaxIterations: 50,
         workdataBatch: 500,
         workdataMaxIterations: 50,
+        syncSessionBatch: 500,
+        syncSessionMaxIterations: 50,
       },
     });
     expect(log).toHaveBeenCalledWith(JSON.stringify(summary));
@@ -149,6 +151,8 @@ describe('runMaintenance', () => {
         uiSessionMaxIterations: 50,
         workdataBatch: 1,
         workdataMaxIterations: 50,
+        syncSessionBatch: 500,
+        syncSessionMaxIterations: 50,
       },
     });
     log.mockRestore();
@@ -178,5 +182,78 @@ describe('runMaintenance', () => {
       'api_tokens',
     ]);
     expect(summary.table_counts.sessions).toBe(1);
+  });
+
+  it('deletes old sync sessions nothing reads any more, keeping the latest per origin and referenced ones', async () => {
+    const sweepProjectId = await insertProject(organizationId);
+    const old = NOW - RETENTION_MS - DAY_MS;
+    const row = (token: string, origin: string, status: 'active' | 'committed' | 'expired', at: number) => ({
+      token,
+      projectId: sweepProjectId,
+      origin,
+      status,
+      startedAt: at - 1000,
+      expiresAt: at + 1000,
+      committedAt: status === 'committed' ? at : null,
+    });
+    const rows = [
+      row('ci-old-1', 'ci', 'committed', old - 3), // purged
+      row('ci-old-2', 'ci', 'committed', old - 2), // purged
+      row('ci-old-observed', 'ci', 'committed', old - 1), // kept: an observation refers to it
+      row('ci-recent', 'ci', 'committed', NOW - DAY_MS), // kept: within retention (and latest of ci)
+      row('nightly-latest', 'nightly', 'committed', old), // kept: latest of nightly, however old
+      row('nightly-older', 'nightly', 'committed', old - 10), // purged
+      row('expired-old', 'ci', 'expired', old), // purged
+      row('expired-old-seen', 'ci', 'expired', old), // kept: work data left (FK)
+      row('expired-recent', 'ci', 'expired', NOW - DAY_MS), // kept: within retention
+      row('active-lapsed', 'other', 'active', old), // purged: the lazy-expiry sweep expires it first
+      row('active-open', 'other-open', 'active', NOW), // kept: still open
+    ];
+    // 7 bound parameters per row: D1 allows 100 per statement.
+    await db.insert(syncSessions).values(rows);
+    await db.insert(testCaseObservations).values({
+      id: crypto.randomUUID(),
+      testCaseId: null,
+      externalRef: 'ref-observed',
+      projectId: sweepProjectId,
+      fingerprint: 'f',
+      observed: '{}',
+      syncToken: 'ci-old-observed',
+      origin: 'ci',
+      createdAt: NOW - DAY_MS,
+    });
+    await db.insert(syncSeen).values({ syncToken: 'expired-old-seen', externalRef: 'x' });
+
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const summary = await runMaintenance({
+      at: NOW,
+      observationRetentionMs: RETENTION_MS,
+      limits: {
+        purgeBatch: 500,
+        purgeMaxIterations: 100,
+        uiSessionBatch: 500,
+        uiSessionMaxIterations: 50,
+        // The work-data purge does not run here, so the sweep meets a session that still has some.
+        workdataBatch: 500,
+        workdataMaxIterations: 0,
+        syncSessionBatch: 2,
+        syncSessionMaxIterations: 10,
+      },
+    });
+    log.mockRestore();
+
+    expect(summary).toMatchObject({ sync_sessions_purged: 5, sync_sessions_purge_iterations: 3 });
+    const left = await db
+      .select({ token: syncSessions.token })
+      .from(syncSessions)
+      .where(eq(syncSessions.projectId, sweepProjectId));
+    expect(left.map((r) => r.token).sort()).toEqual([
+      'active-open',
+      'ci-old-observed',
+      'ci-recent',
+      'expired-old-seen',
+      'expired-recent',
+      'nightly-latest',
+    ]);
   });
 });

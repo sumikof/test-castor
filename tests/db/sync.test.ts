@@ -339,6 +339,52 @@ async function snapshot(projectId: string, token: string) {
   };
 }
 
+describe('status', () => {
+  it('reports the latest committed session per origin (sorted), ignoring active and expired sessions', async () => {
+    const projectId = await insertProject(organizationId);
+    const otherProjectId = await insertProject(organizationId);
+    const row = (token: string, origin: string, status: string, committedAt: number | null, n: number) => ({
+      token,
+      projectId,
+      origin,
+      status,
+      startedAt: BASE,
+      expiresAt: BASE + DAY_MS,
+      committedAt,
+      createdCount: n,
+      changedCount: n + 1,
+      staledCount: n + 2,
+    });
+    const rows = [
+      ...Array.from({ length: 60 }, (_, i) => [
+        row(`b-${i}`, 'b-ci', 'committed', BASE + i * 1000, i),
+        row(`a-${i}`, 'a.nightly', 'committed', BASE + i * 2000, 100 + i),
+      ]).flat(),
+      row('b-newer-expired', 'b-ci', 'expired', null, 900),
+      row('a-active', 'a.nightly', 'active', null, 901),
+      row('c-only-active', 'c', 'active', null, 902),
+      { ...row('other-project', 'b-ci', 'committed', BASE + 10_000_000, 903), projectId: otherProjectId },
+    ];
+    // 10 bound parameters per row: D1 allows 100 per statement.
+    for (let i = 0; i < rows.length; i += 9) {
+      await db.insert(syncSessions).values(rows.slice(i, i + 9));
+    }
+
+    expect((await getSyncStatus(projectId)).origins).toEqual([
+      {
+        origin: 'a.nightly',
+        lastCommittedAt: BASE + 59 * 2000,
+        lastSummary: { created: 159, changed: 160, staled: 161 },
+      },
+      { origin: 'b-ci', lastCommittedAt: BASE + 59 * 1000, lastSummary: { created: 59, changed: 60, staled: 61 } },
+    ]);
+    expect(await getSyncStatus(await insertProject(organizationId))).toEqual({
+      origins: [],
+      current: { unreviewed: 0, drift: 0, stale: 0 },
+    });
+  });
+});
+
 describe('commit windowing', () => {
   async function scenario(windowLimit: number) {
     const projectId = await insertProject(organizationId);
