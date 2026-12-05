@@ -1,0 +1,24 @@
+# Dependency update PRs (C3-10). Actions are pinned by commit SHA with a version comment; Dependabot
+# updates both. Every update PR runs the full CI before it can be merged (and then deployed).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /tests/regression
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2

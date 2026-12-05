@@ -239,5 +239,8 @@ Cloudflare の API トークンを直すまでは、`main` の CI が成功す�
       未設定ならスモークは notice を出して skip される。初回デプロイの後に設定し、Deploy を手動で再実行するとスモークまで確認できる。
 - [ ] ブランチ保護（任意）: `main` への push を PR 経由に限り、CI を必須チェックにする。
 
+ワークフローの action（`actions/checkout`・`setup-node`・`upload-artifact`）はタグではなくコミット SHA で固定し、コメントに版を書く（C3-10）。
+更新は `.github/dependabot.yml`（github-actions・npm、週次）の PR で行い、CI を通してからマージする。
+
 スモークは管理者・secret が無くても通る確認だけ（health 200、ヘッダ、Origin 検査 403）なので、`SESSION_SIGNING_KEYS`・`SETUP_TOKEN` の設定前の初回デプロイでも成功する。
 
