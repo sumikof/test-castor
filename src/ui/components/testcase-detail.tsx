@@ -15,7 +15,7 @@ import { projectUrls, testCaseUrls } from '../urls';
 import { CopyButton } from './copy';
 import type { FrameProject } from './frame';
 import { PageFrame, useRole } from './frame';
-import { useHydrated } from './hydrated';
+import { replayEarlyChange, useHydrated } from './hydrated';
 
 export const TABS = ['basic-info', 'gherkin', 'diff', 'history', 'identities'] as const;
 export type TabName = (typeof TABS)[number];
@@ -44,13 +44,19 @@ function StatusControl({ tc, pendingStatus }: { tc: TestCase; pendingStatus: Sta
       <label htmlFor="select-status" className="visually-hidden">
         ステータス
       </label>
+      {/* Uncontrolled, re-created when the shown state changes (a cancelled choice resets). */}
       <select
+        key={`${tc.status}:${tc.version}:${pendingStatus ?? ''}`}
         id="select-status"
         name="to"
         data-testid="select-status"
-        value={pendingStatus ?? tc.status}
+        defaultValue={pendingStatus ?? tc.status}
+        ref={replayEarlyChange}
         onChange={(e) => {
           const to = e.currentTarget.value;
+          if (to === (pendingStatus ?? tc.status)) {
+            return;
+          }
           if (to !== tc.status) {
             void router.visit(`${confirm}?to=${to}`);
           } else if (pendingStatus) {

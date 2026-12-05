@@ -6,7 +6,6 @@ import { TokensPage } from '../../../../src/ui/components/tokens';
 import { TOKEN_MSG } from '../../../../src/ui/messages';
 import { projectUrls } from '../../../../src/ui/urls';
 import type { Props } from './new.server';
-import { Link } from '@void/react';
 
 export default function NewToken({ project, tokens, state }: Props) {
   const errors = useFieldErrors();
@@ -32,13 +31,10 @@ export default function NewToken({ project, tokens, state }: Props) {
             プロジェクト: <span data-testid="token-result-project">{project.name}</span>
           </p>
           <DialogActions>
-            <Link
-              href={`${urls.tokens}?flash=token_issued`}
-              className="btn btn-primary"
-              data-testid="token-result-close"
-            >
+            {/* A full document load (not client navigation), so the plaintext leaves the page data too. */}
+            <a href={`${urls.tokens}?flash=token_issued`} className="btn btn-primary" data-testid="token-result-close">
               閉じる
-            </Link>
+            </a>
           </DialogActions>
         </Dialog>
       ) : (

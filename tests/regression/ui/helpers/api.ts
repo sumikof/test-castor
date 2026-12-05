@@ -17,7 +17,8 @@ export async function csrfOf(ctx: BrowserContext): Promise<string> {
 async function authHeaders(ctx: BrowserContext, mutating: boolean): Promise<Record<string, string>> {
   const cookies = await ctx.cookies();
   const h: Record<string, string> = { cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') };
-  if (mutating) h['x-csrf-token'] = await csrfOf(ctx);
+  // The Void app checks Origin instead of a csrf cookie (ADR-0006): send the token only if one exists.
+  if (mutating && cookies.some((c) => c.name === 'csrf')) h['x-csrf-token'] = await csrfOf(ctx);
   return h;
 }
 

@@ -7,6 +7,7 @@
 import { ErrorsContext } from '@void/react';
 import { useContext, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { replayEarlyChange } from './hydrated';
 
 type Control = HTMLInputElement | HTMLTextAreaElement;
 
@@ -80,6 +81,10 @@ function useClientMessage(onValue?: (value: string) => void) {
     }
     const validate = () => setMessage(clientMessage(el));
     el.addEventListener(VALIDATE_EVENT, validate);
+    // Edited before hydration (and already left): check it now, as its blur happened too early.
+    if (el.value !== el.defaultValue && el.ownerDocument.activeElement !== el) {
+      el.dispatchEvent(new Event(VALIDATE_EVENT));
+    }
     return () => el.removeEventListener(VALIDATE_EVENT, validate);
   }, [el]);
   return {
@@ -220,6 +225,7 @@ export function SelectField<V extends string>(props: {
         defaultValue={props.defaultValue}
         disabled={props.disabled}
         title={props.title}
+        ref={props.onChange ? replayEarlyChange : undefined}
         onChange={props.onChange && ((e) => props.onChange?.(e.currentTarget.value))}
       >
         {props.options.map((o) => (
@@ -253,7 +259,22 @@ function blockInvalidSubmit(e: FormEvent<HTMLFormElement>) {
   }
 }
 
+/**
+ * A form re-rendered by its failed action (validation error, conflict) sits at `?<action>`; once
+ * hydrated, show the page's own URL again so a reload is a plain GET rather than a resubmission.
+ * GET URLs never carry an action name, so the parameter is only ever the one the POST added.
+ */
+function dropActionQuery(action: string) {
+  const name = action.startsWith('?') ? action.slice(1) : '';
+  const url = new URL(window.location.href);
+  if (name !== '' && url.searchParams.get(name) === '') {
+    url.searchParams.delete(name);
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+}
+
 export function ValidatedForm(props: { action: string; testId: string; children: ReactNode; className?: string }) {
+  useEffect(() => dropActionQuery(props.action), [props.action]);
   return (
     <form
       method="post"

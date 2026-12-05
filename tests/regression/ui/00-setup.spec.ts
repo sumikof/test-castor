@@ -29,7 +29,7 @@ test('setup form without JavaScript: server-side validation re-renders with fiel
   await page.getByTestId('setup-admin-password-confirm').fill('different');
   // display name left empty
   await page.getByTestId('setup-submit').click();
-  await expect(page).toHaveURL(/\/setup$/);
+  await expect(page).toHaveURL(/\/setup(\?setup)?$/);
   await expect(page.getByTestId('setup-admin-email-error')).not.toBeEmpty();
   await expect(page.getByTestId('setup-admin-password-error')).not.toBeEmpty();
   await expect(page.getByTestId('setup-admin-password-confirm-error')).not.toBeEmpty();

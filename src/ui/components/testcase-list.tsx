@@ -14,7 +14,7 @@ import type { ListFilters } from '../testcase-list';
 import { projectUrls, testCaseUrls } from '../urls';
 import type { FrameProject } from './frame';
 import { PageFrame, useRole } from './frame';
-import { useHydrated } from './hydrated';
+import { replayEarlyChange, useHydrated } from './hydrated';
 
 export interface TestCaseListItem {
   id: string;
@@ -122,6 +122,7 @@ function FilterSelect(props: {
         name={props.name}
         data-testid={props.id}
         defaultValue={props.current ?? 'all'}
+        ref={replayEarlyChange}
         onChange={(e) => {
           const form = e.currentTarget.form;
           if (form) {
