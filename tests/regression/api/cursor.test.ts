@@ -1,4 +1,4 @@
-// Cursor pagination details for observations + a documented legacy defect in the cursor predicate.
+// Cursor pagination details for observations + scoping of the cursor predicate (SC-21: the legacy leak is fixed).
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Client, adminClient } from './helpers/http';
 import { expectShape, PAGE_SHAPE, OBSERVATION_SHAPE } from './helpers/shape';
@@ -61,7 +61,7 @@ describe('cursor predicate scoping', () => {
     expect(r.body.items.length).toBe(0);
   });
 
-  it('a cursor makes rows that do not match the filter appear (status=approved returns drafts)', async () => {
+  it('a cursor does not bypass the filter (status=approved returns no drafts)', async () => {
     // SC-21: the filter still applies with a cursor, so no draft is returned.
     const r = await admin.get(tcPath(a) + `?status=approved&limit=50&cursor=${encodeURIComponent(cursorFromA)}`);
     expect(r.status).toBe(200);

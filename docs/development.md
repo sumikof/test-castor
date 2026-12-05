@@ -190,7 +190,6 @@ tests/regression/run.sh ui ui/40-nojs.spec.ts   # 以降の引数はランナー
 `run.sh` はスイートごとに、空いているポートと空の一時 `VOID_PERSIST_TO` で `vite dev` を起動し（シードなし）、
 `/api/v1/health` が 200 になるのを待って `TMS_BASE_URL` を渡してスイートを流し、終了時にプロセスグループごと止める。
 `tests/regression/node_modules` が無ければ先にインストールする。Chromium は事前に入っている必要がある（`PW_CHROMIUM_PATH` で指定可）。
-旧実装に対しては `tests/regression/run-against-legacy.sh`（Node 22 が必要）。
 
 ## 5. Docker でのローカル開発
 
