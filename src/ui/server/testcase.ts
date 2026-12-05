@@ -1,7 +1,7 @@
 // The test case of a `/projects/:pid/testcases/:id/**` page and its tab data, for loaders and actions.
 import type { CloudContext } from 'void';
 import { HTTPException } from 'hono/http-exception';
-import type { Role } from '../../schemas/enums';
+import type { Capability } from '../../domain/rbac';
 import { getTestCase, getTestCaseDiff, listHistory, listIdentities } from '../../server/testcases';
 import type { TestCase } from '../../server/testcases';
 import type { TabData, TabName } from '../components/testcase-detail';
@@ -17,9 +17,9 @@ export interface PageTestCaseContext extends PageProjectContext {
   tc: TestCase;
 }
 
-/** Role and project as `requirePageProjectContext`, then the `:id` test case of the project (else 404). */
-export async function requirePageTestCase(c: CloudContext, minRole?: Role): Promise<PageTestCaseContext> {
-  const ctx = await requirePageProjectContext(c, minRole);
+/** Capability and project as `requirePageProjectContext`, then the `:id` test case of the project (else 404). */
+export async function requirePageTestCase(c: CloudContext, capability?: Capability): Promise<PageTestCaseContext> {
+  const ctx = await requirePageProjectContext(c, capability);
   const tc = await getTestCase(ctx.project.id, c.req.param('id') ?? '');
   if (!tc) {
     throw new HTTPException(404, { message: 'test case not found' });

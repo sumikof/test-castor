@@ -18,7 +18,7 @@ export type Props = InferProps<typeof loader>;
 
 /** S-07: the S-06 list with the create dialog open (admin only). */
 export const loader = defineHandler(async (c) => {
-  const user = requirePageUser(c, 'admin');
+  const user = requirePageUser(c, 'project.write');
   const projects = await listProjects(user.organizationId);
   return {
     projects: projects.map(({ id, name, repoUrl, testcaseCount }) => ({ id, name, repoUrl, testcaseCount })),
@@ -30,7 +30,7 @@ export const head = defineHead(() => ({ title: 'プロジェクト一覧' }));
 
 export const actions = {
   create: defineHandler(async (c) => {
-    const user = requirePageUser(c, 'admin');
+    const user = requirePageUser(c, 'project.write');
     const body = await readForm(c);
     const values: ProjectValues = {
       name: formString(body, 'name').trim(),

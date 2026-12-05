@@ -2,11 +2,14 @@
 import { Link, useShared } from '@void/react';
 import type { ReactNode } from 'react';
 import type { Href } from 'void/routes';
+import { can } from '../../domain/rbac';
+import type { Capability } from '../../domain/rbac';
 import '../shared';
 import { projectUrls } from '../urls';
 
 export function GlobalHeader() {
   const { currentUser } = useShared();
+  const { allows } = useCapabilities();
   if (!currentUser) {
     return null;
   }
@@ -20,7 +23,7 @@ export function GlobalHeader() {
           <Link href="/projects" activeMatch="prefix" data-testid="nav-projects">
             プロジェクト
           </Link>
-          {currentUser.role === 'admin' && (
+          {allows('user.manage') && (
             <Link href="/admin/users" activeMatch="prefix" data-testid="nav-admin-users">
               ユーザー管理
             </Link>
@@ -51,8 +54,9 @@ export interface FrameProject {
   name: string;
 }
 
-function ProjectContextHeader({ project, isAdmin }: { project: FrameProject; isAdmin: boolean }) {
+function ProjectContextHeader({ project }: { project: FrameProject }) {
   const urls = projectUrls(project.id);
+  const canManageTokens = useCapabilities().allows('token.manage');
   return (
     <div className="project-context-header" data-testid="project-context-header">
       <Link href="/projects" data-testid="project-context-back">
@@ -65,13 +69,13 @@ function ProjectContextHeader({ project, isAdmin }: { project: FrameProject; isA
         <Link href={urls.testcases} activeMatch="prefix" data-testid="nav-testcases">
           テストケース
         </Link>
-        {isAdmin && (
+        {canManageTokens && (
           <Link href={urls.tokens} activeMatch="prefix" data-testid="nav-tokens">
             API トークン
           </Link>
         )}
         {/* The only project settings screen is S-16 (legacy points "設定" there as well). */}
-        {isAdmin && (
+        {canManageTokens && (
           <Link href={urls.tokens} data-testid="nav-settings">
             設定
           </Link>
@@ -129,9 +133,7 @@ export function PageFrame(props: {
   const { currentUser } = useShared();
   return (
     <>
-      {props.project && currentUser && (
-        <ProjectContextHeader project={props.project} isAdmin={currentUser.role === 'admin'} />
-      )}
+      {props.project && currentUser && <ProjectContextHeader project={props.project} />}
       {props.breadcrumb && <Breadcrumb items={props.breadcrumb} />}
       <Toast />
       {props.children}
@@ -139,13 +141,14 @@ export function PageFrame(props: {
   );
 }
 
-/** "Can this user …?" for rendering only; the loaders and actions enforce the same rule. */
-export function useRole() {
+/**
+ * "May this user …?" for rendering only, from the same capability table the loaders, actions and API
+ * routes enforce (src/domain/rbac.ts).
+ */
+export function useCapabilities() {
   const { currentUser } = useShared();
-  const role = currentUser?.role;
   return {
-    isAdmin: role === 'admin',
-    isEditorUp: role === 'admin' || role === 'editor',
+    allows: (capability: Capability) => (currentUser ? can(currentUser.role, capability) : false),
     userId: currentUser?.id,
   };
 }

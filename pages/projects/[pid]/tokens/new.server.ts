@@ -20,7 +20,7 @@ export type Props = InferProps<typeof loader>;
  * itself with the result dialog (no redirect: the plaintext must never be in a URL or a cached page).
  */
 export const loader = defineHandler(async (c) => {
-  const { project } = await requirePageProjectContext(c, 'admin');
+  const { project } = await requirePageProjectContext(c, 'token.manage');
   const { items } = await tokenListItems(project.id);
   const state = form.get(c) ?? { kind: 'form', name: '' };
   return { project, tokens: items, state };
@@ -30,7 +30,7 @@ export const head = defineHead(() => ({ title: 'API トークン' }));
 
 export const actions = {
   issue: defineHandler(async (c) => {
-    const { project } = await requirePageProjectContext(c, 'admin');
+    const { project } = await requirePageProjectContext(c, 'token.manage');
     const body = await readForm(c);
     const name = formString(body, 'name').trim();
     if (name === '') {

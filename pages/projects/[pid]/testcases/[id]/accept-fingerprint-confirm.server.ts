@@ -10,7 +10,7 @@ export type Props = InferProps<typeof loader>;
 
 /** Drift acceptance confirmation over the diff tab (editor and up); without drift back to the tab. */
 export const loader = defineHandler(async (c) => {
-  const { project, tc } = await requirePageTestCase(c, 'editor');
+  const { project, tc } = await requirePageTestCase(c, 'testcase.write');
   if (!tc.drift) {
     return c.redirect(testCaseUrls(project.id, tc.id).tab('diff'), 302);
   }
@@ -21,7 +21,7 @@ export const head = defineHead<Props>((_c, props) => ({ title: props.tc.title })
 
 export const actions = {
   accept: defineHandler(async (c) => {
-    const { user, project, tc } = await requirePageTestCase(c, 'editor');
+    const { user, project, tc } = await requirePageTestCase(c, 'testcase.write');
     const diffTab = testCaseUrls(project.id, tc.id).tab('diff');
     const version = Number(formString(await readForm(c), 'version'));
     const actor = historyActor({ kind: 'user', user });

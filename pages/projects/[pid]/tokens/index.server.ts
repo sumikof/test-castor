@@ -9,7 +9,7 @@ export type Props = InferProps<typeof loader>;
 
 /** S-16 (admin only). */
 export const loader = defineHandler(async (c) => {
-  const { project } = await requirePageProjectContext(c, 'admin');
+  const { project } = await requirePageProjectContext(c, 'token.manage');
   const { rows, items } = await tokenListItems(project.id);
   const key = c.req.query('flash');
   // B-19: the revoked token's name comes from the database, never from the URL.

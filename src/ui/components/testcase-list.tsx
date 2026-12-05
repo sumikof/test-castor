@@ -13,7 +13,7 @@ import { hasActiveFilter, listQueryPairs, listUrl, withSearch } from '../testcas
 import type { ListFilters } from '../testcase-list';
 import { projectUrls, testCaseUrls } from '../urls';
 import type { FrameProject } from './frame';
-import { PageFrame, useRole } from './frame';
+import { PageFrame, useCapabilities } from './frame';
 import { replayEarlyChange, useHydrated } from './hydrated';
 
 export interface TestCaseListItem {
@@ -428,7 +428,7 @@ function useRowSelection() {
 
 export function TestCaseListPage(props: TestCaseListProps & { children?: ReactNode }) {
   const { project, filters, items } = props;
-  const { isEditorUp } = useRole();
+  const canWrite = useCapabilities().allows('testcase.write');
   const pid = project.id;
   const selection = useRowSelection();
   const isEmpty = items.length === 0;
@@ -439,7 +439,7 @@ export function TestCaseListPage(props: TestCaseListProps & { children?: ReactNo
         <Link href="/projects" data-testid="link-back-to-project">
           ← <span data-testid="project-name">{project.name}</span>
         </Link>
-        {isEditorUp && (
+        {canWrite && (
           <Link href={projectUrls(pid).newTestCase} className="btn btn-primary" data-testid="btn-create-testcase">
             + 新規作成
           </Link>
@@ -453,7 +453,7 @@ export function TestCaseListPage(props: TestCaseListProps & { children?: ReactNo
           該当件数: <span data-testid="testcase-count">{props.total}</span>件
         </p>
         <div ref={selection.ref} onChange={selection.refresh}>
-          {isEditorUp && !isEmpty && (
+          {canWrite && !isEmpty && (
             <BulkBar
               pid={pid}
               hiddenQuery={listQueryPairs({ ...pageQuery, cursor: props.cursor ?? undefined })}
@@ -471,7 +471,7 @@ export function TestCaseListPage(props: TestCaseListProps & { children?: ReactNo
             ) : (
               <div className="empty-state" data-testid="empty-state">
                 <p>テストケースがありません</p>
-                {isEditorUp && (
+                {canWrite && (
                   <Link
                     href={projectUrls(pid).newTestCase}
                     className="btn btn-primary"
@@ -484,7 +484,7 @@ export function TestCaseListPage(props: TestCaseListProps & { children?: ReactNo
             )
           ) : (
             <div className="testcase-results">
-              <TestCaseTable pid={pid} items={items} selectable={isEditorUp} now={props.now} />
+              <TestCaseTable pid={pid} items={items} selectable={canWrite} now={props.now} />
               <nav className="pagination" data-testid="pagination" aria-label="ページ送り">
                 {props.cursor && (
                   <Link href={listUrl(pid, pageQuery)} className="btn btn-secondary" data-testid="link-back-to-top">

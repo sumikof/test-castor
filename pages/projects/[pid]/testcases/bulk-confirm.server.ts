@@ -13,7 +13,7 @@ export type Props = InferProps<typeof loader>;
 
 /** S-15: the S-08 list (same query) with the bulk confirmation open (editor and up). */
 export const loader = defineHandler(async (c) => {
-  const { project } = await requirePageProjectContext(c, 'editor');
+  const { project } = await requirePageProjectContext(c, 'testcase.write');
   const ids = [...new Set(c.req.queries('ids[]') ?? [])];
   const action = pickEnum(c.req.query('action'), BULK_ACTIONS);
   if (ids.length === 0 || !action) {
@@ -26,7 +26,7 @@ export const head = defineHead(() => ({ title: 'テストケース一覧' }));
 
 export const actions = {
   execute: defineHandler(async (c) => {
-    const { user, project } = await requirePageProjectContext(c, 'editor');
+    const { user, project } = await requirePageProjectContext(c, 'testcase.write');
     const list = projectUrls(project.id).testcases;
     const body = await readForm(c);
     const parsed = bulkInput.safeParse({ ids: formStrings(body, 'ids[]'), action: formString(body, 'action') });

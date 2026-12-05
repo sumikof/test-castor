@@ -9,7 +9,7 @@ export type Props = InferProps<typeof loader>;
 
 /** S-16 revoke confirmation (admin only); an unknown or already revoked token goes back to the list. */
 export const loader = defineHandler(async (c) => {
-  const { project } = await requirePageProjectContext(c, 'admin');
+  const { project } = await requirePageProjectContext(c, 'token.manage');
   const { items } = await tokenListItems(project.id);
   const token = items.find((t) => t.id === c.req.param('id') && !t.revoked);
   if (!token) {
@@ -22,7 +22,7 @@ export const head = defineHead(() => ({ title: 'API トークン' }));
 
 export const actions = {
   revoke: defineHandler(async (c) => {
-    const { project } = await requirePageProjectContext(c, 'admin');
+    const { project } = await requirePageProjectContext(c, 'token.manage');
     const tokenId = c.req.param('id') ?? '';
     const tokens = projectUrls(project.id).tokens;
     const revoked = await revokeToken(project.id, tokenId);

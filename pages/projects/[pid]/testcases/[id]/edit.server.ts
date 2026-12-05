@@ -33,7 +33,7 @@ export type Props = InferProps<typeof loader>;
  * latest version, so the user can re-apply or reload.
  */
 export const loader = defineHandler(async (c) => {
-  const { project, tc } = await requirePageTestCase(c, 'editor');
+  const { project, tc } = await requirePageTestCase(c, 'testcase.write');
   setQueryFlash(c);
   const state = form.get(c);
   const warn = tc.ownership === 'machine' && c.req.query('confirmed') !== '1' && !state;
@@ -50,7 +50,7 @@ export const head = defineHead<Props>((_c, props) => ({ title: props.tc.title })
 
 export const actions = {
   save: defineHandler(async (c) => {
-    const { user, project, tc } = await requirePageTestCase(c, 'editor');
+    const { user, project, tc } = await requirePageTestCase(c, 'testcase.write');
     const detail = testCaseUrls(project.id, tc.id).detail;
     const body = await readForm(c);
     const values = parseFormBody(body);

@@ -13,7 +13,7 @@ export type Props = InferProps<typeof loader>;
 
 /** Status change confirmation over the detail page (`?to=`; editor and up). */
 export const loader = defineHandler(async (c) => {
-  const { project, tc } = await requirePageTestCase(c, 'editor');
+  const { project, tc } = await requirePageTestCase(c, 'testcase.write');
   const to = pickEnum(c.req.query('to'), STATUSES);
   if (!to || to === tc.status || !canTransition(tc.status, to)) {
     return c.redirect(testCaseUrls(project.id, tc.id).detail, 302);
@@ -26,7 +26,7 @@ export const head = defineHead<Props>((_c, props) => ({ title: props.tc.title })
 
 export const actions = {
   changeStatus: defineHandler(async (c) => {
-    const { user, project, tc } = await requirePageTestCase(c, 'editor');
+    const { user, project, tc } = await requirePageTestCase(c, 'testcase.write');
     const detail = testCaseUrls(project.id, tc.id).detail;
     const body = await readForm(c);
     const to = pickEnum(formString(body, 'to'), STATUSES);

@@ -20,11 +20,12 @@
  *
  * Pages (`pages/**` loaders and actions):
  *
- *   const user = requirePageUser(c, 'admin');
+ *   const user = requirePageUser(c, 'user.manage');
  *   const project = await requirePageProject(user, c.req.param('pid'));
  *
- * - `requirePageUser(c, minRole?)` → `SessionUser`. Not signed in → 302 `/login?flash=session_expired`
- *   (also for actions). Role too low → loaders (GET/HEAD) throw HTTPException 403 (pages/_error.tsx),
+ * - `requirePageUser(c, capability?)` → `SessionUser`. The capability is resolved through the same
+ *   `CAPABILITY_MIN_ROLE` table as the API routes (src/domain/rbac.ts). Not signed in → 302
+ *   `/login?flash=session_expired` (also for actions). Capability not granted → loaders (GET/HEAD) throw HTTPException 403 (pages/_error.tsx),
  *   actions redirect 303 to the same path so its loader shows the 403 page (architecture §8.6).
  * - `requirePageProject(user, projectId)` → project row, or HTTPException 404 (pages/_not-found.tsx).
  *
@@ -39,7 +40,8 @@ import { authenticateToken, touchTokenLastUsed } from '../tokens';
 import type { TokenPrincipal } from '../tokens';
 import type { Role } from '../../schemas/enums';
 import { bearerTokenOf, presentsBearer } from './bearer';
-import { hasRole } from './rbac';
+import type { Capability } from '../../domain/rbac';
+import { can, hasRole } from '../../domain/rbac';
 import './request-context';
 import type { SessionUser } from './sessions';
 
@@ -127,12 +129,12 @@ function redirect(location: string, status: 302 | 303): HTTPException {
   return new HTTPException(status, { res: new Response(null, { status, headers: { location } }) });
 }
 
-export function requirePageUser(c: CloudContext, minRole?: Role): SessionUser {
+export function requirePageUser(c: CloudContext, capability?: Capability): SessionUser {
   const user = c.get('currentUser');
   if (!user) {
     throw redirect('/login?flash=session_expired', 302);
   }
-  if (minRole !== undefined && !hasRole(user.role, minRole)) {
+  if (capability !== undefined && !can(user.role, capability)) {
     if (c.req.method === 'GET' || c.req.method === 'HEAD') {
       throw new HTTPException(403, { message: 'insufficient role' });
     }

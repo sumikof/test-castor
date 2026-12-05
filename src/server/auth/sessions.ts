@@ -4,7 +4,7 @@ import type { SQL } from 'void/db';
 import { now } from '../clock';
 import { getConfig, getSigningKeys } from '../config';
 import type { Role } from '../../schemas/enums';
-import { isRole } from './rbac';
+import { isRole } from '../../domain/rbac';
 import { newSessionId, signSessionId, verifySignedSessionId } from './session-cookie';
 
 /** The signed-in user as the request sees it. Never carries the password hash. */

@@ -1,7 +1,7 @@
 import { defineHandler } from 'void';
 import { observationsQuery } from '../../../../../../../src/schemas/testcases';
 import { requireApiActor, resolveProject } from '../../../../../../../src/server/auth/guards';
-import { CAPABILITY_MIN_ROLE } from '../../../../../../../src/server/auth/rbac';
+import { CAPABILITY_MIN_ROLE } from '../../../../../../../src/domain/rbac';
 import { ApiError } from '../../../../../../../src/server/errors';
 import { toObservationJson, toPageJson } from '../../../../../../../src/server/serializers';
 import { listObservations } from '../../../../../../../src/server/testcases';

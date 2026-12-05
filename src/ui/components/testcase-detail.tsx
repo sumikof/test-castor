@@ -14,7 +14,7 @@ import { tagsOf } from '../testcase-form';
 import { projectUrls, testCaseUrls } from '../urls';
 import { CopyButton } from './copy';
 import type { FrameProject } from './frame';
-import { PageFrame, useRole } from './frame';
+import { PageFrame, useCapabilities } from './frame';
 import { replayEarlyChange, useHydrated } from './hydrated';
 
 export const TABS = ['basic-info', 'gherkin', 'diff', 'history', 'identities'] as const;
@@ -78,7 +78,7 @@ function StatusControl({ tc, pendingStatus }: { tc: TestCase; pendingStatus: Sta
 }
 
 function DetailHeader({ tc, pendingStatus }: { tc: TestCase; pendingStatus: Status | undefined }) {
-  const { isEditorUp } = useRole();
+  const canWrite = useCapabilities().allows('testcase.write');
   const urls = testCaseUrls(tc.projectId, tc.id);
   return (
     <div className="testcase-header">
@@ -87,7 +87,7 @@ function DetailHeader({ tc, pendingStatus }: { tc: TestCase; pendingStatus: Stat
       </Link>
       <h1 data-testid="testcase-title">{tc.title}</h1>
       <div className="testcase-status-row">
-        {isEditorUp ? (
+        {canWrite ? (
           <StatusControl tc={tc} pendingStatus={pendingStatus} />
         ) : (
           <span className="badge" data-testid="select-status">
@@ -106,7 +106,7 @@ function DetailHeader({ tc, pendingStatus }: { tc: TestCase; pendingStatus: Stat
           </span>
         )}
       </div>
-      {isEditorUp && (
+      {canWrite && (
         <div className="testcase-actions">
           {tc.status !== 'archived' && (
             <Link href={urls.edit} className="btn btn-secondary" data-testid="btn-edit">
@@ -358,7 +358,7 @@ const DIFF_FIELDS = [
 ] as const;
 
 function DiffTab({ tc, diff }: { tc: TestCase; diff: TestCaseDiff }) {
-  const { isEditorUp } = useRole();
+  const canWrite = useCapabilities().allows('testcase.write');
   if (!diff.hasDrift) {
     const c = diff.canonical;
     return (
@@ -405,7 +405,7 @@ function DiffTab({ tc, diff }: { tc: TestCase; diff: TestCaseDiff }) {
           </div>
         );
       })}
-      {isEditorUp && (
+      {canWrite && (
         <Link
           href={testCaseUrls(tc.projectId, tc.id).acceptFingerprintConfirm}
           className="btn btn-primary"

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { Role } from '../../schemas/enums';
 import { ROLE_LABEL, formatDateTime } from '../format';
 import { userEditUrl } from '../urls';
-import { PageFrame, useRole } from './frame';
+import { PageFrame, useCapabilities } from './frame';
 
 export interface UserListItem {
   id: string;
@@ -15,7 +15,7 @@ export interface UserListItem {
 }
 
 export function UsersPage({ users, children }: { users: ReadonlyArray<UserListItem>; children?: ReactNode }) {
-  const { userId } = useRole();
+  const { userId } = useCapabilities();
   return (
     <PageFrame>
       <div className="page-header">

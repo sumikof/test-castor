@@ -21,7 +21,7 @@ export type Props = InferProps<typeof loader>;
 
 /** S-19 edit: the S-18 list with the edit dialog of one user open (admin only). */
 export const loader = defineHandler(async (c) => {
-  const user = requirePageUser(c, 'admin');
+  const user = requirePageUser(c, 'user.manage');
   const id = c.req.param('id') ?? '';
   const target = await findUser(user.organizationId, id);
   if (!target) {
@@ -41,7 +41,7 @@ export const head = defineHead(() => ({ title: 'ユーザー管理' }));
 
 export const actions = {
   save: defineHandler(async (c) => {
-    const user = requirePageUser(c, 'admin');
+    const user = requirePageUser(c, 'user.manage');
     const id = c.req.param('id') ?? '';
     const current = await findUser(user.organizationId, id);
     if (!current) {
@@ -75,7 +75,7 @@ export const actions = {
   }),
 
   resetPassword: defineHandler(async (c) => {
-    const user = requirePageUser(c, 'admin');
+    const user = requirePageUser(c, 'user.manage');
     const id = c.req.param('id') ?? '';
     const body = await readForm(c);
     const password = formString(body, 'new_password');

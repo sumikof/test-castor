@@ -1,7 +1,7 @@
 import { defineHandler } from 'void';
 import { createTestCaseInput, listTestCasesQuery } from '../../../../../../src/schemas/testcases';
 import { historyActor, requireApiActor, resolveProject } from '../../../../../../src/server/auth/guards';
-import { CAPABILITY_MIN_ROLE } from '../../../../../../src/server/auth/rbac';
+import { CAPABILITY_MIN_ROLE } from '../../../../../../src/domain/rbac';
 import { etagOf, toPageJson, toTestCaseJson, toTestCaseListItemJson } from '../../../../../../src/server/serializers';
 import { createTestCase, listTestCases } from '../../../../../../src/server/testcases';
 import { parseInput, parseJsonBody } from '../../../../../../src/server/validation';

@@ -21,7 +21,7 @@ export type Props = InferProps<typeof loader>;
 
 /** S-19 create: the S-18 list with the dialog open (admin only). */
 export const loader = defineHandler(async (c) => {
-  const user = requirePageUser(c, 'admin');
+  const user = requirePageUser(c, 'user.manage');
   const users = await listUsers(user.organizationId);
   return {
     users: users.map(toUserListItem),
@@ -33,7 +33,7 @@ export const head = defineHead(() => ({ title: 'ユーザー管理' }));
 
 export const actions = {
   create: defineHandler(async (c) => {
-    const user = requirePageUser(c, 'admin');
+    const user = requirePageUser(c, 'user.manage');
     const body = await readForm(c);
     const values: CreateValues = {
       email: formString(body, 'email').trim(),

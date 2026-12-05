@@ -2,7 +2,7 @@ import { defineHandler } from 'void';
 import { renderGherkin } from '../../../../../../../src/domain/gherkin';
 import { patchTestCaseInput } from '../../../../../../../src/schemas/testcases';
 import { historyActor, requireApiActor, resolveProject } from '../../../../../../../src/server/auth/guards';
-import { CAPABILITY_MIN_ROLE } from '../../../../../../../src/server/auth/rbac';
+import { CAPABILITY_MIN_ROLE } from '../../../../../../../src/domain/rbac';
 import { ApiError } from '../../../../../../../src/server/errors';
 import { etagOf, toTestCaseJson, versionFromIfMatch } from '../../../../../../../src/server/serializers';
 import { archiveTestCase, getTestCase, humanPatchOf, updateTestCase } from '../../../../../../../src/server/testcases';

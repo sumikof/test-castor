@@ -1,7 +1,7 @@
 import { defineHandler } from 'void';
 import { resetPasswordInput } from '../../../../../src/schemas/accounts';
 import { requireApiActor } from '../../../../../src/server/auth/guards';
-import { CAPABILITY_MIN_ROLE } from '../../../../../src/server/auth/rbac';
+import { CAPABILITY_MIN_ROLE } from '../../../../../src/domain/rbac';
 import { ApiError } from '../../../../../src/server/errors';
 import { resetUserPassword } from '../../../../../src/server/users';
 import { parseJsonBody } from '../../../../../src/server/validation';

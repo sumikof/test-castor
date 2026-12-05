@@ -391,7 +391,7 @@ function guardedApp() {
   });
   app.get('/api/v1/health', (c) => c.json({ status: 'ok' }));
   app.all('/admin', async (c) => {
-    const user = requirePageUser(cloud(c), 'admin');
+    const user = requirePageUser(cloud(c), 'user.manage');
     return c.text(user.id);
   });
   app.get('/projects/:pid', async (c) => {

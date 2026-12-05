@@ -22,7 +22,7 @@ export type Props = InferProps<typeof loader>;
 
 /** S-09 (editor and up). */
 export const loader = defineHandler(async (c) => {
-  const { project } = await requirePageProjectContext(c, 'editor');
+  const { project } = await requirePageProjectContext(c, 'testcase.write');
   return { project, values: form.get(c) ?? emptyFormValues() };
 });
 
@@ -30,7 +30,7 @@ export const head = defineHead(() => ({ title: 'テストケース作成' }));
 
 export const actions = {
   create: defineHandler(async (c) => {
-    const { user, project } = await requirePageProjectContext(c, 'editor');
+    const { user, project } = await requirePageProjectContext(c, 'testcase.write');
     const values = parseFormBody(await readForm(c));
     const errors = validateForm(values);
     if (Object.keys(errors).length > 0) {
