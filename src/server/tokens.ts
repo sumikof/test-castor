@@ -66,11 +66,25 @@ export async function authenticateToken(plaintext: string): Promise<TokenPrincip
 }
 
 /**
- * Best-effort `last_used_at` update, skipped while the stored value is less than a minute old.
- * Failures are logged and ignored: a usage timestamp must never fail the authenticated request.
+ * When this isolate last sent the `last_used_at` UPDATE of a token (C1-13). Inside the throttle window
+ * the UPDATE is not sent at all; the `WHERE` guard stays for the other isolates. Bounded: cleared when
+ * it outgrows MEMO_MAX_TOKENS (a token then costs one more guarded UPDATE).
+ */
+const lastTouchSent = new Map<string, number>();
+const MEMO_MAX_TOKENS = 1000;
+
+/**
+ * Best-effort `last_used_at` update, at most once a minute per token: skipped without a query while
+ * this isolate sent one less than a minute ago, and guarded in SQL against the value being less than a
+ * minute old (another isolate wrote it). Failures are logged and ignored: a usage timestamp must never
+ * fail the authenticated request.
  */
 export async function touchTokenLastUsed(tokenId: string): Promise<void> {
   const at = now();
+  const sent = lastTouchSent.get(tokenId);
+  if (sent !== undefined && at - sent < LAST_USED_THROTTLE_MS) {
+    return;
+  }
   try {
     await db
       .update(apiTokens)
@@ -81,6 +95,10 @@ export async function touchTokenLastUsed(tokenId: string): Promise<void> {
           or(isNull(apiTokens.lastUsedAt), lte(apiTokens.lastUsedAt, at - LAST_USED_THROTTLE_MS)),
         ),
       );
+    if (lastTouchSent.size >= MEMO_MAX_TOKENS) {
+      lastTouchSent.clear();
+    }
+    lastTouchSent.set(tokenId, at);
   } catch (error) {
     console.warn(JSON.stringify({ level: 'warn', event: 'token_last_used_update_failed', detail: String(error) }));
   }

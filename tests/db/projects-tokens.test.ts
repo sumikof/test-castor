@@ -121,4 +121,20 @@ describe('tokens', () => {
     await touchTokenLastUsed(row.id);
     expect(await lastUsed()).toBe(160_000);
   });
+
+  it('inside the window no UPDATE is sent at all (per-isolate memo)', async () => {
+    const pid = await insertProject(await insertOrganization());
+    const { row } = await issueToken(pid, 'ci');
+    const lastUsed = async () => (await db.select().from(apiTokens).where(eq(apiTokens.id, row.id)))[0]?.lastUsedAt;
+    setClock(() => 1_000_000);
+    await touchTokenLastUsed(row.id);
+    // An old stored value would pass the SQL guard; it stays because the request sends no UPDATE.
+    await db.update(apiTokens).set({ lastUsedAt: 1 }).where(eq(apiTokens.id, row.id));
+    setClock(() => 1_059_999);
+    await touchTokenLastUsed(row.id);
+    expect(await lastUsed()).toBe(1);
+    setClock(() => 1_060_000);
+    await touchTokenLastUsed(row.id);
+    expect(await lastUsed()).toBe(1_060_000);
+  });
 });
