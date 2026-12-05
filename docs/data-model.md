@@ -1,9 +1,10 @@
 # TMS データモデル リファレンス
 
 TMS Web Service の全エンティティ定義・関係・状態機械・設計上の不変条件を記述する。
+テーブル定義の正本は `db/schema.ts`（Drizzle、テーブル名は snake_case の複数形: `organizations`, `users`, `sessions`, `projects`, `test_cases`, `test_case_identities`, `test_case_observations`, `sync_sessions`, `sync_staging`, `sync_seen`, `api_tokens`, `test_case_history`）。本書の見出しはエンティティ名で書く。
 
 関連ドキュメント:
-- [architecture.md](./architecture.md) — レイヤ構成・ポータビリティ境界
+- [architecture.md](./architecture.md) — 構成・D1 の実装規約（G-01..G-05）
 - [api-reference.md](./api-reference.md) — REST API仕様（各エンティティの公開インターフェース）
 - [sync-protocol.md](./sync-protocol.md) — 衛星同期プロトコル（データ書き込みフロー）
 - [auth-security.md](./auth-security.md) — 認証・認可・テナント境界
@@ -21,13 +22,13 @@ Organization 1──N Project 1──N TestCase 1──N TestCaseObservation
         └──N User 1──N Session (UIログイン)
 ```
 
-MVPでは Organization を単一固定（1行seed）で運用するが、テナント境界はデータアクセス層に最初から通す。
+現在は Organization を 1 つだけ運用する（初期セットアップ `POST /api/v1/setup` で 1 行作成）が、テナント境界はデータアクセス層に最初から通す。
 
 ---
 
 ## Organization（テナント境界）
 
-MVPは固定の単一orgをseedして運用。マルチテナント化時にretrofit不要な設計。
+現在は単一 org で運用（初期セットアップで作成）。マルチテナント化時に retrofit 不要な設計。
 
 | 列 | 型 | 説明 |
 |---|---|---|
@@ -58,10 +59,10 @@ MVPは固定の単一orgをseedして運用。マルチテナント化時にretr
 
 - **形式:** PHC string（アルゴリズム識別子＋パラメータ＋per-userソルト＋ハッシュを内包）
   - 例: `$pbkdf2-sha256$i=600000$<salt>$<hash>`
-- **MVP既定:** WebCrypto PBKDF2-SHA256・イテレーション600,000（OWASP 2023基準）・16バイトCSPRNGソルト
-- **検証:** プレフィックスでアルゴリズムdispatch
-- **移行:** ログイン成功時に旧→新形式へ透過再ハッシュ（オンプレargon2へ無停止移行可）
-- **隔離:** `Auth` インターフェース裏に閉じ込める
+- **既定:** WebCrypto PBKDF2-SHA256・イテレーション600,000（OWASP 2023基準）・16バイトCSPRNGソルト
+- **検証:** PHC の識別子とパラメータを解析して検証（未知ユーザーでもダミー導出で時間を揃える）
+- **移行:** ログイン成功時、保存済みの反復回数が設定値（`PBKDF2_ITERATIONS`）より少なければ透過再ハッシュ
+- **実装:** `src/server/auth/password.ts`（[auth-security.md](./auth-security.md#パスワード保存)）
 
 ### ロール定義
 
@@ -75,11 +76,11 @@ MVPは固定の単一orgをseedして運用。マルチテナント化時にretr
 
 ## Session（UIセッションストア）
 
-KV依存を避けD1/SQLite上で共通管理（ポータビリティ維持）。Cookieには署名付きセッションIDのみ。
+D1 の `sessions` 表で管理する。Cookie には署名付きのセッション ID だけを載せる。
 
 | 列 | 型 | 説明 |
 |---|---|---|
-| id | TEXT | PK。Cookieに載る署名付きセッションID。ログイン成功時に必ず再発行（セッション固定攻撃対策） |
+| id | TEXT | PK。32 バイト乱数の base64url（生の ID。Cookie にはこれに鍵 ID と HMAC 署名を付けた `keyId.id.sig` を載せる）。ログイン成功時に必ず再発行（セッション固定攻撃対策） |
 | user_id | TEXT (FK → User) | ログインユーザ |
 | expires_at | INTEGER | 失効時刻。認証ミドルウェアが毎リクエスト `expires_at > now` を検証 |
 | created_at | INTEGER (epoch ms) | 発行時刻 |
@@ -87,11 +88,11 @@ KV依存を避けD1/SQLite上で共通管理（ポータビリティ維持）。
 ### セッション管理の不変条件
 
 - **Cookie属性:** `HttpOnly; Secure; SameSite=Lax; Path=/`
-- **署名鍵:** Secret管理（CF Secret／オンプレはsecret manager）。鍵IDをプレフィックスで埋め、無停止ローテーション対応
+- **署名鍵:** Worker secret `SESSION_SIGNING_KEYS`（`void secret put`）。鍵 ID をプレフィックスに埋め、無停止ローテーション対応。未設定・不正は fail-closed
 - **検証:** 「署名検証 → DB存在 → 未失効」の三段AND
-- **無効化:** パスワード変更／role変更時は当該userの全セッションを `DELETE FROM Session WHERE user_id=?` で無効化
-- **CSRF:** SameSite=Lax を一次防御に、状態変更メソッド（POST/PATCH/DELETE）にdouble-submit CSRFトークン必須
-- **読みスケール:** クラウドはD1 read replication（Sessions API）の採用を運用要件とする
+- **無効化:** 管理者のパスワードリセット・role 変更時は当該 user の全セッションを、本人のパスワード変更時は現在のセッション以外を、更新と同じ `db.batch` で削除
+- **CSRF:** SameSite=Lax を一次防御に、状態変更要求は Origin 検査（[auth-security.md](./auth-security.md#csrf-防御origin-検査)）
+- **読み取り:** Cookie・Bearer 付きの要求は D1 プライマリから読む（`setSession('first-primary')`。レプリカ遅延で失効済みセッションを受理しない）
 
 ---
 
@@ -307,6 +308,10 @@ CREATE UNIQUE INDEX uq_active_session
 
 chunk/commitの各リクエストで `expires_at` を「最終アクティビティ+10分」へ延長。正当に長い大規模commitが進行中の間は並走startに失効回収されず、衛星突然死時は最大10分でロック自動解放。
 
+### 保持期間
+
+毎時の定期メンテナンスが、観測の保持期間（`OBSERVATION_RETENTION_MS`）より古い committed / expired セッションを削除する。ただし (project, origin) ごとの最新 committed セッション、観測が参照するセッション、`sync_staging` / `sync_seen` が残るセッションは残す（[operations.md §4.1](./operations.md#41-定期メンテナンスcron)）。`test_case_identities.last_seen_sync_token` は値の比較にしか使わないので、セッションを残す理由にならない。
+
 ### 失効の執行モデル
 
 - **プライマリ:** 遅延評価。`start`/`chunk`/`commit`の各エントリで `now > expires_at` のactiveセッションをその場で `expired` に倒す
@@ -351,8 +356,8 @@ chunkは変化点のみ観測を記録するため（TestCaseObservationへは�
 - chunk受信時に、受信した全ref（変化点の有無を問わない）を `(sync_token, external_ref)` の一意制約でON CONFLICT DO NOTHINGしながらINSERTする
 - commit工程3／工程4はTestCaseObservationではなくSyncSeenを参照する（[sync-protocol.md](./sync-protocol.md#工程-3-last_seen-確定再出現un-stale)参照）
 - PKを持たず一意索引 `(sync_token, external_ref)` のみで冪等性を担保する（SyncStagingと同じ設計）
-- セッション寿命のみの一時データ。確定/失効後にパージ対象（`Storage.purgeSyncWorkdata` がSyncStagingと合わせて削除する）
-- 本ドキュメント・sync-protocol.mdのいずれにも元々記載がなかった実装専用テーブル（`src/storage/schema.ts` のコメントが正）。`countsSnapshot`（運用監視ログ）の対象11エンティティにも含めない
+- セッション寿命のみの一時データ。確定/失効後に定期メンテナンスが SyncStaging と合わせて削除する（`src/server/maintenance.ts`、[operations.md §4.1](./operations.md#41-定期メンテナンスcron)）
+- 実装専用テーブル（`db/schema.ts` のコメントが正）。`maintenance_run` ログの件数スナップショット（11 テーブル）には含めない
 
 ---
 
@@ -481,7 +486,7 @@ TestCaseは `status`（3値）と `ownership`（2値）の二軸＋直交フラ�
 - `machine→human` は不可逆。人間の最初の「値が実際に変化した人間所有列のPATCH」で遷移
 - 同値PATCH（no-op）では遷移しない
 - admin による re-adopt（machine への再採用）操作で誤操作を救済可能 `[※MVP後]`
-- re-adopt は admin 専用の救済操作。human → machine への逆遷移を許可する。usecase.md 上は明示的なフローとして定義されていないが、誤って human 化したテストケースを Discovery の自動管理下に戻すための非常手段として提供する `[※MVP後]`（MVP構築スペック「対象外」区分・D-12。本MVPには実装しない）
+- re-adopt は admin 専用の救済操作。human → machine への逆遷移を許可する。usecase.md 上は明示的なフローとして定義されていないが、誤って human 化したテストケースを Discovery の自動管理下に戻すための非常手段として提供する `[※MVP後]`（D-12 で対象外と決定。未実装）
 
 ### drift
 
@@ -522,7 +527,12 @@ TestCaseは `status`（3値）と `ownership`（2値）の二軸＋直交フラ�
 | TestCaseObservation | `(project_id, sync_token)` | セッション単位取得 |
 | TestCaseObservation | `(external_ref, origin, sync_token, fingerprint)` UNIQUE | 冪等INSERT |
 | SyncSession | `(project_id, origin) WHERE status='active'` PARTIAL UNIQUE | 一意性DB委譲 |
-| SyncSession | `(project_id, status, committed_at)` | `GET /sync/status`（D-01）のorigin別最新committedセッション取得 |
+| SyncSession | `(project_id, status, origin, committed_at)`（`ix_sync_project_origin_committed`） | `GET /sync/status`（D-01）と S-08 のorigin別最新committedセッション取得（再帰CTEでoriginごとに索引シーク） |
+| TestCase | `(project_id, created_at)` | 一覧の作成日順 |
+| TestCaseObservation | `(project_id, origin, external_ref, created_at)` | identity単位の観測履歴 |
+| Session | `(user_id)` | ユーザー単位のセッション無効化 |
+| User | `(organization_id, email)` UNIQUE | ログイン照合 |
+| TestCaseHistory | `(test_case_id, created_at)` | 変更履歴の時系列取得 |
 
 ### enum の二重防御
 
@@ -544,9 +554,9 @@ SQLiteにenum型は無いため：
 
 ### テナント境界
 
-- `Storage` インターフェースの全メソッドが orgScope を要求するシグネチャ
-- 全クエリをorgで絞り、越境をコンパイル時に防止
-- APIトークンはprojectスコープ、`:pid` のorg不一致は403
+- ガード（`requireApiActor` + `resolveProject` / `requirePageProject`）が解決した組織・プロジェクトで業務モジュールの全クエリを絞る
+- ユーザーが他組織のプロジェクトを指定すると 404（存在を隠す）
+- APIトークンはprojectスコープ、自プロジェクト以外の `:pid` は 403 `CROSS_TENANT`
 
 ### JSON列のフィルタ最適化
 
@@ -554,4 +564,4 @@ SQLiteにenum型は無いため：
 
 ### Zodスキーマを単一の真実の源
 
-Zodスキーマを正本とし、API入力検証・DBモデル・型を一元化（Drizzleと連携）。SQLite方言に閉じることで、D1⇔libSQL⇔better-sqlite3でスキーマ・SQLを共通化。
+API の入出力契約は `src/schemas/**` の Zod スキーマが正本、DB の型は `db/schema.ts`（Drizzle）が正本。DB は Cloudflare D1（SQLite 方言）だけを対象にする（ADR-0003）。

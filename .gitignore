@@ -1,9 +1,11 @@
 node_modules/
 dist/
+.void/
 .wrangler/
-public/htmx.min.js
-*.sqlite
-*.sqlite-*
+.cloudflare/
+.void-wrangler.jsonc
+*.tsbuildinfo
+.DS_Store
 
-# docker-compose のローカル秘密(コミットしない。雛形は .env.example)
+# Local env for `vite dev` and docker compose (never committed; keys are listed in env.ts)
 .env

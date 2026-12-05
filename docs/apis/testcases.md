@@ -127,7 +127,7 @@
 | parameters | array | no | パラメータ化テストのデータセット `[{name?, inputs, expected}]` |
 | status | enum | no | 既定 `draft`。`draft` / `approved` / `archived` |
 | confidence | number | no | 信頼度（0.0〜1.0） |
-| source_ref | object | no | 出所参照（file/line/commit等） |
+| source_ref | object | no | 出所参照（file/line/commit等）。JSON で 10 KiB（10,240 バイト）以内（SC-29） |
 | metadata | object | no | 任意メタデータ（タグ等） |
 
 ### リクエスト例
@@ -417,6 +417,17 @@ Feature: 正常な支払い処理
     Then 支払いが成功し残高が500円減少する
 ```
 
+- `Feature:` は `target` が空でなければ `target`、空なら `title`。`parameters` が 1 行以上あれば `Scenario Outline:` になり、末尾に `Examples:` 表
+  （列は `name`（いずれかの行にあれば）、`inputs` のキーの和集合（オブジェクトのとき。そうでなければ `inputs` の JSON 1 列）、`expected`）が付く。
+- 改行を含むステップは、2 行目以降の各行の先頭に 6 空白を付けて字下げする（SC-22）。例: `given` が `"line1\nline2"` のとき
+
+  ```gherkin
+      Given line1
+        line2
+  ```
+
+- 改行は `\n`、末尾に改行は付けない。ETag は付かない。S-13 画面の表示とコピー用テキストも同じ関数（`src/domain/gherkin.ts`）で作る。
+
 ---
 
 ## POST /api/v1/projects/:pid/testcases/:id/accept-fingerprint
@@ -703,7 +714,7 @@ canonical（現在のテスト仕様）と最新 committed 観測の構造化差
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
-| ids | string[] | yes | 対象テストケースの ID 配列（最大 100 件） |
+| ids | string[] | yes | 対象テストケースの ID 配列（最大 100 件、各 1〜64 文字。SC-29） |
 | action | enum | yes | `approve` / `archive` / `restore` |
 
 ### リクエスト例

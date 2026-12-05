@@ -10,6 +10,9 @@
 | 必要ロール | admin |
 | スペック | API定義済み |
 
+
+> **実装**: `pages/admin/users/index.*`。変更操作: なし。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## ワイヤーフレーム
@@ -43,10 +46,10 @@
 
 | 列名 | data-testid | 内容 | 備考 |
 |---|---|---|---|
-| 表示名 | `user-display-name` | `display_name` | — |
-| メール | `user-email` | `email` | — |
-| ロール | `user-role` | `role` のバッジ表示（admin/editor/viewer） | 色分けバッジ |
-| 最終ログイン | `user-last-login` | 最終ログイン日時 | `GET /api/v1/users` レスポンスの `last_login_at`(D-05。未ログインは null) |
+| 表示名 | `user-display-name-{id}` | `display_name` | — |
+| メール | `user-email-{id}` | `email` | — |
+| ロール | `user-role-{id}` | `role` のバッジ表示（admin/editor/viewer） | 色分けバッジ |
+| 最終ログイン | `user-last-login-{id}` | 最終ログイン日時 | `GET /api/v1/users` レスポンスの `last_login_at`(D-05。未ログインは null) |
 
 ### テーブル行
 

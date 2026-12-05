@@ -2,37 +2,44 @@
   "name": "tms-web-service",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24.22"
+  },
   "scripts": {
-    "dev": "wrangler dev",
+    "postinstall": "void prepare",
+    "dev": "vite dev",
+    "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test:unit": "vitest run --config vitest.config.ts",
-    "test:workers": "vitest run --config vitest.workers.config.ts",
-    "test": "npm run test:unit && npm run test:workers",
-    "db:generate": "drizzle-kit generate",
-    "start:node": "node --enable-source-maps --import ./src/entry/node-ts-loader.mjs src/entry/node.ts",
-    "maintenance:node": "node --enable-source-maps --import ./src/entry/node-ts-loader.mjs src/entry/maintenance-cli.ts",
-    "postinstall": "node -e \"require('fs').copyFileSync(require.resolve('htmx.org/dist/htmx.min.js'),'public/htmx.min.js')\""
+    "lint": "oxlint .",
+    "lint:unused": "knip",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "test:regression": "tests/regression/run.sh",
+    "check": "npm run lint && npm run lint:unused && npm run format:check && npm run typecheck && npm run test",
+    "preview:local": "scripts/preview-local.sh"
   },
   "dependencies": {
-    "hono": "^4.8.0",
-    "zod": "^4.0.0",
-    "drizzle-orm": "^0.44.0",
-    "@hono/zod-validator": "^0.7.0"
-  },
-  "optionalDependencies": {
-    "better-sqlite3": "^12.0.0",
-    "@libsql/client": "^0.15.0",
-    "@hono/node-server": "^1.15.0"
+    "@void/react": "1.13.1",
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.23",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "void": "1.13.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "typescript": "^5.8.0",
-    "vitest": "~3.2.0",
-    "@cloudflare/vitest-pool-workers": "^0.8.0",
-    "wrangler": "^4.0.0",
-    "@cloudflare/workers-types": "^4.20260601.0",
-    "drizzle-kit": "^0.31.0",
-    "@types/better-sqlite3": "^7.6.0",
-    "@types/node": "^22.0.0",
-    "htmx.org": "^2.0.0"
+    "@cloudflare/oxlint-config": "0.2.0",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "knip": "6.51.1",
+    "miniflare": "5.20261127.1-beta",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "tsrs": "7.1.0-beta.tsrs7",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   }
 }

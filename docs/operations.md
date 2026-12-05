@@ -1,255 +1,126 @@
-# テスト・パフォーマンス・運用ガイド
+# 運用ガイド（定期メンテナンス・D1・マイグレーション）
 
-TMS Web Service の開発時テスト方針、パフォーマンス特性、DB容量管理、スキーママイグレーション戦略をまとめる。
+本番運用で知っておくべきこと: 毎時の定期メンテナンス、D1 の容量と制約、スキーマ変更の進め方、性能特性、監視。
+デプロイとロールバックは [deployment.md](deployment.md)、テストの実行方法は [development.md](development.md)、構成は [architecture.md](architecture.md)。
 
-ポータビリティ境界の全体像は [architecture.md](./architecture.md)、インデックス設計の詳細は [data-model.md](./data-model.md) を参照。
+## 1. テスト方針（要約）
 
----
+- TDD を前提とする。ドメインロジック（`src/domain/**`）は純粋関数で単体テストする。
+- DB を使う業務モジュール（`src/server/**`）は、Miniflare の**実 D1** に全マイグレーションを適用した上でテストする（`tests/db/`、`vi.mock('void/db')`）。
+  D1 固有の制約（bind 上限、batch の原子性、OCC）は `tests/db/d1-patterns.test.ts` が実測で固定している。
+- 外部契約（API・画面）は `tests/regression/` のブラックボックススイートで判定する。
+- 詳細は [architecture.md §9](architecture.md#9-テスト戦略) と [development.md §4](development.md#4-品質チェックとテスト)。
 
-## 1. テスト方針
+## 2. 性能特性
 
-### 1.1. 基本原則
+TMS は I/O バウンドな CRUD アプリで、応答時間の大半は Worker → D1 プライマリの往復回数で決まる（アプリの CPU 時間は小さい）。
+資格情報付きの要求は D1 プライマリから読む（`setSession('first-primary')`）ため、**1 要求あたりの逐次クエリ数**が実質的な性能指標になる。
+実測値（ローカルの本番ビルド、要求ごとの D1 / DO 呼び出し数）は [quality/cycle-1-evaluation.md §2](quality/cycle-1-evaluation.md#2-measurements)。
 
-- **TDD前提**で開発する。
-- ドメイン層は純粋関数中心に設計し、`Storage` インターフェースをモックして単体テストする。
-- HTTP/DB に依存しないため、ドメインテストは高速かつ決定的に実行できる。
+### 2.1 大量同期
 
-### 1.2. テストランナー
+commit の工程 0〜7 はすべて `SYNC_COMMIT_WINDOW_LIMIT`（既定 500 行）のウィンドウで分割される（B-24 修正で工程 0〜2 もウィンドウ化）。
+処理が残っている間 commit は `202 {"status":"in_progress","more":true}` を返し、衛星は同じトークンで再送する。各ウィンドウは処理済みの行を除外する述語を持つので、
+再送・クラッシュ後の再開も同じ結果に収束する（[sync-protocol.md](sync-protocol.md#commit-8工程パイプライン)）。
+1 chunk は 500 件・本文 10 MiB まで（[auth-security.md](auth-security.md#リクエスト本文の上限)）。
 
-| 環境 | ランナー | 備考 |
-|---|---|---|
-| 全体 | **Vitest** | TypeScript ネイティブ対応 |
-| Workers統合テスト | `@cloudflare/vitest-pool-workers` | D1バインディング含む実環境テスト |
+## 3. 標準的な最適化
 
-Workers pool を使うことで、D1 を含めたエンドツーエンド統合テストをローカルで実行可能。
-
-### 1.3. Storage アダプタの契約テスト
-
-D1 / libSQL / better-sqlite3 の全アダプタ実装に**同一テストスイート**を通し、移植性を機械的に保証する。
-
-```typescript
-// 契約テストの構造（イメージ）
-describe.each(adapters)('Storage contract: %s', (createAdapter) => {
-  it('creates and retrieves a test case', async () => { /* ... */ });
-  it('UPDATE...LIMIT works correctly', async () => { /* ... */ });
-  it('DELETE...LIMIT works correctly', async () => { /* ... */ });
-  // ...全メソッドの振る舞い検証
-});
-```
-
-**`UPDATE...LIMIT` / `DELETE...LIMIT` の互換チェック:**
-
-- D1 はサポート済み（commit の冪等バッチ・パージで使用）。
-- 古い libSQL / SQLite ビルドでは `SQLITE_ENABLE_UPDATE_DELETE_LIMIT` が無効な場合があり、同一 SQL が動かない。
-- 契約テストにこの互換チェックを必ず含め、移植先で早期に検知する。
-
-**実装済みの方針（3アダプタ共通）:** 上記の互換性リスクを踏まえ、実装は素の `UPDATE ... LIMIT` / `DELETE ... LIMIT` 構文を一切使わず、全アダプタ共通で `WHERE rowid IN (SELECT rowid FROM ... WHERE <述語> LIMIT :n)` という移植可能なパターンに統一した（本プロジェクトが使う libSQL ビルドは `SQLITE_ENABLE_UPDATE_DELETE_LIMIT` が無効なため、素の `LIMIT` 付き UPDATE/DELETE はそのままでは動かない）。commit 工程3〜7・観測パージ・UIセッション削除・SyncStaging/SyncSeen パージのいずれもこの rowid サブクエリパターンで実装されている。
-
----
-
-## 2. パフォーマンス特性
-
-### 2.1. ワークロード分析
-
-TMS は典型的な CRUD アプリケーションであり、ワークロードは **I/O バウンド**。
-
-体感レスポンスの支配要因：
-
-| 要因 | 影響度 | 制御方法 |
-|---|---|---|
-| コールドスタート | 高 | Workers の軽量ランタイムで最小化 |
-| エッジ配置 | 高 | Workers の既定動作 |
-| DB I/O（D1 往復） | 高 | Smart Placement / インデックス設計 |
-| アプリ CPU 処理 | **数%以下** | 最適化の余地なし |
-
-### 2.2. 結論
-
-- アプリの CPU 処理は全体レイテンシの数%以下であり、**実装言語の変更による体感改善はほぼゼロ**。
-- Cloudflare Workers + TypeScript + Hono は、体感速度とオンプレ移植性を両立する最適解。
-- 追加最適化はすべてポータビリティ境界（アダプタ裏）に隔離する。
-
-### 2.3. 初回大量同期時の考慮（実装済みのwindowing範囲）
-
-[sync-protocol.md「Commit 8工程パイプライン」](./sync-protocol.md#commit-8工程パイプライン)の工程3（last_seen確定＋un-stale）〜工程7（Canonical Rollup）は `LIMIT` ウィンドウで分割され、`more:true` が返る間は同一トークンで commit を再送することで続きから処理できる（クラッシュ後の再送も安全に収束）。
-
-一方、工程0（同定採番）〜工程2（Identity生成）はこのウィンドウ分割の対象外で、1回の commit 呼び出しで対象の新規 `external_ref` を全件処理する（D1 の bind パラメータ上限に収まるようバッチINSERTに分割するのみで、複数回の commit 呼び出しに跨る再開の仕組みは持たない）。そのため、極めて大量の新規 `external_ref` を含む初回同期（例: 既存プロジェクトを初めて Discovery 等に接続する場合）は、1回の commit 呼び出しあたりのクエリ数がこの工程0〜2で膨らみうる。
-
-**運用上の推奨:** 初回の大量取り込みは、chunk・sync session を複数回に分割して段階的に実施することを推奨する（1 sync session あたりの新規ケース数を抑える）。工程0〜2 自体への `LIMIT` ウィンドウ導入は MVP では未実装（post-MVP 検討事項）。
-
----
-
-## 3. 標準最適化（移植性非破壊）
-
-ポータビリティ境界を壊さず、全環境で有効な施策：
-
-| 施策 | 効果 |
+| 施策 | 内容 |
 |---|---|
-| インデックス設計 | クエリ性能。詳細は [data-model.md](./data-model.md) のインデックス一覧参照 |
-| SSR + HTMX | 最小ペイロード。クライアント JS を極限まで削減 |
-| エッジ配置 | ユーザ近傍での応答（Workers 既定動作） |
-
----
+| インデックス設計 | [data-model.md](data-model.md) と `db/schema.ts` の索引一覧 |
+| 集合指向の SQL | 同期 commit・パージ・一括操作は行ごとのループではなく集合指向の文 + `db.batch` |
+| per-isolate キャッシュ | セットアップ済みフラグ（`middleware/05.setup-redirect.ts`）と解析済み署名鍵（`src/server/config.ts`） |
+| API トークンの `last_used_at` | 1 分に 1 回までに間引いて更新し、同じ isolate 内では間引き期間中の UPDATE を送らない |
+| 同期状況の集計 | origin ごとの最新 committed セッションを `ix_sync_project_origin_committed` を使う再帰 CTE で引き（読む行数は origin 数に比例）、レビュー待ち件数 3 種は 1 クエリの `SUM` で数える |
+| エッジ配置 | Workers の既定動作 |
 
 ## 4. DB 容量・肥大化対策
 
-`TestCaseObservation` と `TestCaseHistory` は変化点・デルタ化しても長期的に増大する。SQLite は行 DELETE だけではファイルが縮まない。環境別に対処する。
+`test_case_observations` と `test_case_history` は長期的に増える。D1 は VACUUM を公開せずストレージを自前で管理するので、
+アプリ側の対策は**行の削除**だけ（旧オンプレ版の `PRAGMA auto_vacuum` / メンテナンス CLI は廃止。ADR-0009）。
 
-**`TestCaseHistory` のパージについて（実装済みの事実）:** MVP の `runMaintenance`（本ドキュメント §4.1〜4.3・[data-model.md「TestCaseHistory」](./data-model.md)参照）は `TestCaseObservation` のみをパージ対象とし、`TestCaseHistory` はパージ対象外（post-MVP 検討事項）。`TestCaseHistory` は追記専用（UPDATE/DELETE 禁止）の変更監査ログであり、パージを行うにはこの不変条件と両立する保持ポリシー（例: 何日／何件保持するか、監査要件との整合）を別途決定する必要があるため、MVP では意図的に対象から外している。
+### 4.1 定期メンテナンス（cron）
 
-### 4.1. 共通要件：定期パージ
+`crons/maintenance.ts`（`cron = '0 * * * *'`、毎時 0 分 UTC）が `src/server/maintenance.ts` の `runMaintenance()` を呼ぶ。手順は次の順で、1 回の実行が終わると
+結果を JSON 1 行（`"level":"info","msg":"maintenance_run"`）でログに出す。
 
-**保持ポリシー（MVP から設定）:**
+| 手順 | 対象 | 条件 | 1 回の上限 |
+|---|---|---|---|
+| 1. 観測パージ | `test_case_observations` | committed セッションの観測で `created_at < now − OBSERVATION_RETENTION_MS`（既定 90 日）。ただし `(test_case_id, origin)` ごとの最新 committed 観測は期間に関係なく残す | 500 行 × 100 回 |
+| 2. 失効同期セッションの sweep | `sync_sessions` | `status = 'active' AND expires_at <= now` → `expired`（正しさは start/chunk/commit の遅延評価が保証し、cron は表示整合と掃除の補助） | 1 文 |
+| 3. 放棄セッションの観測パージ | `test_case_observations` | commit されずに失効した（`status = 'expired'`）セッションの観測で、そのセッションの `expires_at < now − OBSERVATION_RETENTION_MS`。どの読み取りも committed セッション（または commit 中のセッション自身）で絞るため誰も読まない行。消えると手順 6 がセッションも削除できる（C2-01） | 500 行 × 100 回 |
+| 4. 失効 UI セッションの削除 | `sessions` | `expires_at <= now` | 500 行 × 50 回 |
+| 5. 同期作業データの削除 | `sync_staging`, `sync_seen` | committed / expired セッションの行 | 各 500 行 × 50 回 |
+| 6. 古い同期セッションの削除 | `sync_sessions` | committed は `committed_at`、expired は `expires_at` が `now − OBSERVATION_RETENTION_MS` より前。ただし (project, origin) ごとの最新 committed セッション、観測が参照するセッション、作業データが残るセッションは残す | 500 行 × 50 回 |
+| 7. 件数スナップショット | 11 テーブル | `COUNT(*)` を `table_counts` としてログに出す（容量監視用） | — |
 
-| 基準 | 既定値 | 備考 |
-|---|---|---|
-| 時間基準 | committed 観測 **90日** | MVP から適用 |
-| 件数基準（top-N 変化点） | 実測後に決定 | 時間基準と併用 |
+- どの削除も `WHERE rowid IN (SELECT rowid … LIMIT n)` で小分けにする（D1 は `DELETE … LIMIT` を拒否する。G-02）。上限に達した分は次の実行に持ち越す。
+- 観測パージの「最新は残す」判定は `ix_obs_tc_time` を使う相関 `EXISTS`（B-25 で ROW_NUMBER の全走査から変更）。削除側・残す側の両方に `status = 'committed'` を課す（未確定の観測を最新と誤認しない）。
+- `test_case_history` はパージしない（追記専用の監査ログ。保持方針は未決定）。
+- ローカルでの手動実行: dev サーバに `POST /__void/scheduled`（ヘッダ `x-void-dev-trigger: $(cat .void/dev-trigger-token)`）。本番での手動実行は [deployment.md §8](deployment.md#8-定期処理の手動実行)。
+- テスト: `tests/db/maintenance.test.ts`。
 
-**不変条件:**
+### 4.2 D1 固有の注意
 
-各 `(test_case_id, origin)` につき、直近の committed 観測を**最低1件は期間に関わらず必ず残す**（per-origin 強化）。これを破ると drift 判定・構造化 Diff の基準が消失する。
-
-**パージ実行の制約:**
-
-```sql
--- パージの削除述語（イメージ）
-DELETE FROM TestCaseObservation
-WHERE id IN (
-  SELECT o.id FROM TestCaseObservation o
-  JOIN SyncSession s ON o.sync_token = s.token
-  WHERE s.status = 'committed'           -- committed のみ対象
-    AND o.created_at < :threshold
-    AND o.id NOT IN (                     -- 最低1件保持
-      SELECT id FROM (
-        SELECT id, ROW_NUMBER() OVER (
-          PARTITION BY test_case_id, origin
-          ORDER BY created_at DESC
-        ) AS rn
-        FROM TestCaseObservation o2
-        JOIN SyncSession s2 ON o2.sync_token = s2.token
-        WHERE s2.status = 'committed'
-      ) WHERE rn = 1
-    )
-  LIMIT :batch_size                       -- 小バッチ
-);
-```
-
-- 上記の `rowid IN (SELECT rowid ... LIMIT :n)` パターン（§1.3「実装済みの方針」参照）で小バッチ反復して実行する。素の `DELETE...LIMIT N` 構文は使わない。
-- 1 Cron 実行あたりクエリ数 **1,000 未満**に抑え、複数実行に分割継続。
-- 30 秒タイムアウト・単一ライタ長時間占有を回避。
-- 削除・残置の両述語に **`status='committed'` フィルタ**を強制（未確定観測を survivor に誤認しない）。
-
-### 4.2. D1（クラウド）固有の対策
-
-| 項目 | 対応 |
+| 項目 | 内容 |
 |---|---|
-| VACUUM | **非対応**（D1 はストレージを自前管理。VACUUM を公開 PRAGMA に持たない） |
-| 物理リクラメーション | 行 DELETE または DB シャーディング |
-| 容量上限 | **1データベース 10GB のハード上限**（到達で全書き込み拒否＝即死） |
-| 監視 | Cron で容量を概算監視し、しきい値到達前に警告/shard 判断 |
-| シャード単位 | **project 別 / 時間レンジ別**（org 別ではない — 増加の真因は単一 project 内の時系列増加） |
-| パージ実行 | **Cloudflare Cron Triggers** の scheduled Worker |
+| VACUUM | 非対応（プラットフォームが管理） |
+| 容量上限 | 1 データベースあたりの上限があり、到達すると書き込みが拒否される。`maintenance_run` の `table_counts` と Cloudflare ダッシュボードで監視する |
+| 1 行の大きさ | 1 値 2 MB まで。入力側で `observed` 256 KiB、`parameters` 100 KiB、`metadata`・`source_ref` 10 KiB に制限している |
+| bind 変数 | 1 文 100 個まで（G-01） |
+| `UPDATE/DELETE … LIMIT` | 使えない（G-02）。Miniflare は受け付けるのでローカルテストでは検出できない |
+| トランザクション | 対話的トランザクション無し。原子性は `db.batch([...])` で得る |
+| 単一ライタ | chunk は追記のみ、commit は集合指向の文で書き込みを最小化 |
+| 読み取りレプリカ | 資格情報付き要求は `first-primary`。health と匿名ページは原則 DB を読まない。例外: `/`・`/login`・`/setup` の GET は、その isolate で組織の存在をまだ確認していない間だけ `organizations` を 1 行読む（`middleware/05.setup-redirect.ts`。存在が分かれば isolate 内でキャッシュ） |
+| Time Travel | `void db restore --bookmark/--timestamp` で過去の時点に戻せる（Free 7 日 / Paid 30 日）。[deployment.md §7](deployment.md#7-ロールバック) |
 
-### 4.3. オンプレ（libSQL / better-sqlite3）固有の対策
+## 5. 採用していない最適化
 
-| 項目 | 対応 |
-|---|---|
-| auto_vacuum | `PRAGMA auto_vacuum=INCREMENTAL`（**DB 初期化時・テーブル作成前**に設定） |
-| 実行タイミング | パージ後に `PRAGMA incremental_vacuum` でファイルサイズ回収 |
-| 設定場所 | アダプタの**接続初期化フック**（共通マイグレーションには書かない） |
-| パージ実行 | OS の cron / スケジューラから `Storage` のパージ操作を呼ぶ |
+Cache API / KV による読みキャッシュ、Smart Placement、Cloudflare Queues による書き込みの直列化はいずれも未使用。
+D1 の単一ライタが同期の書き込みでボトルネックになった場合の候補として残す。
 
-### 4.4. 設計の要約
+## 6. スキーマ・マイグレーション
 
-```
-定期パージ ─── 共通要件（Storage インターフェース）
-                │
-        ┌───────┴────────┐
-     D1アダプタ        オンプレアダプタ
-     └─ Cron Worker     └─ cron + incremental_vacuum
-```
-
-アプリ本体はパージ操作のインターフェースのみ知る。VACUUM はオンプレアダプタ専用の実装詳細。
-
----
-
-## 5. オプション最適化（CF 固有・アダプタ裏に隔離）
-
-MVPでは実装しない（設計上のフック確保のみ）。すべてポータビリティ境界の内側。
-
-| 施策 | 概要 | オンプレ代替 |
-|---|---|---|
-| Cache API / KV | 読みキャッシュ | インメモリ LRU / Redis |
-| Smart Placement | Worker を D1 近傍に自動配置 | N/A（ランタイム設定 `placement = { mode = "smart" }`。コードではない） |
-| Cloudflare Queues | 書き込み直列化キュー（衛星からの高頻度 Write をバッチ化） | 別キュー or 直接 Write |
-
-**Queues について:**
-
-D1（SQLite）は単一ライタのため、超高頻度バッチ Write は BusyTimeout を招き得る。将来、衛星と D1 の間に Queues を挟み Write をバッチ・直列化するアーキテクチャを採れるよう、取り込み経路を `Storage` / `Ingest` インターフェースの裏に閉じておく。
-
----
-
-## 6. スキーマ・マイグレーション戦略
-
-### 6.1. Single Source of Truth
+### 6.1 唯一の正本
 
 ```
-Drizzle Kit（スキーマ定義）
-    │
-    ├─▶ SQL マイグレーションファイル（3アダプタ共通）
-    │
-    ├─▶ 適用: wrangler d1 migrations apply   ← クラウド
-    └─▶ 適用: Drizzle migrator               ← オンプレ（better-sqlite3 / libSQL）
+db/schema.ts（Drizzle）── npx void db generate ──▶ db/migrations/NNNN_*.sql（+ meta/）
+                                                     ├─ ローカル: dev サーバ起動時に自動適用（_void_migrations 表）
+                                                     └─ 本番:     void deploy が適用（d1_migrations 表）
 ```
 
-- Drizzle Kit をスキーマ定義＋マイグレーション生成の唯一のソースとする。
-- 生成される SQL マイグレーションファイルは全アダプタ共通。
-- 適用ランナーのみ環境別に分ける。
+- スキーマを変えたら `npx void db generate` で SQL を生成し、`db/schema.ts` と一緒にコミットする。変更が無ければ "No schema changes" と表示される。
+- 既存のマイグレーション（0000–0002 は旧実装から内容不変で移したもの。以降は `void db generate` で追加）は編集しない。
+- `DROP INDEX` などの破壊的な文を含むマイグレーションは、先頭に `-- void:allow-destructive` が無いと dev サーバー・デプロイが適用を拒否する（例: `20261205050335_harsh_falcon.sql` の索引入れ替え）。`void deploy` は適用済みの履歴とファイルが食い違うと停止する。
+- `db/migrations/` にマイグレーション以外のファイル（シードなど）を置かない（デプロイが拒否する）。シードは `db/seed/`。
+- 本番の適用状況は `npx void db status`。ロールバックは Time Travel（[deployment.md §7](deployment.md#7-ロールバック)）か、打ち消すマイグレーションの追加。
 
-### 6.2. 環境固有 PRAGMA の隔離
+### 6.2 enum の扱い
 
-`PRAGMA auto_vacuum=INCREMENTAL` のように「テーブル作成前・空 DB 時に必須」の設定は、**共通マイグレーションに書かない**。
-
-```typescript
-// オンプレアダプタの接続初期化フック
-function initializeConnection(db: Database) {
-  db.exec('PRAGMA auto_vacuum = INCREMENTAL');
-  db.exec('PRAGMA journal_mode = WAL');
-  // D1 では何もしない（no-op）
-}
-```
-
-共通 SQL 資産を汚さず、各環境の前提条件を満たす。
-
-### 6.3. Enum の扱い
-
-SQLite には enum 型がないため、列の性質に応じて防御レベルを分ける。
+SQLite に enum 型は無いので、列の性質で防御を分ける。
 
 | 列の性質 | 例 | 防御 | 理由 |
 |---|---|---|---|
-| **安定列**（値が増えない） | `status`, `category`, `ownership`, `role`, `action` | CHECK 制約 + Zod | 二重防御で整合性保証 |
-| **流動列**（将来値が増える） | `origin`, メタ分類 | Zod のみ | ALTER 頻度を抑制 |
+| 安定列（値が増えない） | `status`, `category`, `ownership`, `role`, `action` | CHECK 制約 + Zod | 二重防御 |
+| 流動列（値が増える） | `origin`, `created_origin`, メタ分類 | Zod のみ | ALTER の頻度を抑える |
+
+### 6.3 生成列への昇格
+
+`metadata` / `parameters` 内のよく使うフィルタ条件（例: タグ）は、必要になったら SQLite の生成列 + 索引に昇格できる（D1 で利用可能、Drizzle で定義）。
 
 ```sql
--- 安定列: CHECK制約の例
-CREATE TABLE TestCase (
-  ...
-  status TEXT NOT NULL CHECK(status IN ('draft', 'approved', 'archived')),
-  ownership TEXT NOT NULL CHECK(ownership IN ('machine', 'human')),
-  ...
-);
-```
-
-### 6.4. 生成列の後付け昇格
-
-`metadata` / `parameters` 内のホットなフィルタ条件（例: `tags`）は、SQLite Generated Column + 索引へ昇格可能。
-
-```sql
--- 後付けマイグレーション例
-ALTER TABLE TestCase ADD COLUMN tags_generated TEXT
+ALTER TABLE test_cases ADD COLUMN tags_generated TEXT
   GENERATED ALWAYS AS (json_extract(metadata, '$.tags')) VIRTUAL;
-CREATE INDEX idx_testcase_tags ON TestCase(project_id, tags_generated);
+CREATE INDEX ix_tc_tags ON test_cases(project_id, tags_generated);
 ```
 
-- D1 ネイティブ機能として運用中 DB に適用可能。
-- フルテーブルスキャンを回避し、JSON 列のフィルタ性能を改善。
+## 7. 監視
+
+| 何を | どこで |
+|---|---|
+| アプリログ（JSON 1 行。`msg` がイベント名、`request_id` が `cf-ray`: `maintenance_run`、`auth_failure`、`api_unhandled_error`、`page_unhandled_error`、`rate_limiter_unavailable`、`token_last_used_update_failed`） | `npx void project logs`（ライブ tail）/ Workers Logs |
+| 要求ごとのステータス・時間 | `npx void project requests` |
+| 生存確認 | `GET /api/v1/health`（認証・DB・署名鍵に依存しない） |
+| 容量 | `maintenance_run.table_counts`、Cloudflare ダッシュボードの D1 |
+| レート制限の DO 障害 | `rate_limiter_unavailable`（fail-open で要求は通っている） |

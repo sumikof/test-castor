@@ -1,8 +1,8 @@
 // structuredDiff と cursor(encode/decode)のテスト。
 // apis/testcases.md「GET /testcases/:id/diff」、api-reference.md「カーソルベースページング」を正本とする。
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { decodeCursor, encodeCursor } from '../../src/domain/cursor';
 import { structuredDiff } from '../../src/domain/diff';
-import { encodeCursor, decodeCursor } from '../../src/domain/cursor';
 
 describe('structuredDiff', () => {
   const base = { given: 'g1', when: 'w1', then: 't1', parameters: null };
@@ -38,11 +38,17 @@ describe('structuredDiff', () => {
   it('parameters の配列要素順序が異なれば差分あり(順序も比較対象)', () => {
     const canonical = {
       ...base,
-      parameters: [{ inputs: { a: 1 }, expected: 'x' }, { inputs: { a: 2 }, expected: 'y' }],
+      parameters: [
+        { inputs: { a: 1 }, expected: 'x' },
+        { inputs: { a: 2 }, expected: 'y' },
+      ],
     };
     const observed = {
       ...base,
-      parameters: [{ inputs: { a: 2 }, expected: 'y' }, { inputs: { a: 1 }, expected: 'x' }],
+      parameters: [
+        { inputs: { a: 2 }, expected: 'y' },
+        { inputs: { a: 1 }, expected: 'x' },
+      ],
     };
     expect(structuredDiff(canonical, observed).parameters).toBeDefined();
   });
@@ -54,7 +60,10 @@ describe('structuredDiff', () => {
   it('parameters が片方だけ null なら差分あり', () => {
     const canonical = { ...base, parameters: null };
     const observed = { ...base, parameters: [{ inputs: {}, expected: 'x' }] };
-    expect(structuredDiff(canonical, observed).parameters).toEqual({ before: null, after: [{ inputs: {}, expected: 'x' }] });
+    expect(structuredDiff(canonical, observed).parameters).toEqual({
+      before: null,
+      after: [{ inputs: {}, expected: 'x' }],
+    });
   });
 
   it('parameters オブジェクトのキー順序違いは差分なし(JSON 値等価はキー順序を無視)', () => {
@@ -66,7 +75,7 @@ describe('structuredDiff', () => {
 
 describe('cursor: encodeCursor/decodeCursor', () => {
   it('encode → decode で往復し元の値に戻る', () => {
-    const original = { createdAt: 1719388800000, id: 'uuid-123' };
+    const original = { createdAt: 1_719_388_800_000, id: 'uuid-123' };
     expect(decodeCursor(encodeCursor(original))).toEqual(original);
   });
 
@@ -84,22 +93,33 @@ describe('cursor: encodeCursor/decodeCursor', () => {
   });
 
   it('base64 としては妥当だが JSON として不正な内容は null を返す(先頭からのフォールバック)', () => {
-    const notJson = btoa('this is not json').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const notJson = btoa('this is not json').replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
     expect(decodeCursor(notJson)).toBeNull();
   });
 
   it('base64+JSON としては妥当だが期待する形と異なる(createdAt欠落)場合は null を返す', () => {
-    const wrongShape = btoa(JSON.stringify({ id: 'only-id' })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const wrongShape = btoa(JSON.stringify({ id: 'only-id' }))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
     expect(decodeCursor(wrongShape)).toBeNull();
   });
 
   it('createdAt が数値でない場合は null を返す', () => {
     const wrongType = btoa(JSON.stringify({ created_at: 'not-a-number', id: 'x' }))
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
     expect(decodeCursor(wrongType)).toBeNull();
   });
 
   it('空文字列は null を返す', () => {
     expect(decodeCursor('')).toBeNull();
+  });
+
+  it('旧実装の next_cursor 形式(base64url of {"created_at","id"})と互換(AC-066)', () => {
+    const legacy = 'eyJjcmVhdGVkX2F0IjoxNzE5Mzg4ODAwMDAwLCJpZCI6InV1aWQtMTIzIn0';
+    expect(decodeCursor(legacy)).toEqual({ createdAt: 1_719_388_800_000, id: 'uuid-123' });
+    expect(encodeCursor({ createdAt: 1_719_388_800_000, id: 'uuid-123' })).toBe(legacy);
   });
 });

@@ -1,22 +1,25 @@
 # 認証・認可・セキュリティ
 
-TMS Web Service の認証・認可・テナント境界・流量制御の実装仕様。
+TMS の認証・認可・テナント境界・CSRF・流量制御・本文上限・セキュリティヘッダの実装仕様。
+判断の理由は [ADR-0005](adr/0005-keep-custom-auth.md)（自前認証）、[ADR-0006](adr/0006-csrf-origin-checks.md)（Origin 検査）、
+[ADR-0008](adr/0008-rate-limiting-durable-state.md)（レート制限）。セキュリティ評価と修正の記録は [quality/security-assessment.md](quality/security-assessment.md)。
 
-関連ドキュメント:
-- [データモデル](data-model.md) — User / Session / ApiToken エンティティ定義
-- [API リファレンス](api-reference.md) — エンドポイント一覧・共通仕様
-- [アーキテクチャ](architecture.md) — ポータビリティ境界の全体像
+関連: [data-model.md](data-model.md)（User / Session / ApiToken）、[api-reference.md](api-reference.md)、[architecture.md](architecture.md)。
 
 ---
 
 ## 認証方式
 
-TMS は2つの独立した認証方式を持つ。それぞれの到達可能範囲は完全に分離される。
+2 つの独立した方式を持ち、到達できる範囲は分離される。
 
 | 方式 | 主体 | 用途 | スコープ |
 |---|---|---|---|
-| セッション Cookie | UI ユーザー | ブラウザ操作 | Organization（role 付き） |
-| Bearer トークン | 衛星サービス | 同期 API | Project（role なし） |
+| セッション Cookie | UI ユーザー | ブラウザ操作（ページ）と Cookie 認証の API 呼び出し | Organization（role 付き） |
+| Bearer トークン | 衛星サービス | 同期 API と参照系 API | Project（role なし） |
+
+`Authorization` のスキームが `Bearer` の要求は**トークンだけで認証**し、Cookie は一切見ない。解析できない形（`Bearer<TAB>x`、`Bearer` だけ等）は
+Cookie にフォールバックせず 401 `invalid token`（SEC-01）。Bearer の解析は `src/server/auth/bearer.ts`（`bearerTokenOf` / `presentsBearer`）だけで行い、
+Origin 検査の免除・セッション解決・API ガードが同じ関数を使う。
 
 ---
 
@@ -24,224 +27,184 @@ TMS は2つの独立した認証方式を持つ。それぞれの到達可能範
 
 ### パスワード保存
 
-PHC string 形式で保存する。アルゴリズム識別子・パラメータ・ソルト・ハッシュを1文字列に内包する。
+PHC 文字列で保存する（旧実装とバイト互換。`src/server/auth/password.ts`）。
 
 ```
-$pbkdf2-sha256$i=600000$<16-byte-CSPRNG-salt-base64>$<hash-base64>
+$pbkdf2-sha256$i=600000$<16 バイトのソルト base64>$<32 バイトの導出鍵 base64>
 ```
 
-- **既定アルゴリズム:** WebCrypto PBKDF2-SHA256
-- **イテレーション:** 600,000（OWASP 2023 基準）
-- **ソルト:** 16 バイト CSPRNG（per-user）
-- **透過再ハッシュ:** ログイン成功時にプレフィックスでアルゴリズム判定し、旧形式なら新形式で再ハッシュして保存。argon2 への無停止移行を可能にする。
-- **実装場所:** `Auth` インターフェース裏に隔離
+- WebCrypto PBKDF2-HMAC-SHA256、反復回数は `PBKDF2_ITERATIONS`（既定 600,000）、ソルトはユーザーごとに 16 バイトの CSPRNG。
+- **透過再ハッシュ**: ログイン成功時、保存済みハッシュの反復回数が設定値より少なければ新しい設定で再ハッシュして保存する。
+- 検証は常に 1 回分の導出を行う（存在しないユーザー・壊れたハッシュでもダミー導出）。応答時間からメールの存在を推測させない。
 
 ### パスワードポリシー
 
-- **長さ:** 最小 8 文字・最大 128 文字
-- **複雑性要件:** なし（NIST SP 800-63B 準拠。総当たり耐性はレートリミット + PBKDF2 600,000 回反復で担保する）
-- **実装:** 共有 Zod スキーマ（`src/schemas/limits.ts` の `passwordSchema`）で一元定義し、S-01（初期セットアップ）・S-19（ユーザー作成・編集）・S-20（プロフィール・パスワード変更）・対応する全 API で同一検証を行う
+- 長さ 8〜128 文字。複雑性要件なし（NIST SP 800-63B。総当たり耐性はレート制限と PBKDF2 で担保）。
+- `src/schemas/limits.ts` の `passwordSchema`（上限値は `src/schemas/limit-values.ts` の `LIMITS`）で一元定義し、S-01・S-19・S-20 と対応する全 API で同じ検証を行う。
+  `current_password` も 1〜128 文字（SC-29）。
 
-### セッション管理
+### セッション
 
-セッションは D1/SQLite 上の `Session` テーブルで管理する（KV 依存を排除しポータビリティ維持）。Cookie には署名付きセッション ID のみを載せる。
+- `sessions` 表（`id` = 32 バイト乱数の base64url、`user_id`、`expires_at`、`created_at`）。Cookie には署名付きのセッション ID だけを載せる。
+- Cookie: `session=<keyId>.<sessionId>.<base64url(HMAC-SHA256(secret, sessionId))>`、属性 `HttpOnly; Secure; SameSite=Lax; Path=/`、Max-Age なし（旧実装と互換）。
+- 有効期限は `SESSION_TTL_MS`（既定 7 日）の**固定期間**。操作による延長はしない。
+- 検証は 3 段: 署名検証 → DB に行がある → `expires_at > now`。期限切れの行はその場で削除し、API では 401 `session expired`、ページでは `/login?flash=session_expired` へ。
+  `middleware/04.session.ts` が要求ごとに 1 回だけ解決する。資格情報付き要求は D1 プライマリから読む（レプリカ遅延で失効済みセッションを受理しない）。
+- ログイン成功時は必ず新しいセッション ID を発行する（セッション固定対策）。ログアウトはセッション行を削除する。
+- パスワード変更（本人）は現在のセッション以外を削除、管理者によるパスワードリセットと role 変更は対象ユーザーの全セッションを削除する（更新と同じ `db.batch` 内）。
 
-**有効期限（スペック D-14）:** 7 日固定（`604800000` ms）。スライディング延長は行わない（1回発行されたセッションは、途中の操作有無に関わらず7日で必ず失効する）。環境変数 `SESSION_TTL_MS` で変更可能（既定値は上記7日）。
+### 署名鍵（fail-closed）
 
-**Cookie 属性（必須）:**
+- `SESSION_SIGNING_KEYS` = JSON `{"<keyId>":"<secret>"}`、`SESSION_ACTIVE_KEY_ID` = 新規署名に使う鍵 ID。本番では Worker secret（`void secret put`）。
+- 規則（`src/server/config.ts` の `parseSigningKeys`）: JSON オブジェクトで 1 つ以上の鍵、各 secret は空でない文字列で **UTF-8 で 32 バイト以上**（SEC-07）、
+  鍵 ID は数字だけ不可（整数様のキーは宣言順でなく数値順に列挙されるため）、`SESSION_ACTIVE_KEY_ID` は存在する鍵 ID、鍵が 2 つ以上なら `SESSION_ACTIVE_KEY_ID` 必須。
+  鍵 ID は `Map` で引くので `__proto__` 等がプロトタイプのメンバーに解決されることはない。
+- **未設定・不正なら fail-closed**: セッション Cookie を署名・検証する処理（ログイン、Cookie 付きの全要求）が `ConfigError` → 500（API は `INTERNAL` 封筒）。
+  開発用のフォールバック鍵は存在しない。`GET /api/v1/health`・cron・Bearer トークンの API は鍵なしでも動く。
+- `env.ts` では optional 宣言（Void 1.13 の dev の不具合回避）なので `void deploy` は未設定を検出しない。[deployment.md §3](deployment.md#3-secret必須) のチェックリストで確認する。
+- ローテーション: 新しい鍵を追加して `SESSION_ACTIVE_KEY_ID` を切り替える。旧鍵は既存 Cookie の検証用に、セッション期限が過ぎるまで残す。
+- 解析結果は isolate 内でキャッシュし、値が変わったら再解析する。
 
-```
-HttpOnly; Secure; SameSite=Lax; Path=/
-```
+---
 
-**署名鍵:**
-- Secret 管理（CF Secret / オンプレは secret manager）。環境変数 `SESSION_SIGNING_KEYS`（JSON `{"<keyId>":"<secret>"}` 形式）で読み込む
-- 鍵 ID をプレフィックスに埋め込み、新鍵発行・旧鍵検証の猶予期間で無停止ローテーション
-- **運用規約:** 新規署名に使う鍵は環境変数 `SESSION_ACTIVE_KEY_ID` で明示指定する。`SESSION_SIGNING_KEYS` に鍵が1個しかない場合は省略可（その鍵が自動的に active になる）が、**複数鍵を設定する場合は `SESSION_ACTIVE_KEY_ID` の設定が必須**（未設定はどの鍵を新規署名に使うべきか曖昧なため起動時エラーとする）。鍵 ID に数字のみの文字列（例: `"1"`, `"2"`）は使用できない（JS のオブジェクトが整数様キーを宣言順ではなく数値昇順で列挙する仕様により、鍵ローテーション時に意図しない鍵が選ばれる footgun を防ぐため）
+## CSRF 防御（Origin 検査）
 
-**検証フロー（三段 AND）:**
+二重送信トークン方式は廃止した（ADR-0006）。`csrf` Cookie も `_csrf` フィールドも発行しない。
 
-```
-署名検証 → DB 存在確認 → expires_at > now
-```
+| 対象 | 仕組み | 拒否 |
+|---|---|---|
+| ページアクション（`pages/**` への POST 等） | Void 標準の Origin 検査 | 403 |
+| `/api/*` の POST/PUT/PATCH/DELETE で Bearer を伴わないもの（Cookie 認証と、未認証の `POST /api/v1/auth/login`・`/api/v1/setup` = ログイン CSRF 対策を含む） | `middleware/03.api-origin.ts`: `Origin` が自オリジンと不一致（`null` を含む）、または `Sec-Fetch-Site` が `same-origin` / `none` 以外 | 403 `FORBIDDEN`（`cross-origin request rejected`）、副作用なし |
+| Bearer トークンの要求 | 対象外（Cookie を使わないため） | — |
 
-すべて通過しなければ 401。超過セッションは行削除。
-
-**不変条件:**
-- ログイン成功時にセッション ID を必ず再発行する（セッション固定攻撃対策）
-- ログアウト API で Session 行を削除する
-- パスワード変更・role 変更時は当該 user の全セッションを無効化する（`DELETE FROM Session WHERE user_id = ?`）
-
-### CSRF 防御
-
-方式はスペック D-09: HttpOnly Cookie + サーバー埋込型 double-submit。
-
-- **一次防御:** `SameSite=Lax`
-- **二次防御:** 状態変更メソッド（POST / PATCH / DELETE / **PUT**）に double-submit CSRF トークンを必須とする（PUT は現状ルート未定義だが、将来の追加に備えた防御として実装済み）
-- セッション発行時に 32 バイトランダムの CSRF トークンを `HttpOnly; Secure; SameSite=Lax` Cookie で配布する
-- SSR が全フォームの hidden input と `<body hx-headers='{"X-CSRF-Token": ...}'>` に同一値を埋め込む。HTMX はこの `hx-headers` で CSRF トークンを全変更リクエストに自動付与する
-- ミドルウェアが上記4メソッドで Cookie 値と送信値の一致を検証する。不一致は 403 `FORBIDDEN`
-- Bearer トークン認証のリクエスト（衛星）は Cookie を使わないため CSRF 検証対象外
-- **不変条件:** GET は副作用なし（CSRF 対策不要を前提とする）
+- `Origin` も `Sec-Fetch-Site` も無い要求（curl、衛星、サーバ間）はブラウザ起点の CSRF ではないので許可する。
+- 旧クライアントが送る `X-CSRF-Token` ヘッダは**無視**する（送っても害はない）。
+- 全 Content-Type を対象にする（`hono/csrf` はフォーム系 Content-Type しか見ないため使わない）。
+- 一次防御として Cookie は `SameSite=Lax`。GET は副作用を持たない（ページのローダも副作用なし）。
 
 ---
 
 ## API トークン認証（衛星サービス用）
 
-### トークン生成
-
-| 項目 | 仕様 |
+| 項目 | 仕様（`src/server/auth/api-token.ts`, `src/server/tokens.ts`） |
 |---|---|
-| エントロピー | `crypto.getRandomValues` で 32 バイト以上 |
-| エンコード | base64url |
-| プレフィックス | 識別子付き（例: `tms_...`） |
-| 検証 | Zod で長さ下限を検証し「高エントロピー前提」を契約化 |
+| 形式 | `tms_<base64url(32 バイト乱数)>` |
+| 保存 | ソルトなしの SHA-256（小文字 hex）を `api_tokens.token_hash`（一意索引）に保存。平文は保存しない |
+| 照合 | `WHERE token_hash = ? AND revoked_at IS NULL`。一致しなければ 401 `invalid token`（失効済みも存在しないものと同じ扱い） |
+| 失効 | ソフト失効（`revoked_at` を記録）。`DELETE /api/v1/projects/:pid/tokens/:id`（冪等） |
+| `last_used_at` | 認証成功時に更新。1 分に 1 回までに間引く（best-effort）。同じ isolate 内では直近の更新から 60 秒以内なら UPDATE 自体を送らない。別 isolate からの重複は SQL の条件で防ぐ |
+| 平文の扱い | 発行応答（API: 201、画面 S-17: 200 + `Cache-Control: no-store`）で 1 回だけ返す。ログ・履歴・エラーに含めない。履歴の actor は `token:<id>` |
 
-### トークン保存・照合
+ライフサイクル API（admin のみ）: 発行 `POST /api/v1/projects/:pid/tokens`、一覧 `GET …/tokens`（id / name / created_at / revoked_at / last_used_at）、
+失効 `DELETE …/tokens/:id`。詳細は [apis/tokens.md](apis/tokens.md)。
 
-- **保存形式:** 決定的 SHA-256（salt なし）
-- **照合:** `token_hash` 列にインデックス → Bearer 受信時に完全一致で O(1) シーク
-- **安全性の根拠:** 32 バイト以上の CSPRNG による高エントロピートークン前提
+---
 
-### 失効
+## 認可
 
-ソフト失効（`revoked_at` を打つ）。失効は記録列ではなく認証述語に内包する:
+### ガード
 
-```sql
-SELECT ... WHERE token_hash = ? AND revoked_at IS NULL
-```
-
-ヒットしなければ 401。失効済みトークンは「存在しない」として弾かれる。
-
-### 平文の隔離
-
-- 発行レスポンスに `Cache-Control: no-store`
-- 平文はログ・`TestCaseHistory`・監査・エラーボディに一切含めない
-- 記録は `token:<id>` 形式のみ
-
-### ライフサイクル API（admin 限定）
-
-| 操作 | エンドポイント | 備考 |
+| 層 | 関数（`src/server/auth/guards.ts`） | 失敗時 |
 |---|---|---|
-| 発行 | `POST /api/v1/projects/:pid/tokens` | レスポンス body で平文を1回だけ返す。以後取得不可 |
-| 一覧 | `GET /api/v1/projects/:pid/tokens` | id / name / created_at / revoked_at / last_used_at のみ |
-| 失効 | `DELETE /api/v1/projects/:pid/tokens/:id` | `revoked_at` を打つソフト失効 |
+| API | `requireApiActor(c, { auth: ['session' \| 'token'], role })` | Bearer 不正 → 401 `invalid token`、トークン不可のルートにトークン → 403、未ログイン → 401、role 不足 → 403 `insufficient role` |
+| API | `resolveProject(actor, pid)` | ユーザー: 他組織・存在しない → 404 `NOT_FOUND`（存在を隠す）。トークン: 自分のプロジェクト以外 → 403 `CROSS_TENANT` |
+| ページ | `requirePageUser(c, capability?)` | 未ログイン → 302 `/login?flash=session_expired`。権限不足 → ローダは 403 ページ、アクションは同パスの GET へ 303（architecture §8.6） |
+| ページ | `requirePageProject(user, pid)` | 他組織・存在しない → 404 ページ |
 
-### last_used_at 更新
+各 API ルートはハンドラの先頭でガードを明示的に呼ぶ（ルートごとの認証要件がファイルを見れば分かる）。
 
-- best-effort・非ブロッキング（更新失敗で認証を落とさない）
-- 間引き更新（前回更新から閾値（例: 1分）経過時のみ）で D1 単一ライタ負荷を回避
+### ロールと能力（`src/domain/rbac.ts` の `CAPABILITY_MIN_ROLE`）
+
+| 能力 | 最低 role | 主な操作 |
+|---|---|---|
+| `project.read` | viewer | プロジェクト一覧 |
+| `project.write` | admin | プロジェクト作成・更新 |
+| `testcase.read` | viewer | テストケースの一覧・詳細・履歴・Gherkin・diff・identities・observations |
+| `testcase.write` | editor | テストケースの作成・編集・状態変更・アーカイブ・一括操作・fingerprint 採用 |
+| `sync.status` | viewer | 同期サマリー |
+| `token.manage` | admin | API トークンの発行・一覧・失効 |
+| `user.manage` | admin | ユーザー管理 |
+
+role は `viewer < editor < admin` の順序。トークンには role が無く、ルートがトークンを受け付けるかどうか（`auth` に `'token'` を含むか）だけで決まる。
+
+### 到達面の分離
+
+| 主体 | 到達できる | 禁止 |
+|---|---|---|
+| 衛星トークン | `POST …/sync/start|chunk|commit`、自プロジェクトの参照系 GET（テストケース・履歴・diff・identities・observations・sync/status） | テストケースの変更・トークン管理・プロジェクト / ユーザー管理（403）、他プロジェクト（403 `CROSS_TENANT`） |
+| UI ユーザー | role に応じた操作 | 他組織（404）、role 超過（403） |
+
+### テナント境界
+
+- 組織（`organizations`）が第一級のテナント境界。プロジェクトは必ず組織に属し、API・ページの全リソースは `/projects/:pid/...` の下にある（フラットな ID パスは無い）。
+- 業務モジュールの関数は、ガードが解決した `project.id` / `organizationId` を引数に取り、クエリを必ずそれで絞る。
+- 組織に依存しない処理は意図的に限定している: ログイン時の email 検索（組織横断。単一組織前提、B-03）、セッション・トークンの解決、セットアップ、定期メンテナンス。
+- 現在の運用は単一組織（`POST /api/v1/setup` は一度きり）。
 
 ---
 
-## テナント境界
+## 流量制御（レート制限）
 
-マルチテナントの論理境界を最初から全データアクセスに通す。
+全 isolate で共有する Durable Object（`durable-objects/rate-limiter.ts`、binding `RATE_LIMITER`）のキーごとの固定ウィンドウカウンタ（`src/server/rate-limit.ts`）。
 
-### 構造的保証
-
-1. `Organization` を第一級エンティティとし、`Project.organization_id` を必須 FK にする
-2. `Storage` インターフェースの大多数のメソッドが `orgScope` を必須引数とする — 越境クエリをコンパイル時に防止。以下の 16 メソッドは意図的な例外（実装済み。この一覧が正本 — 追加する場合はここと `src/storage/interface.ts` の注記を必ず更新する）:
-   - **認証解決系**（org がまだ判明していない時点で呼ばれる。以後の処理は必ず scope 付きメソッドを経由する）: `findUserForLogin`（ログイン時の email 検索）・`getUserById`（セッション→ユーザー解決。authn ミドルウェア専用、API ハンドラでの直接使用は禁止）
-   - **セッションストア系**（authn 基盤。セッション ID / ユーザー ID がキーで、identity 確立前後の境界で動く）: `createSession`・`getSession`・`deleteSession`・`deleteUserSessions`（呼出元は事前に対象ユーザーの org を検証する）
-   - **API トークン認証系**（トークンハッシュ→行解決の authn 経路。org/project の執行は解決後に `resolveProject` が担う）: `findApiTokenByHash`・`touchTokenLastUsed`（best-effort の最終使用時刻更新）
-   - **セットアップ系**（テナント成立前のブートストラップ）: `countOrganizations`・`setupOrganization`
-   - **メンテナンス系**（project 横断・システム全体の運用操作であり、特定 org の業務データ操作ではないため。CF の scheduled Cron と、オンプレの `maintenance-cli` の両方から共通実装を呼ぶ）: `purgeObservations`（観測パージ）・`sweepExpiredSyncSessions`（失効セッション sweep）・`deleteExpiredUiSessions`（UI セッションパージ）・`purgeSyncWorkdata`（同期作業データパージ）・`countsSnapshot`（容量監視用の行数スナップショット）
-   - **同期セッション系**（推測不能な sync トークン自体がケイパビリティ・キー）: `syncTouchExpiry`（`interface.ts` に「GC-5 の追加の例外」と注記あり）
-3. API トークンは project スコープ（→ org）。`:pid` の org 不一致は **403**
-4. MVP は単一 org を seed して運用するが、コードパスは常に org を通す
-
-### IDOR の構造防止
-
-フラットパスを廃止し、全リソースを `/api/v1/projects/:pid/...` 配下に階層化する。
-
-共通前段ミドルウェアが `id → project_id → organization_id` を1クエリで解決し、リクエスタのスコープと不一致なら **404**（存在隠蔽 = 列挙攻撃の無効化）。検証済み scope を downstream に注入し、ハンドラ個別の認可漏れを根絶する。
-
----
-
-## 認証・認可ミドルウェア執行仕様
-
-各ルートに能力メタデータ（許可認証方式・最低 role）を型付き宣言し、共通ミドルウェアが機械的に執行する。
-
-### 到達面分離（能力マトリクス）
-
-| 主体 | 認証方式 | 到達可能 | 禁止（→ 403） |
+| 対象 | キー | 既定値 | 数えるもの |
 |---|---|---|---|
-| 衛星トークン | Bearer（project scope・role なし） | `POST /sync/*`、自 project の参照系 GET | testcase PATCH/DELETE/status 変更・token 管理・project 作成 |
-| UI ユーザー | セッション Cookie（org scope・role 有り） | role 準拠の CRUD・status・archive・token 管理 | 他 org（→ 404）・role 超過（→ 403） |
+| ログイン（API・画面） | `login:<email>:<ip>` | 5 回 / 15 分（`LOGIN_RATE_LIMIT_MAX` / `LOGIN_RATE_LIMIT_WINDOW_MS`） | 失敗のみ |
+| ログイン（アカウント単位） | `login-account:<email>` | 20 回 / 15 分（`LOGIN_RATE_LIMIT_ACCOUNT_MAX`、全 IP 合算。SC-28） | 失敗のみ |
+| 現パスワード検証（API `PATCH /auth/password`・S-20） | `password:<userId>` | 5 回 / 15 分（ログインと同じ変数） | 失敗のみ |
+| 衛星同期（start / chunk / commit） | `sync:<apiTokenId>` | 120 回 / 分（`SYNC_RATE_LIMIT_MAX` / `SYNC_RATE_LIMIT_WINDOW_MS`） | 全要求（プロジェクト不一致で 403 になる要求も） |
 
-### ロールベースアクセス制御（RBAC）
-
-| 操作 | 最低 role |
-|---|---|
-| 参照系 GET | viewer |
-| testcase 作成・編集・status 変更・archive | editor |
-| token 発行・失効・project 作成・user 管理 | admin |
-
-### 失効・有効性の執行
-
-失効・有効性チェックを「認証述語」に内包する（記録列ではなく執行点に置く）。
-
-- **トークン:** `WHERE token_hash = ? AND revoked_at IS NULL`
-- **セッション:** `WHERE id = ? AND expires_at > :now`
-
-三段 AND（署名検証 → DB 存在 → 未失効）を共通関数化し、全保護ルートが必ず通る。
+- 超過は 429 `RATE_LIMITED` + `Retry-After: <秒>`（同期は message `too many sync requests`）。上限に達すると正しいパスワードでも 429。
+- **予約してから検証する**（SEC-02）: パスワード検証の前に DO で 1 枠を原子的に予約し、上限なら 429。正しいパスワードなら枠を返す。並列要求でも上限を超えて検証されない。
+  どちらかの上限で拒否した要求は、もう一方で取った枠も返す。
+- 各キーの DO はウィンドウ終了時にアラームでストレージを消去する（キーが溜まらない）。
+- DO に届かない場合は **fail-open**（要求を許可し `rate_limiter_unavailable` をログに出す）。PBKDF2 のコストが総当たりを遅くする。
+- IP は `cf-connecting-ip`（無ければ `local`）。
+- 代償: 第三者が 20 回失敗させると、対象アカウントは 15 分間ログインできない。
+- ログイン失敗は `{"level":"warn","msg":"auth_failure","request_id":…,"email":…,"ip":…,"at":…}` を `console.warn` に出す（永続の監査表は無い。Workers Logs で監査する）。
 
 ---
 
-## 流量制御（レートリミット）
+## リクエスト本文の上限
 
-### ポータビリティ境界
+`middleware/03.body-limit.ts`（SEC-03、SC-27）。ハンドラが読む前に拒否する。
 
-`RateLimiter` は `Storage` / `Auth` に続く**第4のポータビリティ境界**として定義する。アプリ本体は `RateLimiter` インターフェースのみ参照する。
+| パス | 上限 | 超過時 |
+|---|---|---|
+| `/api/v1/auth/*`, `/api/v1/setup` | 64 KiB | 413、封筒 `VALIDATION_FAILED` / `request body too large`、`details: [{"path":"","msg":"request body exceeds <N> bytes"}]` |
+| `/api/v1/projects/:pid/sync/:token/chunk` | 10 MiB | 同上 |
+| その他の `/api/*` | 1 MiB | 同上 |
+| ページアクション（`/api` 以外への POST 等） | 1 MiB | 413 `text/plain` |
 
-**実装済みの事実（D-14）:** ログイン・衛星トークンの両方とも、CF / オンプレを問わず**全環境でインメモリ実装**（プロセス内カウンタ、固定ウィンドウ）を使う。CF の Workers Rate Limiting binding は固定ウィンドウ（10秒/60秒）のみをサポートし、ログインに必要な15分ウィンドウを表現できないため採用していない。Redis 等の外部ストアアダプタも現時点では未実装。`RateLimiter` インターフェースはポータビリティ境界として将来の差し替え（例: 複数 isolate/プロセス間で状態を共有する必要が生じた場合の外部ストア化）に備えたものであり、MVP 時点の実装は単一のインメモリアダプタのみ。
-
-**位置づけ:** best-effort・eventually consistent（インメモリのためプロセス/isolate 再起動でカウンタがリセットされる。CF の Workers はisolateごとに独立したカウンタを持つ）。D1 にカウンタ行を置く方式は単一ライタ自己圧迫のため不採用。
-
-### 衛星トークン向け流量制限
-
-トークン別に**120 リクエスト / 分**（D-14）を上限とする。fingerprint の暴走（observation insert 頻度の異常）も間接的にこの制限で緩和され、D1 容量爆発を防ぐ。
-
-### 認証ブルートフォース防御
-
-衛星トークン用の流量制限とは**別立て**で実装する。
-
-| 項目 | 仕様 |
-|---|---|
-| 単位 | `(email, IP)` 別のカウンタ（上記「流量制御」と同じインメモリ `RateLimiter` 実装。永続ストアではない） |
-| 具体値（D-14） | **5 失敗 / 15 分 → 429**（固定ウィンドウ）。正しいパスワードでの試行はカウントに含めない（非対称消費） |
-| 対策 | 固定ウィンドウのみ。**指数バックオフは未実装**（ウィンドウ経過で即座にリセットされる） |
-| 記録（D-11） | 認証失敗イベントを構造化 JSON ログ（`console.warn`。`{"event":"auth_failure","email":...,"ip":...,"at":...}`）として出力する。D1 等への永続監査テーブルは持たない（TestCaseHistory とは完全に別のログ経路）。CF は Workers Logs / Logpush、オンプレは標準出力の収集基盤（例: journald・ログドライバ）で監査する運用を前提とする |
+`/api/*` もページアクションも同じ数え方（`hono/body-limit`）: `Content-Length` が上限超なら読まずに拒否し、長さの無い（chunked）本文は読みながら数えて上限を超えた時点で拒否する（ページアクションは C1-12 で対応）。
+入力値の長さ・大きさの上限（`title` 200、各ステップ 10,000 文字、`parameters` 100 KiB、`metadata`・`source_ref` 10 KiB、`observed` 256 KiB、bulk の `ids` 100 件 × 64 文字など）は
+`src/schemas/limit-values.ts` と各 API 文書を参照。
 
 ---
 
-## Auth インターフェース抽象化
+## セキュリティヘッダとキャッシュ
 
-認証ロジックは `Auth` インターフェースとして抽象化する。
-
-```
-アプリ本体 → Auth インターフェース ← 実装アダプタ
-                                       ├─ 内蔵実装（PBKDF2 / Session / Cookie）
-                                       └─ 外部 IdP アダプタ（オンプレ差し替え用）
-```
-
-- Cloudflare Access は「使うなら前段の任意オプション」であり、本体は依存しない
-- オンプレでは外部 IdP（LDAP / OIDC 等）への差し替えが可能
-- パスワードハッシュ・セッション管理・トークン検証のすべてが `Auth` 裏に隔離される
+| ヘッダ | 付与 | 値 |
+|---|---|---|
+| `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` | 全応答（`void.config.ts` の `routing.headers`） | `nosniff` / `same-origin` / `DENY` / `camera=(), microphone=(), geolocation=(), payment=(), usb=()` |
+| `Content-Security-Policy` | dev サーバ以外の全応答（`middleware/01.security.ts`） | `default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
+| `Strict-Transport-Security` | dev サーバ以外の全応答（SEC-06） | `max-age=31536000; includeSubDomains`（preload なし） |
+| `Cache-Control: private, no-store` | `/api/*` の全応答と、セッション Cookie 付き要求への HTML / JSON 応答 | — |
+| `x-powered-by` | 削除 | — |
 
 ---
 
-## セキュリティ不変条件まとめ
+## セキュリティ不変条件
 
 | 不変条件 | 保証手段 |
 |---|---|
-| テナント越境不可 | Storage の業務データ操作メソッドは orgScope 必須（意図的な例外は「構造的保証」参照）・ミドルウェア前段検証 |
-| IDOR 不可 | パス階層化 + id → org 解決 + 不一致 404 |
-| セッション固定不可 | ログイン成功時にセッション ID 再発行 |
-| 失効トークン素通り不可 | 認証述語に失効チェック内包 |
-| トークン平文漏洩不可 | SHA-256 ハッシュのみ保存・ログ/履歴/エラーに含めない |
-| CSRF 不可 | SameSite=Lax + double-submit token（状態変更メソッド） |
-| パスワード総当たり不可 | `(email, IP)` 別レートリミット（固定ウィンドウ 5失敗/15分 → 429。D-14） |
-| History 改竄不可 | TestCaseHistory は追記専用（UPDATE/DELETE 禁止） |
-| viewer 越権不可 | ルートメタデータ駆動 RBAC をミドルウェアが機械執行 |
+| テナント越境不可 | ガードが解決した組織 / プロジェクトで全クエリを絞る。他組織は 404、他プロジェクトのトークンは 403 |
+| IDOR 不可 | 全リソースを `/projects/:pid/...` の下に置き、`pid` と ID の両方で引く |
+| セッション固定不可 | ログイン成功時にセッション ID を再発行 |
+| 失効セッション・トークンの素通り不可 | 認証述語に `expires_at > now` / `revoked_at IS NULL` を含める。プライマリから読む |
+| トークン平文の漏洩不可 | SHA-256 のみ保存。ログ・履歴・エラーに含めない。発行応答は `no-store` |
+| CSRF 不可 | SameSite=Lax + Origin 検査（ページ・Cookie 認証 API・未認証 API） |
+| パスワード総当たりの抑制 | 予約型の DO レート制限（`(email, IP)`・email・ユーザー単位）+ PBKDF2 600,000 回 |
+| 署名鍵の誤設定で認証が素通りしない | fail-closed（未設定・32 バイト未満・不正形式は 500） |
+| 履歴改竄不可 | `test_case_history` は追記専用（UPDATE / DELETE しない） |
+| viewer の越権不可 | 全 API ルート・ページのガードが `CAPABILITY_MIN_ROLE` の最低 role を要求 |

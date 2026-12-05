@@ -10,6 +10,9 @@
 | 必要ロール | editor 以上 |
 | スペック | API定義済み |
 
+
+> **実装**: `pages/projects/[pid]/testcases/bulk-confirm.*`（`…/bulk-confirm?action=…&ids[]=…`）。変更操作: `POST …/bulk-confirm?execute`。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## ワイヤーフレーム

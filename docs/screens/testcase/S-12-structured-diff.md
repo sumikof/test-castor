@@ -9,6 +9,9 @@
 | **対応 UC** | UC-15 |
 | **最低ロール** | viewer（閲覧）/ editor（accept-fingerprint 操作） |
 
+
+> **実装**: `pages/projects/[pid]/testcases/[id]/index.*` の `?tab=diff`（採用確認は `accept-fingerprint-confirm.*`）。変更操作: `POST …/:id/accept-fingerprint-confirm?accept`。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## 目的

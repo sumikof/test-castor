@@ -1,0 +1,48 @@
+# Quality gates on every push to main and every pull request (C2-02). The same commands as the
+# local gates in README.md: check, build, API/UI regression suites, security probe.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/regression/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm ci --prefix tests/regression
+      - run: tests/regression/run.sh api
+      - name: Install Chromium for Playwright
+        working-directory: tests/regression
+        run: npx playwright install --with-deps chromium
+      - run: tests/regression/run.sh ui --reporter=list,html
+      - run: bash tests/security/probe.sh
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            tests/regression/playwright-report/
+            tests/regression/test-results/
+          if-no-files-found: ignore

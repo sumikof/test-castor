@@ -1,0 +1,44 @@
+# 検証ログ（Team Leader による独立実行）
+
+実装担当者の自己申告ではなく、Team Leader が同一ブランチで再実行した結果を記録する。各フェーズ・改善サイクルの終了時に追記する。
+
+## Phase 4: 初回移行完了時（2026-12-05, commit e03d77f）
+
+| ゲート | コマンド | 終了コード | 結果 |
+|---|---|---|---|
+| Lint + 型チェック + 単体/DB テスト | `npm run check` | 0 | Vitest 23 ファイル / 285 テスト合格 |
+| プロダクションビルド | `npm run build` | 0 | クライアント共通チャンク 258.54 kB（gzip 73.51 kB） |
+| API 回帰（実サーバ・ブラックボックス） | `tests/regression/run.sh api` | 0 | 15 ファイル / 183 テスト合格 |
+| UI 回帰（Playwright・実 Chromium、JS 有効/無効、390px） | `tests/regression/run.sh ui` | 0 | 47 テスト合格（36.3s） |
+| セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 26 PASS / 0 FAIL |
+| Docker クリーンビルド | `docker compose down -v` → `docker compose build --no-cache` | 0 | 56 秒 |
+| Docker 起動 | `docker compose up -d` | 0 | 12 秒で `healthy`、`127.0.0.1:5173` のみ公開。マイグレーション 3 件適用、開発シード投入 |
+| 起動後確認 | `curl /api/v1/health`, `/login` | — | 200 / 200。シード管理者で API ログイン 200、プロジェクト作成 201 |
+| 永続化 | `docker compose restart app` 後に一覧取得 | — | 作成したプロジェクトとセッションが再起動後も残存 |
+
+注: この作業環境は Docker Hub へ直接出られずプロキシ CA が必要なため、`docs/development.md` §5.2 の上書きファイル（ベースイメージをミラーに置換・CA をビルドシークレットで渡す）を併用した。通常環境では `docker compose up --build` のみで起動する。
+
+旧アプリに対する同一回帰スイートの基準値（移行前、commit e709f84）: API 178/178、UI 47/47。
+新アプリでの件数増（API 183）は意図的な仕様変更に伴う追加テスト（`docs/migration/feature-mapping.md` の AC-175 以降）。
+
+## 改善サイクル 1 完了時（2026-12-05, commit 0204c81）
+
+| ゲート | コマンド | 終了コード | 結果 |
+|---|---|---|---|
+| Lint（oxlint）+ 未使用検査（knip）+ 型 + 単体/DB | `npm run check` | 0 | 23 ファイル / 289 テスト合格、knip 0 件 |
+| プロダクションビルド | `npm run build` | 0 | — |
+| API 回帰 | `tests/regression/run.sh api` | 0 | 183/183 |
+| UI 回帰（Playwright） | `tests/regression/run.sh ui` | 0 | 50/50（長文折返し・二重送信防止の新規 3 件を含む） |
+| セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 0 failing（27 チェック） |
+| 作業ツリー | `git status --short` | — | 実行前後とも 0 行（一時ファイルの残留なし） |
+
+## 改善サイクル 2 完了時（2026-12-05, commit 8b78783 + デプロイ設定コミット）
+
+| ゲート | コマンド | 終了コード | 結果 |
+|---|---|---|---|
+| oxlint + knip + oxfmt --check + 型 + 単体/DB | `npm run check` | 0 | 24 ファイル / 298 テスト合格 |
+| プロダクションビルド | `npm run build` | 0 | — |
+| API 回帰 | `tests/regression/run.sh api` | 0 | 183/183 |
+| UI 回帰（Playwright） | `tests/regression/run.sh ui` | 0 | 51/51（39.9s） |
+| セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 0 failing |
+| Cloudflare 初回デプロイ | `npx void deploy --platform cloudflare` | 1 | D1 作成とマイグレーション 4 件の適用は成功、Worker アップロードは作業環境のプロキシ起因の 401（`docs/deployment.md` §9） |

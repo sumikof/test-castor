@@ -1,42 +1,32 @@
 # syntax=docker/dockerfile:1
+# Local development image (ADR-0011): Vite dev server + workerd. Debian, not Alpine (workerd needs
+# glibc). Node 24.22+ is required by the void CLI. Not a production image: production runs on
+# Cloudflare Workers.
+ARG NODE_IMAGE=node:24-bookworm-slim
+FROM ${NODE_IMAGE}
 
-# ---- builder: 依存インストール + better-sqlite3 ネイティブビルド + postinstall(htmx) ----
-FROM node:22-bookworm-slim AS builder
-WORKDIR /app
-# better-sqlite3 のネイティブビルド用ツールチェーン(prebuilt が無い場合の node-gyp フォールバック)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      build-essential python3 \
-    && rm -rf /var/lib/apt/lists/*
-# postinstall が public/ へ htmx を書くため、npm ci の前に public/ を存在させる。
-# package ファイル先行 COPY で依存レイヤをキャッシュする。
-COPY package.json package-lock.json ./
-RUN mkdir -p public && npm ci
-# アプリのソース一式(public/app.css・logo.svg、src、migrations、tsconfig)を投入。
-# .dockerignore により node_modules と public/htmx.min.js は上書きされない。
-COPY . .
+# better-sqlite3 (a dependency of void) compiles from source when no prebuilt binary matches.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 
-# ---- runtime: スリム・非root・ビルドツール無し ----
-FROM node:22-bookworm-slim AS runtime
-ENV NODE_ENV=production
+# The dev server runs as the image's non-root `node` user (uid 1000). The directories that compose
+# mounts named volumes on are created here and owned by `node`, so new volumes start owned by it.
+RUN mkdir -p /app/node_modules /app/.void /state && chown -R node:node /app /state
 WORKDIR /app
-# 永続 SQLite の置き場。組み込みの非root ユーザ `node`(uid 1000)が書けるようにする。
-# named volume は初回作成時にこのマウントポイントの所有権を継承する。
-RUN mkdir -p /data && chown node:node /data
-# builder の依存ツリー(コンパイル済み better-sqlite3 + 実行時に必要な typescript を含む)と
-# アプリ資産を、非root 所有でコピーする。
-COPY --from=builder --chown=node:node /app/node_modules ./node_modules
-COPY --from=builder --chown=node:node /app/src ./src
-COPY --from=builder --chown=node:node /app/public ./public
-COPY --from=builder --chown=node:node /app/migrations ./migrations
-COPY --from=builder --chown=node:node /app/tsconfig.json ./tsconfig.json
-COPY --from=builder --chown=node:node /app/package.json ./package.json
 USER node
-ENV TMS_DB_PATH=/data/tms.sqlite \
-    PORT=8788
-EXPOSE 8788
-VOLUME ["/data"]
-# ヘルスチェック: /app.css は setup/auth 状態に依らず 200 の静的ファイル。curl 不要(Node 内蔵 fetch)。
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "const p=process.env.PORT||8788;fetch('http://127.0.0.1:'+p+'/app.css').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-# exec 形式 → SIGTERM が node に直接届く。
-CMD ["node","--enable-source-maps","--import","./src/entry/node-ts-loader.mjs","src/entry/node.ts"]
+COPY --chown=node:node package.json package-lock.json ./
+# Optional extra CA for TLS-intercepting proxies: docker build --secret id=ca,src=/path/ca.crt
+RUN --mount=type=secret,id=ca,required=false,uid=1000 \
+  if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
+  npm ci --no-audit --no-fund \
+  && cp package-lock.json node_modules/.package-lock.json.installed
+COPY --chown=node:node . .
+
+ENV VITE_HOST=0.0.0.0 \
+    VOID_PERSIST_TO=/state \
+    SEED_DEV_DATA=1
+EXPOSE 5173
+HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=12 \
+  CMD node -e "fetch('http://127.0.0.1:5173/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+CMD ["sh", "db/seed/dev-start.sh"]

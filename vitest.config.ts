@@ -1,4 +1,28 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+
+// Tests run in Node without the Void plugin: `void/db` is mocked (tests/db/setup.ts), and
+// `@schema` is resolved the same way Void's plugin resolves it.
 export default defineConfig({
-  test: { include: ['tests/unit/**/*.test.ts', 'tests/contract/better-sqlite3.test.ts', 'tests/contract/better-sqlite3-file.test.ts', 'tests/contract/libsql.test.ts', 'tests/contract/libsql-file.test.ts', 'tests/contract/occ-concurrency.test.ts'] },
+  resolve: {
+    alias: { '@schema': fileURLToPath(new URL('./db/schema.ts', import.meta.url)) },
+  },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: { name: 'unit', include: ['tests/unit/**/*.test.ts'] },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'db',
+          include: ['tests/db/**/*.test.ts'],
+          setupFiles: ['tests/db/setup.ts'],
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+        },
+      },
+    ],
+  },
 });

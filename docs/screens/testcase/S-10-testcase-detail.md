@@ -10,6 +10,9 @@
 | 最低ロール | viewer（ステータス変更・編集・アーカイブは editor+） |
 | スペック | 定義済み |
 
+
+> **実装**: `pages/projects/[pid]/testcases/[id]/index.*`（状態変更は `status-confirm.*`）。変更操作: 状態変更は `POST …/:id/status-confirm?changeStatus`。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## ワイヤーフレーム

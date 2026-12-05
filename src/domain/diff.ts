@@ -1,21 +1,22 @@
-// src/domain/diff.ts
-// canonical(現在のテスト仕様)と観測(衛星の最新観測)の構造化差分。
-// apis/testcases.md「GET /testcases/:id/diff」(given/when/then/parameters の4フィールド、
-// parameters は JSON 等値比較、差分なしフィールドは含めない)を正本とする。
+// Structured diff between the canonical test case and its latest observation (feature-inventory §1.2 E27).
+import { jsonDeepEqual } from './json';
+import type { FieldChange, ParamRow } from './testcase-rules';
 
-import { jsonDeepEqual, type FieldChange, type ParamRow } from './testcase-rules';
+export interface Scenario {
+  given: string;
+  when: string;
+  then: string;
+  parameters: Array<ParamRow> | null;
+}
 
-export type GwtP = { given: string; when: string; then: string; parameters: ParamRow[] | null };
-
-/**
- * given/when/then は文字列等価、parameters は JSON 値等価(配列要素順序は区別・オブジェクトキー順序は無視)で
- * 比較する。差分があるフィールドのみを返す(apis/testcases.md「差分なしのフィールドは diff に含まれない」)。
- */
-export function structuredDiff(canonical: GwtP, observed: GwtP): Record<string, FieldChange> {
-  const diff: Record<string, FieldChange> = {};
-  if (canonical.given !== observed.given) diff.given = { before: canonical.given, after: observed.given };
-  if (canonical.when !== observed.when) diff.when = { before: canonical.when, after: observed.when };
-  if (canonical.then !== observed.then) diff.then = { before: canonical.then, after: observed.then };
+/** Changed fields only: given/when/then compared as strings, parameters as JSON values. */
+export function structuredDiff(canonical: Scenario, observed: Scenario): Partial<Record<keyof Scenario, FieldChange>> {
+  const diff: Partial<Record<keyof Scenario, FieldChange>> = {};
+  for (const field of ['given', 'when', 'then'] as const) {
+    if (canonical[field] !== observed[field]) {
+      diff[field] = { before: canonical[field], after: observed[field] };
+    }
+  }
   if (!jsonDeepEqual(canonical.parameters, observed.parameters)) {
     diff.parameters = { before: canonical.parameters, after: observed.parameters };
   }

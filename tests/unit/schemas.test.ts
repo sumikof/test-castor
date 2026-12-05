@@ -1,13 +1,28 @@
-import { describe, it, expect } from 'vitest';
-import { passwordSchema, originSchema, nameSchema, emailSchema, repoUrlSchema, LIMITS } from '../../src/schemas/limits';
+// Contract schemas (ported from the legacy suite): boundaries, enums, coercion and byte limits.
+import { describe, expect, it } from 'vitest';
 import {
-  createTestCaseInput, bulkInput,
-  setupInput, loginInput, changePasswordInput, createUserInput, patchUserInput, resetPasswordInput,
-  createProjectInput, patchProjectInput, createTokenInput, patchTestCaseInput,
-  listTestCasesQuery, pageQuery, observationsQuery,
-} from '../../src/schemas/api';
-import { parametersSchema, metadataSchema, sourceRefSchema, confidenceSchema } from '../../src/schemas/entities';
-import { observationSchema, syncStartInput, syncChunkInput, MAX_CHUNK_SIZE } from '../../src/schemas/sync';
+  changePasswordInput,
+  createProjectInput,
+  createTokenInput,
+  createUserInput,
+  loginInput,
+  patchProjectInput,
+  patchUserInput,
+  resetPasswordInput,
+  setupInput,
+} from '../../src/schemas/accounts';
+import { confidenceSchema, metadataSchema, parametersSchema, sourceRefSchema } from '../../src/schemas/entities';
+import { emailSchema, nameSchema, originSchema, passwordSchema, repoUrlSchema } from '../../src/schemas/limits';
+import { LIMITS } from '../../src/schemas/limit-values';
+import { MAX_CHUNK_SIZE, observationSchema, syncChunkInput, syncStartInput } from '../../src/schemas/sync';
+import {
+  bulkInput,
+  createTestCaseInput,
+  listTestCasesQuery,
+  observationsQuery,
+  pageQuery,
+  patchTestCaseInput,
+} from '../../src/schemas/testcases';
 
 /** JSON バイト数を正確に狙うためのヘルパー(byte 上限 refine の境界を ±1 byte で検証する)。 */
 const jsonBytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
@@ -27,33 +42,71 @@ describe('schemas', () => {
   });
   it('testcase 作成: 必須は title/category/given/when/then、status 既定 draft', () => {
     const r = createTestCaseInput.safeParse({
-      title: 't', category: 'normal', given: 'g', when: 'w', then: 't',
+      title: 't',
+      category: 'normal',
+      given: 'g',
+      when: 'w',
+      then: 't',
     });
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data.status).toBe('draft');
-    expect(createTestCaseInput.safeParse({ title: 't', category: 'bad', given: 'g', when: 'w', then: 't' }).success).toBe(false);
+    if (r.success) {
+      expect(r.data.status).toBe('draft');
+    }
+    expect(
+      createTestCaseInput.safeParse({ title: 't', category: 'bad', given: 'g', when: 'w', then: 't' }).success,
+    ).toBe(false);
   });
   it('bulk: ids は 1..100 件、action は approve/archive/restore', () => {
     expect(bulkInput.safeParse({ ids: [], action: 'approve' }).success).toBe(false);
-    expect(bulkInput.safeParse({ ids: Array.from({ length: 101 }, (_, i) => `id-${i}`), action: 'approve' }).success).toBe(false);
+    expect(
+      bulkInput.safeParse({ ids: Array.from({ length: 101 }, (_, i) => `id-${i}`), action: 'approve' }).success,
+    ).toBe(false);
     expect(bulkInput.safeParse({ ids: ['a'], action: 'restore' }).success).toBe(true);
-    expect(bulkInput.safeParse({ ids: Array.from({ length: 100 }, (_, i) => `id-${i}`), action: 'approve' }).success).toBe(true);
+    // SEC-05 / SC-29: ids are UUIDs; each is bounded so error entries never echo unbounded input.
+    expect(LIMITS.idMax).toBe(64);
+    expect(bulkInput.safeParse({ ids: ['i'.repeat(64)], action: 'approve' }).success).toBe(true);
+    expect(bulkInput.safeParse({ ids: ['i'.repeat(65)], action: 'approve' }).success).toBe(false);
+    expect(
+      bulkInput.safeParse({ ids: Array.from({ length: 100 }, (_, i) => `id-${i}`), action: 'approve' }).success,
+    ).toBe(true);
   });
   it('observation: external_ref/fingerprint は printable ASCII ≤512、observed のバイト上限を検証(D-07)', () => {
     const ok = observationSchema.safeParse({
-      external_ref: 'com.example.T#m', fingerprint: 'sha256:abc',
+      external_ref: 'com.example.T#m',
+      fingerprint: 'sha256:abc',
       observed: { title: 't', given: 'g', when: 'w', then: 't', parameters: [], source_ref: {}, schema_version: '1.0' },
     });
     expect(ok.success).toBe(true);
-    expect(observationSchema.safeParse({ external_ref: '日本語', fingerprint: 'f', observed: { title: 't', given: 'g', when: 'w', then: 't', parameters: [], source_ref: {}, schema_version: '1' } }).success).toBe(false);
-    // Test byte refine via unbounded source_ref field (not title which has 200 char limit)
-    const oversized = { title: 't', given: 'g', when: 'w', then: 't', parameters: [], source_ref: { blob: 'x'.repeat(LIMITS.observedBytes) }, schema_version: '1' };
-    expect(observationSchema.safeParse({ external_ref: 'r', fingerprint: 'f', observed: oversized }).success).toBe(false);
+    expect(
+      observationSchema.safeParse({
+        external_ref: '日本語',
+        fingerprint: 'f',
+        observed: { title: 't', given: 'g', when: 'w', then: 't', parameters: [], source_ref: {}, schema_version: '1' },
+      }).success,
+    ).toBe(false);
+    // Every field within its own limit, but the whole observed over 256 KiB: control characters are
+    // escaped as \u00XX (6 bytes each) by JSON.stringify.
+    const step = '\u0001'.repeat(LIMITS.gwt);
+    const oversized = {
+      title: 't',
+      given: step,
+      when: step,
+      then: step,
+      parameters: [{ inputs: 'x'.repeat(LIMITS.parametersBytes - 100), expected: 'e' }],
+      source_ref: {},
+      schema_version: '1',
+    };
+    expect(parametersSchema.safeParse(oversized.parameters).success).toBe(true);
+    expect(jsonBytes(oversized)).toBeGreaterThan(LIMITS.observedBytes);
+    expect(observationSchema.safeParse({ external_ref: 'r', fingerprint: 'f', observed: oversized }).success).toBe(
+      false,
+    );
   });
   // task-15-brief.md「もう1つの docs ギャップ」: observation のトップレベル任意フィールド category(enum)。
   it('observation: category は任意の enum(未指定可・不正値は拒否)', () => {
     const base = {
-      external_ref: 'com.example.T#m', fingerprint: 'sha256:abc',
+      external_ref: 'com.example.T#m',
+      fingerprint: 'sha256:abc',
       observed: { title: 't', given: 'g', when: 'w', then: 't', parameters: [], source_ref: {}, schema_version: '1.0' },
     };
     expect(observationSchema.safeParse(base).success).toBe(true); // 未指定は許容
@@ -63,7 +116,7 @@ describe('schemas', () => {
 });
 
 // ============================================================================
-// B1(HANDOVER §4.2): ルート統合テスト経由でしか検証されていなかった入力スキーマの直接単体テスト。
+// B1: ルート統合テスト経由でしか検証されていなかった入力スキーマの直接単体テスト。
 // 方針: 文字数境界は min-1/min/max/max+1、enum は正値+不正値、byte 上限は JSON オーバーヘッドを
 // 動的計算して ±1 byte、各オブジェクトスキーマで parsed.data の distinct 値エコーを最低 1 箇所
 // (型が通るだけの偽 green を防ぐ識別テスト原則)。
@@ -119,6 +172,14 @@ describe('B1: entities の共有スキーマ', () => {
     expect(sourceRefSchema.safeParse({ file: 'a.ts', line: 42 }).success).toBe(true);
     expect(sourceRefSchema.safeParse('string').success).toBe(false);
   });
+  it('sourceRefSchema: byte 上限 10KB を ±1 byte で識別 (SEC-05, SC-29)', () => {
+    expect(LIMITS.sourceRefBytes).toBe(10 * 1024);
+    const overhead = jsonBytes({ file: '' });
+    const atLimit = { file: 'x'.repeat(LIMITS.sourceRefBytes - overhead) };
+    expect(jsonBytes(atLimit)).toBe(LIMITS.sourceRefBytes);
+    expect(sourceRefSchema.safeParse(atLimit).success).toBe(true);
+    expect(sourceRefSchema.safeParse({ file: 'x'.repeat(LIMITS.sourceRefBytes - overhead + 1) }).success).toBe(false);
+  });
   it('confidenceSchema: 0..1 の数値', () => {
     expect(confidenceSchema.safeParse(0).success).toBe(true);
     expect(confidenceSchema.safeParse(1).success).toBe(true);
@@ -131,8 +192,10 @@ describe('B1: entities の共有スキーマ', () => {
 describe('B1: 認証・ユーザー系入力', () => {
   it('setupInput: 4 フィールド必須、値が素通しで echo される(識別)', () => {
     const valid = {
-      organization_name: 'Org-Distinct-42', admin_email: 'boss@example.com',
-      admin_password: 'password-1', admin_display_name: 'Boss',
+      organization_name: 'Org-Distinct-42',
+      admin_email: 'boss@example.com',
+      admin_password: 'password-1',
+      admin_display_name: 'Boss',
     };
     const r = setupInput.safeParse(valid);
     expect(r.success).toBe(true);
@@ -153,13 +216,30 @@ describe('B1: 認証・ユーザー系入力', () => {
   it('changePasswordInput: current は min 1、new は 8..128(D-06)', () => {
     expect(changePasswordInput.safeParse({ current_password: 'c', new_password: 'new-pass-1' }).success).toBe(true);
     expect(changePasswordInput.safeParse({ current_password: '', new_password: 'new-pass-1' }).success).toBe(false);
+    // SEC-05: bounded like every other password field.
+    expect(
+      changePasswordInput.safeParse({ current_password: 'c'.repeat(128), new_password: 'new-pass-1' }).success,
+    ).toBe(true);
+    expect(
+      changePasswordInput.safeParse({ current_password: 'c'.repeat(129), new_password: 'new-pass-1' }).success,
+    ).toBe(false);
     expect(changePasswordInput.safeParse({ current_password: 'c', new_password: 'a'.repeat(7) }).success).toBe(false);
   });
   it('createUserInput: role は enum、distinct 値 echo(識別)', () => {
-    const r = createUserInput.safeParse({ email: 'u@example.com', password: 'password-1', display_name: 'U', role: 'viewer' });
+    const r = createUserInput.safeParse({
+      email: 'u@example.com',
+      password: 'password-1',
+      display_name: 'U',
+      role: 'viewer',
+    });
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data.role).toBe('viewer');
-    expect(createUserInput.safeParse({ email: 'u@example.com', password: 'password-1', display_name: 'U', role: 'root' }).success).toBe(false);
+    if (r.success) {
+      expect(r.data.role).toBe('viewer');
+    }
+    expect(
+      createUserInput.safeParse({ email: 'u@example.com', password: 'password-1', display_name: 'U', role: 'root' })
+        .success,
+    ).toBe(false);
   });
   it('patchUserInput: 全フィールド optional({} も可)、指定時は検証される', () => {
     expect(patchUserInput.safeParse({}).success).toBe(true);
@@ -189,7 +269,9 @@ describe('B1: プロジェクト・トークン系入力', () => {
     expect(patchProjectInput.safeParse({}).success).toBe(true);
     const r = patchProjectInput.safeParse({ repo_url: null });
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data.repo_url).toBeNull();
+    if (r.success) {
+      expect(r.data.repo_url).toBeNull();
+    }
     expect(patchProjectInput.safeParse({ name: null }).success).toBe(false);
     expect(patchProjectInput.safeParse({ name: 'x'.repeat(101) }).success).toBe(false);
   });
@@ -216,11 +298,19 @@ describe('B1: テストケース入力の境界', () => {
     expect(createTestCaseInput.safeParse({ ...base, confidence: 1.5 }).success).toBe(false);
     const r = createTestCaseInput.safeParse(base);
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data.target).toBeUndefined();
+    if (r.success) {
+      expect(r.data.target).toBeUndefined();
+    }
   });
   it('patchTestCaseInput: {} 可・nullable フィールドは null 可・title は空/null 不可・status enum 検証', () => {
     expect(patchTestCaseInput.safeParse({}).success).toBe(true);
-    const r = patchTestCaseInput.safeParse({ target: null, parameters: null, metadata: null, confidence: null, source_ref: null });
+    const r = patchTestCaseInput.safeParse({
+      target: null,
+      parameters: null,
+      metadata: null,
+      confidence: null,
+      source_ref: null,
+    });
     expect(r.success).toBe(true);
     if (r.success) {
       expect(r.data.target).toBeNull();
@@ -237,20 +327,28 @@ describe('B1: クエリスキーマ(coerce/transform の実値検証)', () => {
   it('listTestCasesQuery: boolParam は "true"/"false" のみを boolean へ変換(識別)', () => {
     const rTrue = listTestCasesQuery.safeParse({ drift: 'true' });
     expect(rTrue.success).toBe(true);
-    if (rTrue.success) expect(rTrue.data.drift).toBe(true);
+    if (rTrue.success) {
+      expect(rTrue.data.drift).toBe(true);
+    }
     const rFalse = listTestCasesQuery.safeParse({ is_stale: 'false' });
     expect(rFalse.success).toBe(true);
-    if (rFalse.success) expect(rFalse.data.is_stale).toBe(false);
+    if (rFalse.success) {
+      expect(rFalse.data.is_stale).toBe(false);
+    }
     expect(listTestCasesQuery.safeParse({ drift: '1' }).success).toBe(false);
     expect(listTestCasesQuery.safeParse({ drift: true }).success).toBe(false); // 文字列クエリ前提
   });
   it('listTestCasesQuery: limit は 1..100 の coerce int・既定 50、enum フィルタは不正値拒否', () => {
     const r = listTestCasesQuery.safeParse({ limit: '77' });
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data.limit).toBe(77); // distinct 値(既定 50 と区別)
+    if (r.success) {
+      expect(r.data.limit).toBe(77);
+    } // distinct 値(既定 50 と区別)
     const rDefault = listTestCasesQuery.safeParse({});
     expect(rDefault.success).toBe(true);
-    if (rDefault.success) expect(rDefault.data.limit).toBe(50);
+    if (rDefault.success) {
+      expect(rDefault.data.limit).toBe(50);
+    }
     expect(listTestCasesQuery.safeParse({ limit: '0' }).success).toBe(false);
     expect(listTestCasesQuery.safeParse({ limit: '101' }).success).toBe(false);
     expect(listTestCasesQuery.safeParse({ limit: 'abc' }).success).toBe(false);
@@ -282,13 +380,16 @@ describe('B1: クエリスキーマ(coerce/transform の実値検証)', () => {
 
 describe('B1: 同期プロトコル入力', () => {
   const validObservation = {
-    external_ref: 'com.example.T#m', fingerprint: 'sha256:abc',
+    external_ref: 'com.example.T#m',
+    fingerprint: 'sha256:abc',
     observed: { title: 't', given: 'g', when: 'w', then: 't', parameters: [], source_ref: {}, schema_version: '1.0' },
   };
   it('syncStartInput: origin は originSchema(distinct 値 echo)', () => {
     const r = syncStartInput.safeParse({ origin: 'agent-x.v2' });
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data.origin).toBe('agent-x.v2');
+    if (r.success) {
+      expect(r.data.origin).toBe('agent-x.v2');
+    }
     expect(syncStartInput.safeParse({ origin: 'Agent' }).success).toBe(false);
     expect(syncStartInput.safeParse({}).success).toBe(false);
   });

@@ -16,6 +16,9 @@
 - Organization テーブルが 0 件のとき（初回デプロイ直後）のみ表示
 - Organization が存在する場合は `/login` にリダイレクト
 
+
+> **実装**: `pages/setup.*`。変更操作: `POST /setup?setup`。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## ワイヤーフレーム

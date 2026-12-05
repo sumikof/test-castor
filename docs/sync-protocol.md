@@ -105,7 +105,7 @@ TMS Web Service（ハブ）と衛星サービス（Discovery等）間のテス�
 - 2人目の INSERT が一意制約に衝突 → **409 `DUPLICATE_SYNC_SESSION`**
 
 **`origin` の規則:**
-- 小文字・英数字・ハイフン・アンダースコアのみ
+- 小文字英数字・ハイフン・アンダースコア・ドット（`[a-z0-9\-_.]`）のみ、1〜128 文字
 - 既知プレフィックス推奨（例: `discovery-`, `selfheal-`）
 - mirror 権威判定・stale 判定は完全一致に依存するため、正規化を厳守すること
 
@@ -194,7 +194,8 @@ TMS Web Service（ハブ）と衛星サービス（Discovery等）間のテス�
 **D1 制約への対応:**
 - 1 INSERT 文あたり ≤16 行（D1 の bind パラメータ上限）
 - 1 chunk リクエストあたり ≤500 観測（`max_chunk_size` で通知）
-- 観測全体のバイトサイズは Zod で上限検証（D1 行サイズ 2MB 上限）
+- 1 chunk リクエストの本文は ≤10 MiB（10,485,760 バイト）。超えると 413（SC-27）。観測が大きいときは件数を減らして分割する
+- 観測全体のバイトサイズは Zod で上限検証（D1 行サイズ 2MB 上限）。`source_ref` は 10 KiB 以内（SC-29）
 
 **スライディング失効:**
 
@@ -236,7 +237,14 @@ chunk リクエストを受けるたびに `expires_at` を「現在時刻 + 10�
 
 **大規模セットの分割実行:**
 
-工程 3〜7 は `LIMIT` ウィンドウで分割される。`more: true` が返る間、同一トークンで再送すると続きから処理される。全工程が冪等設計のため、クラッシュ後の再送も安全に収束する。
+工程 0〜7 はすべて `SYNC_COMMIT_WINDOW_LIMIT`（既定 500 行）のウィンドウで分割される（工程 0〜2 のウィンドウ化は B-24 / SC-19）。処理が残っている間は次の応答を返すので、同一トークンで再送すると続きから処理される。全工程が冪等設計のため、クラッシュ後の再送も安全に収束する（202 の回数は変わりうるが、最終的な 200 の結果は 1 回で処理した場合と同じ）。
+
+```json
+HTTP/1.1 202 Accepted
+{ "status": "in_progress", "more": true }
+```
+
+確定済みのセッションに commit を再送すると、保存済みの結果（200）を再び返す。
 
 ---
 
@@ -501,7 +509,7 @@ JOIN SyncSession ss ON ss.token = o.sync_token
 | セットサイズ | 戦略 |
 |---|---|
 | 小規模（≤数十件） | start → 1 chunk → commit を**1 batch() = 1トランザクション**で完全原子実行 |
-| 大規模 | 工程 3〜7 を `LIMIT` ウィンドウで分割。同一トークン再送で続きから収束 |
+| 大規模 | 工程 0〜7 をウィンドウで分割。同一トークン再送で続きから収束 |
 
 ### Mid-commit クラッシュの回復
 
@@ -518,8 +526,9 @@ JOIN SyncSession ss ON ss.token = o.sync_token
 | 同一 origin の active セッションが存在 | 409 | `DUPLICATE_SYNC_SESSION` | 既存セッションの commit/失効を待つ |
 | セッション失効 | 410 | `SESSION_EXPIRED` | 新しい start から再開 |
 | トークンのプロジェクト不一致 | 403 | `CROSS_TENANT` | 設定を見直す |
-| レートリミット超過 | 429 | `RATE_LIMITED` | `Retry-After` ヘッダに従う |
+| レートリミット超過 | 429 | `RATE_LIMITED`（`message`: `too many sync requests`） | `Retry-After` ヘッダに従う |
 | chunk サイズ超過 | 422 | `VALIDATION_FAILED` | `max_chunk_size` 以下に分割 |
+| chunk 本文が 10 MiB 超（SC-27） | 413 | `VALIDATION_FAILED` | 1 chunk の観測数を減らして分割 |
 | OCC 競合（commit 内部） | — | — | 発生しない（commit はシステム操作で OCC 非対象） |
 
 ---
@@ -625,4 +634,4 @@ def sync(project_id, origin, observations):
 | 行サイズ 2MB | observed のバイトサイズを Zod で検証 |
 | DB容量 10GB | 変化点のみ記録 + 定期パージ + 容量監視 |
 | 単一ライタ | chunk は append のみ（競合最小化）、commit の集合文で効率化 |
-| UPDATE … LIMIT | D1 サポート済。冪等 WHERE 前提で移植互換テスト必須 |
+| UPDATE / DELETE … LIMIT | 本番 D1 は拒否する（Miniflare は受け付ける）。使わずに `WHERE rowid IN (SELECT rowid … LIMIT n)` と自己除外述語で分割する（G-02, G-05） |

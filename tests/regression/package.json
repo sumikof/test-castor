@@ -1,0 +1,14 @@
+{
+  "name": "tms-regression-suite",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:api": "vitest run --config vitest.config.ts",
+    "test:ui": "playwright test --config playwright.config.ts --trace off",
+    "test": "npm run test:api && npm run test:ui"
+  },
+  "devDependencies": {
+    "vitest": "~3.2.0",
+    "@playwright/test": "1.63.0"
+  }
+}

@@ -1,7 +1,7 @@
 // Gherkin ビュー描画のテスト。docs/screens/testcase/S-13-gherkin-view.md「要素カタログ」「API 呼び出し」、
 // docs/usecase.md UC-20 の例と一致させる。
-import { describe, it, expect } from 'vitest';
-import { renderGherkin } from '../../src/domain/gherkin';
+import { describe, expect, it } from 'vitest';
+import { buildExamplesTable, buildGherkinLines, renderGherkin } from '../../src/domain/gherkin';
 
 describe('renderGherkin', () => {
   it('パラメータなし・target あり: S-13/UC-20 の例と完全一致する(Feature には target を使用)', () => {
@@ -34,7 +34,9 @@ describe('renderGherkin', () => {
       then: 'T',
       parameters: null,
     });
-    expect(out).toBe(['Feature: マイタイトル', '', '  Scenario: マイタイトル', '    Given G', '    When W', '    Then T'].join('\n'));
+    expect(out).toBe(
+      ['Feature: マイタイトル', '', '  Scenario: マイタイトル', '    Given G', '    When W', '    Then T'].join('\n'),
+    );
   });
 
   it('target が空文字の場合もタイトルにフォールバックする', () => {
@@ -84,7 +86,11 @@ describe('renderGherkin', () => {
       expect(line.endsWith('|')).toBe(true);
     }
 
-    const cellsOf = (line: string) => line.split('|').slice(1, -1).map((c) => c.trim());
+    const cellsOf = (line: string) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((c) => c.trim());
     expect(cellsOf(tableLines[0] ?? '')).toEqual(['name', 'age', 'expected']);
     expect(cellsOf(tableLines[1] ?? '')).toEqual(['負の値', '-1', 'エラー「0以上を入力してください」']);
     expect(cellsOf(tableLines[2] ?? '')).toEqual(['下限境界', '0', '成功']);
@@ -106,9 +112,60 @@ describe('renderGherkin', () => {
     });
     const lines = out.split('\n');
     const tableLines = lines.slice(lines.indexOf('    Examples:') + 1);
-    const cellsOf = (line: string) => line.split('|').slice(1, -1).map((c) => c.trim());
+    const cellsOf = (line: string) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((c) => c.trim());
     expect(cellsOf(tableLines[0] ?? '')).toEqual(['balance', 'amount', 'expected']);
     expect(cellsOf(tableLines[1] ?? '')).toEqual(['50', '1000', 'error']);
     expect(cellsOf(tableLines[2] ?? '')).toEqual(['0', '500', 'error']);
+  });
+
+  it('API 回帰の正本: inputs キー展開 + JSON セル + 表示幅パディング', () => {
+    const out = renderGherkin({
+      title: 'Outline',
+      target: null,
+      given: 'g',
+      when: 'w',
+      then: 't',
+      parameters: [
+        { inputs: { a: 1, b: 'x' }, expected: { ok: true } },
+        { inputs: { a: 2, b: 'y' }, expected: { ok: false } },
+      ],
+    });
+    expect(out).toBe(
+      'Feature: Outline\n\n  Scenario Outline: Outline\n    Given g\n    When w\n    Then t\n\n    Examples:\n' +
+        '      | a | b | expected     |\n      | 1 | x | {"ok":true}  |\n      | 2 | y | {"ok":false} |',
+    );
+  });
+
+  it('inputs がオブジェクトでなければ inputs 列 1 本に JSON を出す', () => {
+    expect(buildExamplesTable([{ inputs: [1, 2], expected: 'e' }])).toEqual({
+      header: ['inputs', 'expected'],
+      rows: [['[1,2]', 'e']],
+    });
+  });
+
+  it('SC-22: 複数行ステップの継続行は 6 空白で字下げする(AC-181)', () => {
+    const out = renderGherkin({
+      title: 'ML',
+      target: null,
+      given: 'line1\nline2',
+      when: 'w',
+      then: 't',
+      parameters: null,
+    });
+    expect(out).toBe('Feature: ML\n\n  Scenario: ML\n    Given line1\n      line2\n    When w\n    Then t');
+    expect(
+      buildGherkinLines({ title: 'ML', target: null, given: 'a', when: 'b\nc\nd', then: 't', parameters: null }).when,
+    ).toBe('    When b\n      c\n      d');
+  });
+
+  it('B-15: 画面の Examples 表もテキストと同じ列構成(name, inputs キー, expected)', () => {
+    expect(buildExamplesTable([{ name: 'a', inputs: { x: 1, y: 2 }, expected: 'ok' }])).toEqual({
+      header: ['name', 'x', 'y', 'expected'],
+      rows: [['a', '1', '2', 'ok']],
+    });
   });
 });

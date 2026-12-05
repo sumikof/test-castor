@@ -10,6 +10,9 @@
 | 必要ロール | admin |
 | スペック | 定義済み |
 
+
+> **実装**: `pages/projects/[pid]/tokens/index.*`（失効確認は `tokens/[id]/revoke-confirm.*`）。変更操作: `POST …/tokens/:id/revoke-confirm?revoke`。ブラウザは JSON API を呼ばず、ページのローダ/アクションが業務モジュールを直接呼ぶ（下の「API 呼び出し」は対応する業務操作の参照）。対応表は [screens.md](../../screens.md#実装の対応表pages-と名前付きアクション)。
+
 ---
 
 ## ワイヤーフレーム
@@ -46,11 +49,11 @@
 
 | 列名 | data-testid | 内容 | ソート |
 |---|---|---|---|
-| 名前 | `token-name` | トークンのラベル | — |
-| 作成日 | `token-created-at` | `created_at` を日付フォーマット | — |
-| 最終使用 | `token-last-used` | `last_used_at` を日付フォーマット。未使用時は「未使用」 | — |
-| 状態 | `token-status` | `revoked_at` の有無で判定。有効 / 失効済み バッジ表示 | — |
-| 操作 | `token-actions` | 失効ボタン（有効なトークンのみ） | — |
+| 名前 | `token-name-{id}` | トークンのラベル | — |
+| 作成日 | `token-created-at-{id}` | `created_at` を日付フォーマット | — |
+| 最終使用 | `token-last-used-{id}` | `last_used_at` を日付フォーマット。未使用時は「未使用」 | — |
+| 状態 | `token-status-{id}` | `revoked_at` の有無で判定。有効 / 失効済み バッジ表示 | — |
+| 操作 | `token-actions-{id}` | 失効ボタン（有効なトークンのみ） | — |
 
 ### 操作要素
 
