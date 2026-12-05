@@ -1,9 +1,7 @@
-/* public/app.css
- * TMS の最小クラスレス寄り CSS(task-17-brief.md)。Task 17 時点では認証画面(S-01/S-02)+
- * 共通レイアウト(グローバルヘッダー・プロジェクトコンテキストヘッダー・パンくず・トースト)を
- * 満たす分だけで足りるが、Task 18-21 が同じ語彙(.btn/.field/.badge/.diff-row 等)をそのまま
- * 再利用できるよう、一覧・詳細・ダイアログ・バッジ・Diff 表示に使うクラスもここで先に用意しておく。
- * フレームワーク非依存の素の CSS(ビルドステップ無し)。
+/* src/ui/app.css
+ * The whole UI stylesheet: plain CSS without a build step of its own, imported once by pages/layout.tsx.
+ * Class vocabulary: .btn / .field / .badge / .diff-row / .table-scroll …; data-testid attributes are
+ * the test contract, never class names.
  */
 
 :root {
@@ -16,7 +14,8 @@
   --color-primary-hover: #1f3fa3;
   --color-danger: #c0392b;
   --color-danger-bg: #fdecea;
-  --color-success: #1e8e5a;
+  /* 4.8:1 on --color-success-bg (WCAG AA for the small badge text) */
+  --color-success: #187a4c;
   --color-success-bg: #e8f6ef;
   --color-warn: #9a6b00;
   --color-warn-bg: #fff4dd;
@@ -181,7 +180,8 @@ a:hover {
 .breadcrumb-entry {
   display: inline;
 }
-.breadcrumb-sep {
+.breadcrumb-entry + .breadcrumb-entry::before {
+  content: '>';
   margin: 0 var(--spacing-1);
   color: var(--color-text-muted);
 }
@@ -220,10 +220,6 @@ a:hover {
 .alert-error {
   background: var(--color-danger-bg);
   color: var(--color-danger);
-}
-.alert-success {
-  background: var(--color-success-bg);
-  color: var(--color-success);
 }
 .alert-warn {
   background: var(--color-warn-bg);
@@ -322,30 +318,18 @@ textarea:focus {
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* Set by useSubmitGuard (src/ui/components/submit-guard.ts) while a form submission is in flight. */
 .btn.is-loading {
-  position: relative;
-  color: transparent;
-}
-.btn.is-loading::after {
-  content: '';
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  border-top-color: #fff;
-  animation: btn-spin 0.6s linear infinite;
-}
-@keyframes btn-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  opacity: 0.7;
+  cursor: progress;
 }
 
 /* ---- バッジ(Task 19/20 のステータス・ownership・drift/stale 表示用のプレースホルダ) ---- */
 
 .badge {
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 0.78rem;
@@ -365,14 +349,6 @@ textarea:focus {
 .badge-archived {
   background: #eef0f4;
   color: #8b93a1;
-}
-.badge-human {
-  background: #e6effe;
-  color: #2952cc;
-}
-.badge-machine {
-  background: #f1eefe;
-  color: #6a3fd6;
 }
 .badge-drift {
   background: var(--color-warn-bg);
@@ -411,6 +387,7 @@ th {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 0.85rem;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .diff-row.diff-add {
   background: var(--color-success-bg);
@@ -566,6 +543,7 @@ th {
 }
 .bulk-bar-select-all {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: var(--spacing-1);
 }
@@ -658,15 +636,6 @@ th {
   margin-bottom: var(--spacing-3);
   background: var(--color-surface);
 }
-.section h3 {
-  margin-top: 0;
-}
-.param-table {
-  margin-bottom: var(--spacing-2);
-}
-.param-table input {
-  width: 100%;
-}
 .tag-editor {
   display: flex;
   flex-wrap: wrap;
@@ -734,6 +703,12 @@ form .dialog-actions .btn {
 }
 .multiline {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Field headings of the detail page (h2 under the page's h1; sized like the former h3). */
+.field-heading {
+  font-size: 1.05rem;
+  margin: var(--spacing-3) 0 var(--spacing-1);
 }
 
 .tab-bar {

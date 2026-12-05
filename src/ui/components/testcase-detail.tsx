@@ -246,29 +246,29 @@ export function BasicInfoView({ tc }: { tc: TestCase }) {
         </span>
       </div>
       <div className="field">
-        <h3>Given</h3>
+        <h2 className="field-heading">Given</h2>
         <p className="multiline" data-testid="display-given">
           {tc.given}
         </p>
       </div>
       <div className="field">
-        <h3>When</h3>
+        <h2 className="field-heading">When</h2>
         <p className="multiline" data-testid="display-when">
           {tc.when}
         </p>
       </div>
       <div className="field">
-        <h3>Then</h3>
+        <h2 className="field-heading">Then</h2>
         <p className="multiline" data-testid="display-then">
           {tc.then}
         </p>
       </div>
       <div className="field">
-        <h3>パラメータ</h3>
+        <h2 className="field-heading">パラメータ</h2>
         <ParametersDisplay parameters={tc.parameters} testId="display-parameters" rowPrefix="param-display-row" />
       </div>
       <div className="field" data-testid="display-metadata">
-        <h3>メタデータ</h3>
+        <h2 className="field-heading">メタデータ</h2>
         <p>
           タグ:{' '}
           {tags.length === 0
@@ -387,7 +387,7 @@ function DiffTab({ tc, diff }: { tc: TestCase; diff: TestCaseDiff }) {
         const change = changes[field];
         return (
           <div key={field} className="diff-section" data-testid={`diff-section-${field}`}>
-            <h3>{label}</h3>
+            <h2 className="field-heading">{label}</h2>
             {change ? (
               <>
                 <div className="diff-row diff-remove" data-testid="diff-line-removed">
