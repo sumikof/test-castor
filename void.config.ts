@@ -20,6 +20,12 @@ export default defineConfig({
   worker: { compatibility_date: '2026-06-01' },
   cloudflare: {
     name: 'tms-web-service',
+    // Traffic is declared here, not in the dashboard: from the second deploy on, `void deploy` refuses
+    // to republish a Worker whose workers.dev / preview URL settings it does not own. Production is
+    // served on workers.dev. Per-version preview URLs stay off: they would expose older or untested
+    // versions with the production D1 and secrets (docs/deployment.md §9.1).
+    workers_dev: true,
+    preview_urls: false,
     d1_databases: [
       {
         binding: 'DB',
