@@ -22,8 +22,12 @@ services:
     volumes:
       - .:/app
       - node-modules:/app/node_modules
+      # Void's generated files (local-d1.json, entry.ts, types) stay in the container: the dev server
+      # writes container paths there, which must not replace the host's .void/ (C2-05).
+      - void-generated:/app/.void
       - void-state:/state
 
 volumes:
   node-modules:
+  void-generated:
   void-state:

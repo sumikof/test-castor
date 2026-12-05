@@ -10,14 +10,18 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
+# The dev server runs as the image's non-root `node` user (uid 1000). The directories that compose
+# mounts named volumes on are created here and owned by `node`, so new volumes start owned by it.
+RUN mkdir -p /app/node_modules /app/.void /state && chown -R node:node /app /state
 WORKDIR /app
-COPY package.json package-lock.json ./
+USER node
+COPY --chown=node:node package.json package-lock.json ./
 # Optional extra CA for TLS-intercepting proxies: docker build --secret id=ca,src=/path/ca.crt
-RUN --mount=type=secret,id=ca,required=false \
+RUN --mount=type=secret,id=ca,required=false,uid=1000 \
   if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
   npm ci --no-audit --no-fund \
   && cp package-lock.json node_modules/.package-lock.json.installed
-COPY . .
+COPY --chown=node:node . .
 
 ENV VITE_HOST=0.0.0.0 \
     VOID_PERSIST_TO=/state \

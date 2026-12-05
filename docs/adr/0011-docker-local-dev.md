@@ -10,6 +10,7 @@
 - ヘルスチェックは `GET /api/v1/health`。
 - 開発用の `SESSION_SIGNING_KEYS` は compose.yaml の既定値で与える（本番は secret 必須）。`.env` は任意。Void はリポジトリ直下に `.env` 以外の `.env.*` があると開発サーバを起動しないため、`.env.example` は置かず、環境変数の正本は `env.ts`（型・既定値）とし、サンプル値は `docs/development.md` に記載する。
 - テストもコンテナ内で実行できる（`docker compose run --rm app npm test`）。
+- コンテナは非 root の `node` ユーザーで動き、`node_modules`・`/app/.void`・`/state` は名前付きボリューム（ホストの `.void/` を書き換えない。C2-05 で追加）。
 
 ## 理由
 ホストに Node.js や Cloudflare ログインを要求せず、本番と同じ workerd ランタイムで動かす。

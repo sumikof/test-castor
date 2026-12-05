@@ -207,7 +207,10 @@ docker compose logs app | grep -E "Applied|dev-start"
 
 - http://127.0.0.1:5173 で開く。ポートはループバックにだけ公開する。変えるときは `TMS_HOST_PORT=5174 docker compose up -d`。
 - ソースはバインドマウントなので、ホストで編集すると HMR で反映される。変更が届かない環境では `VITE_USE_POLLING=1`。
-- `node_modules` とローカル D1（`/state`）は名前付きボリューム。再起動してもデータは残る。消すときは `docker compose down -v`。
+- `node_modules`、Void の生成物（`/app/.void`）、ローカル D1（`/state`）は名前付きボリューム。再起動してもデータは残る。消すときは `docker compose down -v`。
+  `/app/.void` をボリュームにしているので、コンテナの dev サーバーがホストの `.void/`（`local-d1.json`・`entry.ts`）をコンテナのパスで書き換えることはない（C2-05）。
+- コンテナはイメージの非 root ユーザー `node`（uid 1000）で動く。ボリュームは新規作成時にイメージ側の所有者（`node`）を引き継ぐ。
+  root で動いていた以前のイメージで作ったボリュームが残っていると `EACCES` で起動しないので、一度 `docker compose down -v` してから起動し直す。
 - `package-lock.json` が変わると、次の起動時にコンテナ内で `npm ci` し直す（`db/seed/dev-start.sh`）。
 - テストもコンテナ内で流せる: `docker compose run --rm -T app npm run test`。
 
@@ -272,8 +275,8 @@ npx void db reset                        # ローカル D1 を作り直して全
 
 - `void db` が操作するのは、最後に起動した dev サーバーの保存先。dev サーバーが起動時に `.void/local-d1.json` に記録する。
   `void db` に `VOID_PERSIST_TO` を付けても効かないので、別の保存先を操作するときはその保存先で dev サーバーを一度起動する。
-- Docker の dev サーバーもバインドマウント越しに同じファイルへ記録する（`projectRoot` が `/app`）。その後ホストで `void db` を使うと
-  "local D1 state … is stale" で止まるので、ホストで `npm run dev` を一度起動して記録を更新する。
+- Docker の dev サーバーはコンテナ内の `/app/.void`（名前付きボリューム）に記録するので、ホストの記録は変わらない。
+  Docker 側の D1 を操作するときは `docker compose exec app npx void db …`。
 - ローカルの適用履歴は `_void_migrations` 表に入る。本番 D1 は `void.config.ts` の `migrations_table`（`d1_migrations`）を使う。
 
 ## 7. トラブルシュート
