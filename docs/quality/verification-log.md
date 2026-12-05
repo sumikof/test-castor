@@ -73,3 +73,15 @@
 | 本番スモーク | `bash scripts/smoke.sh https://tms-web-service.robogame.workers.dev` | 0 | 6 PASS / 0 failing（secret 設定後） |
 
 未検証: 本番での初期セットアップと管理者ログイン（運用者が `SETUP_TOKEN` で実施する。`docs/deployment.md` §9.1）。
+
+## Docker の素の起動を CI で検証（2026-12-05）
+
+作業環境では Docker Hub の制限（429）とプロキシの都合で、上書きファイルなしの `docker compose up --build` を実行できない。
+そこで CI にジョブ `docker` を追加し、リポジトリの `compose.yaml` だけで起動を確かめるようにした。
+
+| 検証 | 結果 |
+|---|---|
+| ジョブ `docker` の初回（run 47519240290） | **失敗**: `EACCES: permission denied, open '/app/.void-wrangler.jsonc.….tmp'`。コンテナは uid 1000 で動くが、チェックアウトの所有者は uid 1001 で、Void がソースの隣に書けなかった |
+| 修正（`docker/entrypoint.sh`: チェックアウトの所有者の uid/gid で dev サーバーを動かす） | 作業環境で確認: uid 1001 所有・新規ボリュームで healthy、PID 1 は uid 1001、`/login` 200、再起動後も healthy、`compose run` で単体テスト 226/226。root 所有のチェックアウトで旧ボリュームを再利用しても healthy |
+| ジョブ `docker`（run 47519754037、GitHub ランナー、上書きなし） | **success**: `docker compose up --build --detach --wait` で healthy、health `{"status":"ok"}`、`GET /login` 200、dev サーバーは uid 1001。所要 87 秒 |
+| `npm run check` | 終了コード 0、314/314 |
