@@ -24,7 +24,7 @@ export default defineConfig({
       {
         binding: 'DB',
         database_name: 'tms',
-        database_id: '00000000-0000-0000-0000-000000000000',
+        database_id: 'deb0549f-2f62-4cee-96f1-b196097638d9',
         migrations_dir: 'db/migrations',
         migrations_table: 'd1_migrations',
       },

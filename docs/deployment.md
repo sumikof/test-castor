@@ -3,10 +3,10 @@
 TMS を Cloudflare Workers へデプロイする手順と、旧 Hono 実装が動いている既存 Worker / D1 から Void 実装へ切り替える
 初回カットオーバーの予行手順（設計レビュー H5）。構成は [architecture.md](architecture.md)、データ移行は [data-migration.md](data-migration.md)。
 
-> **検証状況**: このリポジトリの作業では Cloudflare へのログイン・デプロイを一度も行っていない（本番デプロイは承認なしに実施しない）。
-> 本書の手順は Void 1.13.1 の CLI ヘルプ・同梱ドキュメント（`node_modules/void/docs/integrations/cloudflare.md`、
-> `node_modules/void/docs/reference/cli/{database,secrets}.md`）・ソースと、ローカル（`vite build` / `vite preview`）での確認に基づく。
-> **【未検証】** と付けた手順は Cloudflare 上で一度も実行していないので、本番の前に必ずステージングで予行する。
+> **検証状況（2026-12-05）**: 旧実装は一度も Cloudflare に配備されていない。新実装の初回デプロイを作業用コンテナから試み、
+> D1 `tms` の作成と 4 件のマイグレーション適用までは Cloudflare 上で実行・確認した（§8）。Worker のアップロードは作業環境側の制約で
+> 失敗したため、Worker の公開は `.github/workflows/deploy.yml`（GitHub Actions）から行う。
+> **【未検証】** と付けた手順は Cloudflare 上で一度も実行していない。
 
 ## 1. デプロイされるもの
 
@@ -18,8 +18,8 @@ TMS を Cloudflare Workers へデプロイする手順と、旧 Hono 実装が�
 | Cron Trigger `0 * * * *` | `crons/maintenance.ts` の `export const cron` | デプロイ時に Void が登録する |
 | Worker secret `SESSION_SIGNING_KEYS`（と必要なら `SESSION_ACTIVE_KEY_ID`） | `env.ts` | **手で設定する**（§3） |
 
-`void.config.ts` の `database_id` は現在プレースホルダ（`00000000-0000-0000-0000-000000000000`）。`void.lock.json` も同じ値を記録している。
-初回デプロイ（またはリンク）で実際の ID に置き換わったら、`void.config.ts` と `void.lock.json` を**両方コミット**する。
+`void.config.ts` と `void.lock.json` の `database_id` は本番 D1 `tms` の実 ID（2026-12-05 作成）。`void.lock.json` には Cloudflare のアカウント ID も記録される（秘密ではない）。
+注意: Void はプレースホルダとして `local` だけを認識する。UUID 形式の値（例 `00000000-…`）は実 ID とみなされ、D1 の自動作成が行われない。
 生成される `.cloudflare/`・`.void/`・`.void-wrangler.jsonc` はコミットしない（gitignore 済み）。
 
 ## 2. 前提
@@ -160,3 +160,24 @@ HSTS は Worker も付けるが（`max-age=31536000; includeSubDomains`、preloa
 直接 Cloudflare デプロイでは、secret `CRON_SECRET` を設定し、その値を `x-void-internal` ヘッダに入れて `POST /__void/scheduled` すると cron を手動起動できる
 （Void のドキュメント。【未検証】。TMS では `CRON_SECRET` を `env.ts` に宣言していないため、必要になったら宣言を追加する）。
 通常は毎時の Cron Trigger に任せる（内容は [operations.md §4.1](operations.md#41-定期メンテナンスcron)）。
+
+## 9. 初回デプロイの記録（2026-12-05）
+
+| 手順 | 結果 |
+|---|---|
+| API トークンの確認（`GET /accounts/{id}/tokens/verify`） | active。アカウントには無関係の Worker が 1 つだけあり、名前の衝突なし |
+| `npx void deploy --platform cloudflare`（1 回目） | 失敗: `database_id` が UUID 形式のプレースホルダだったため D1 が作られず、マイグレーション読み取りで停止（変更なし） |
+| D1 `tms` の作成（Cloudflare API）と `database_id` の設定 | 成功（`deb0549f-2f62-4cee-96f1-b196097638d9`） |
+| `npx void deploy --platform cloudflare`（2 回目） | D1 復元ポイント `00000000-0000000a-00005138-735b9851a6db4b8c4a84c621b9ef00d7` を保存し、4 件のマイグレーションを適用した。`SELECT name FROM d1_migrations` で 4 行を確認。続く静的アセットのアップロードが 401 で失敗し、Worker は作成されていない |
+
+401 の原因: アセットのアップロード（`POST /workers/assets/upload`）は API トークンではなく、アップロードセッションが返す短命 JWT を Bearer に使う。
+作業用コンテナのネットワークプロキシが Authorization ヘッダを保存済みの API トークンで上書きするため拒否された。Void やアプリの不具合ではない。
+D1 は空のままマイグレーション済みなので、復元ポイントへ戻す必要はない。
+
+残りの手順:
+
+1. GitHub リポジトリの secret に `CLOUDFLARE_API_TOKEN`（Workers Admin・D1 Edit）と `CLOUDFLARE_ACCOUNT_ID` を登録する。
+2. `main` へのマージ（または Actions の **Deploy** の手動実行）で `deploy.yml` が `npm run check` → `void deploy` を実行し、Worker・Durable Object・Cron Trigger を作る。
+3. `SESSION_SIGNING_KEYS` を設定する（§3）。設定までログインは 500 になる。
+4. §5 のスモークを実行し、`/setup` で初期管理者を作る。結果をこの表に追記する。
+
