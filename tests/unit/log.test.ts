@@ -55,6 +55,14 @@ describe('requestIdOf', () => {
     expect(generated).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(requestIdOf(new Headers())).not.toBe(generated);
   });
+
+  it('replaces a cf-ray that is too long or has other characters with a random UUID (C3-05)', () => {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    expect(requestIdOf(new Headers({ 'cf-ray': 'a'.repeat(128) }))).toBe('a'.repeat(128));
+    for (const bad of ['a'.repeat(129), 'abc def', 'x"}{"level":"info', 'id\u00e9', 'a/b', 'a.b', 'a_b']) {
+      expect(requestIdOf(new Headers({ 'cf-ray': bad })), bad).toMatch(uuid);
+    }
+  });
 });
 
 describe('errorFields', () => {

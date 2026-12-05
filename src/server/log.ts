@@ -14,9 +14,16 @@ export interface LogFields {
 
 const requestIds = new AsyncLocalStorage<string>();
 
-/** The request id of a request: its `cf-ray` header when Cloudflare set one, otherwise a random id. */
+/** Shape of an accepted `cf-ray` value (C3-05): 1–128 characters of `[0-9A-Za-z-]`. */
+const REQUEST_ID_RE = /^[0-9A-Za-z-]{1,128}$/;
+
+/**
+ * The request id of a request: its `cf-ray` header when it looks like one (on Cloudflare the edge sets
+ * it; in dev, preview or Docker a client can send anything), otherwise a random UUID (C3-05).
+ */
 export function requestIdOf(headers: Headers): string {
-  return headers.get('cf-ray') || crypto.randomUUID();
+  const ray = headers.get('cf-ray');
+  return ray !== null && REQUEST_ID_RE.test(ray) ? ray : crypto.randomUUID();
 }
 
 /** Runs `fn` with `requestId` attached to every line it logs (also across awaits). */
