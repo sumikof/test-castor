@@ -31,7 +31,7 @@ Organization が未存在の間は、ヘッダ `X-Setup-Token: <SETUP_TOKEN の�
 | 値が一致する | 本文の検証へ進む |
 
 - 判定は本文の検証より前に行う（トークンが無ければ 422 にはならず 403）。比較は定数時間、前後の空白は無視する。
-- Organization が既に存在するときはヘッダを見ない（あってもなくても下記の 409）。
+- Organization が既に存在するときはヘッダを見ない。本文が正しければ 409、本文が不正なら 422（どちらもトークンの有無に関係しない）。
 - クロスオリジン（`Origin` 不一致）の要求はトークンより前に 403 `FORBIDDEN` で拒否される（ADR-0006）。
 
 ### リクエスト仕様
@@ -99,8 +99,8 @@ X-Setup-Token: <SETUP_TOKEN の値>
 | エラーコード | HTTP | 条件 |
 |---|---|---|
 | `FORBIDDEN` | 403 | Organization 未存在で、`X-Setup-Token` が無い・一致しない、またはサーバに `SETUP_TOKEN` が設定されていない（SC-30）。クロスオリジン要求 |
-| `SETUP_ALREADY_COMPLETE` | 409 | Organization が既に存在する（`X-Setup-Token` の有無に関係なく） |
-| `VALIDATION_FAILED` | 422 | 入力値バリデーションエラー（トークンが正しいときのみ） |
+| `SETUP_ALREADY_COMPLETE` | 409 | Organization が既に存在し、本文が正しい（`X-Setup-Token` の有無に関係なく） |
+| `VALIDATION_FAILED` | 422 | 入力値バリデーションエラー。Organization 未存在ならトークンが正しいときのみ、既に存在するならトークンに関係なく |
 
 ### 業務ルール
 

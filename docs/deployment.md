@@ -204,7 +204,7 @@ D1 は空のままマイグレーション済みなので、復元ポイント�
 
 残りの手順（この順に行う）:
 
-1. GitHub リポジトリの secret に `CLOUDFLARE_API_TOKEN`（Workers Admin・D1 Edit）と `CLOUDFLARE_ACCOUNT_ID` を登録する。
+1. GitHub Environment `production` の secret に `CLOUDFLARE_API_TOKEN`（Workers Admin・D1 Edit）と `CLOUDFLARE_ACCOUNT_ID` を登録する（§10。リポジトリ secret に置いた場合は Environment へ移して削除する）。
 2. **デプロイ**: §10 の GitHub Environment `production` を用意し、`main` にマージする。CI が成功すると **Deploy** が自動で走り（手動実行も `main` からなら可）、
    `npm run check` → `void deploy` → スモークで Worker・Durable Object・Cron Trigger を作る。初回は Worker が存在しないので secret より先にデプロイが要る。
    この時点で公開 URL ができるが、`SETUP_TOKEN` が未設定の間はセットアップが常に拒否される（fail-closed、ADR-0012）ので先取りされない。急ぐ必要はない。

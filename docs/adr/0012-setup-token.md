@@ -14,7 +14,7 @@ workers.dev の公開 URL ができると、運用者がセットアップする
     判定は本文の検証より前に行う（未認証の相手に 422 の詳細を返さない）。
   - ページ: フォーム欄 `setup_token`（`data-testid="setup-token"`、`type="password"`）。不一致・未入力・未設定はその欄のフィールドエラーとして
     200 で再描画する（他の欄と同じ PRG + `ValidationError` パターン。入力値は再表示しない）。
-  - 組織が既にあるときは従来どおり（API は 409 `SETUP_ALREADY_COMPLETE`、`/setup` の GET は `/login` へ 302、アクションは 303 `/login?flash=setup_already_complete`）。
+  - 組織が既にあるときは従来どおり（API は本文が正しければ 409 `SETUP_ALREADY_COMPLETE`・不正なら 422、`/setup` の GET は `/login` へ 302、アクションは 303 `/login?flash=setup_already_complete`）。
     トークンの有無に関係なく同じ応答なので、セットアップ後に secret を消してもよい。
 - **fail-closed・開発用フォールバックなし**: `SETUP_TOKEN` が未設定・空白・32 バイト未満なら、どのビルド（dev・preview・本番）でもセットアップを拒否する
   （`src/server/config.ts` `getSetupToken()`）。`SESSION_SIGNING_KEYS`（SC-20）と同じ方針。

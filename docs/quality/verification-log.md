@@ -42,3 +42,19 @@
 | UI 回帰（Playwright） | `tests/regression/run.sh ui` | 0 | 51/51（39.9s） |
 | セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 0 failing |
 | Cloudflare 初回デプロイ | `npx void deploy --platform cloudflare` | 1 | D1 作成とマイグレーション 4 件の適用は成功、Worker アップロードは作業環境のプロキシ起因の 401（`docs/deployment.md` §9） |
+
+## 改善サイクル 3 完了時（2026-12-05, commit 031240c + ドキュメント修正）
+
+| ゲート | コマンド | 終了コード | 結果 |
+|---|---|---|---|
+| oxlint + knip + oxfmt --check + 型 + 単体/DB | `npm run check` | 0 | 27 ファイル / 314 テスト合格 |
+| プロダクションビルド | `npm run build` | 0 | — |
+| API 回帰 | `tests/regression/run.sh api` | 0 | 186/186 |
+| UI 回帰（Playwright） | `tests/regression/run.sh ui` | 0 | 52/52（48.4s） |
+| セキュリティプローブ | `bash tests/security/probe.sh` | 0 | 30 PASS / 0 failing |
+| Docker クリーンビルド | `docker compose down -v` → `build --no-cache` → `up -d` | 0 | ビルド 58 秒、起動から 10 秒で `healthy`。health 200・`/login` 200、実行ユーザー `node`、`SETUP_TOKEN` 既定値あり |
+| GitHub Actions CI（初回、`main` の 409541c） | `.github/workflows/ci.yml` | success | GitHub 上で全ゲート成功 |
+| GitHub Actions Deploy（初回、手動） | `.github/workflows/deploy.yml` | failure | `void deploy` が Cloudflare の資格情報検証で停止（Worker 未作成）。GitHub secret のトークン確認待ち |
+
+独立レビュー（`docs/quality/cycle-4-evaluation.md`）: サイクル 3 は条件なしで受理。Critical / High / Medium は残っていない。
+指摘 C4-01〜03（ドキュメントの食い違い）は同じコミットで修正した。
