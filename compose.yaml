@@ -1,0 +1,29 @@
+# Local development stack (ADR-0011). `docker compose up --build`, then open http://127.0.0.1:5173
+# Dev-only values below; production secrets are set with `void secret put`. See docs/development.md.
+name: tms
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        NODE_IMAGE: ${TMS_NODE_IMAGE:-node:24-bookworm-slim}
+    image: tms-web-service-dev
+    ports:
+      # Loopback only: the dev server is never exposed to the network.
+      - '127.0.0.1:${TMS_HOST_PORT:-5173}:5173'
+    environment:
+      VITE_HOST: 0.0.0.0
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-0}
+      VOID_PERSIST_TO: /state
+      SEED_DEV_DATA: ${SEED_DEV_DATA:-1}
+      # DEV-ONLY signing key. Never reuse it anywhere else.
+      SESSION_SIGNING_KEYS: ${SESSION_SIGNING_KEYS:-{"dev":"dev-only-signing-key-not-for-production"}}
+    volumes:
+      - .:/app
+      - node-modules:/app/node_modules
+      - void-state:/state
+
+volumes:
+  node-modules:
+  void-state:

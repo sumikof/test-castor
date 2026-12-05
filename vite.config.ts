@@ -11,6 +11,8 @@ export default defineConfig({
     host: process.env.VITE_HOST ?? '127.0.0.1',
     port: Number(process.env.VITE_PORT ?? 5173),
     strictPort: true,
+    // Bind mounts on macOS/Windows may not deliver file events into the container.
+    watch: process.env.VITE_USE_POLLING === '1' ? { usePolling: true, interval: 300 } : undefined,
   },
   plugins: [voidPlugin(persistTo ? { persistTo } : {}), voidReact()],
 });
