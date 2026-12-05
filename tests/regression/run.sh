@@ -35,6 +35,12 @@ fi
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tms-regression.XXXXXX")"
 SERVER_PID=""
+# The dev server records its persist directory in .void/local-d1.json, which `void db` commands
+# read. Keep the developer's own record and put it back on exit.
+LOCAL_D1_STATE="$REPO/.void/local-d1.json"
+if [ -f "$LOCAL_D1_STATE" ]; then
+  cp "$LOCAL_D1_STATE" "$TMP/local-d1.json"
+fi
 
 free_port() {
   node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'
@@ -76,7 +82,15 @@ stop_server() {
   SERVER_PID=""
 }
 
-cleanup() { stop_server; rm -rf "$TMP"; }
+restore_local_d1_state() {
+  if [ -f "$TMP/local-d1.json" ]; then
+    cp "$TMP/local-d1.json" "$LOCAL_D1_STATE"
+  else
+    rm -f "$LOCAL_D1_STATE"
+  fi
+}
+
+cleanup() { stop_server; restore_local_d1_state; rm -rf "$TMP"; }
 trap cleanup EXIT INT TERM
 
 STATUS=0
