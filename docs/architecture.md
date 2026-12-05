@@ -84,7 +84,8 @@ src/server/rate-limit.ts ──RPC──▶ durable-objects/rate-limiter.ts（bi
 
 依存方向: `routes | pages | middleware | crons → src/server → src/domain`。`src/domain` と `src/schemas` は Void にも DB にも依存しない。
 クライアントに配信されるコード（`pages/*.tsx` と `src/ui/**` のうち `server/` 以外）は `src/server/**`・`void/db`・`void/env` を import せず、
-`src/schemas/` からは zod を含まないモジュール（`limit-values.ts`・`enums.ts` など）だけを import する（zod がブラウザのバンドルに入るため）。
+`src/schemas/` からは zod を含まないモジュール（`limit-values.ts`・`enums.ts`）だけを import する（zod がブラウザのバンドルに入るため）。
+この規則は `oxlint.config.ts` の `no-restricted-imports`（対象 `pages/**/*.tsx`・`src/ui/**`（`src/ui/server/**` を除く）・`src/domain/**`、`import type` は可）が `npm run lint` で強制する（C2-04）。
 
 ## 4. 横断方針
 

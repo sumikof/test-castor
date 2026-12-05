@@ -24,6 +24,38 @@ export default defineConfig({
       rules: { 'no-console': 'off' },
     },
     {
+      // C2-04: client code (pages/**/*.tsx, src/ui/** except src/ui/server/**, and src/domain/** which
+      // they import) must not pull zod, the DB or env bindings, or server modules into the browser
+      // bundle. Of src/schemas only the zod-free constant modules are allowed. Type-only imports are
+      // erased at build time and stay allowed.
+      files: ['pages/**/*.tsx', 'src/ui/**', 'src/domain/**'],
+      excludeFiles: ['src/ui/server/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            paths: [
+              { name: 'zod', message: 'Client code must not import zod (C2-04).' },
+              { name: 'void/db', message: 'Client code must not import void/db (C2-04).' },
+              { name: 'void/env', message: 'Client code must not import void/env (C2-04).' },
+            ],
+            patterns: [
+              {
+                group: ['zod/*', '**/server', '**/server/**'],
+                allowTypeImports: true,
+                message: 'Client code must not import server modules or zod (C2-04).',
+              },
+              {
+                group: ['**/schemas/*', '!**/schemas/limit-values', '!**/schemas/enums'],
+                allowTypeImports: true,
+                message: 'Client code may only import the zod-free schemas/limit-values and schemas/enums (C2-04).',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Operator command-line scripts report on stdout/stderr.
       files: ['scripts/**'],
       rules: { 'no-console': 'off' },
