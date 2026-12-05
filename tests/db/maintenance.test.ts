@@ -1,0 +1,182 @@
+// Maintenance run against D1: observation retention (B-25 keeps the same rows as the legacy ROW_NUMBER
+// query), sync session sweep, expired UI sessions, sync work data and the summary line.
+import { sessions, syncSeen, syncSessions, syncStaging, testCaseObservations, testCases, users } from '@schema';
+import { db, eq, sql } from 'void/db';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { runMaintenance } from '../../src/server/maintenance';
+import { insertOrganization, insertProject, testCaseRow } from './fixtures';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOW = 1_800_000_000_000;
+const RETENTION_MS = 90 * DAY_MS;
+
+let organizationId: string;
+let projectId: string;
+
+beforeAll(async () => {
+  organizationId = await insertOrganization();
+  projectId = await insertProject(organizationId);
+});
+
+async function session(token: string, status: 'active' | 'committed' | 'expired', expiresAt = NOW + DAY_MS) {
+  await db.insert(syncSessions).values({ token, projectId, origin: token, status, startedAt: 1, expiresAt });
+}
+
+async function observation(token: string, testCaseId: string | null, createdAt: number, origin = 'ci') {
+  const id = crypto.randomUUID();
+  await db.insert(testCaseObservations).values({
+    id,
+    testCaseId,
+    externalRef: `ref-${id}`,
+    projectId,
+    fingerprint: id,
+    observed: '{}',
+    syncToken: token,
+    origin,
+    createdAt,
+  });
+  return id;
+}
+
+/** The legacy (pre-B-25) selection of purgeable observations. */
+async function legacyPurgeable(cutoff: number): Promise<Array<string>> {
+  const rows = await db.all<{ id: string }>(sql`
+    SELECT o.id AS id FROM test_case_observations o
+    JOIN sync_sessions s ON s.token = o.sync_token
+    WHERE s.status = 'committed' AND o.created_at < ${cutoff}
+      AND o.id NOT IN (
+        SELECT id FROM (
+          SELECT o2.id AS id, ROW_NUMBER() OVER (
+            PARTITION BY o2.test_case_id, o2.origin ORDER BY o2.created_at DESC, o2.id DESC
+          ) AS rn
+          FROM test_case_observations o2 JOIN sync_sessions s2 ON s2.token = o2.sync_token
+          WHERE s2.status = 'committed'
+        ) WHERE rn = 1
+      )`);
+  return rows.map((r) => r.id).sort();
+}
+
+async function observationIds(): Promise<Array<string>> {
+  const rows = await db.select({ id: testCaseObservations.id }).from(testCaseObservations);
+  return rows.map((r) => r.id).sort();
+}
+
+describe('runMaintenance', () => {
+  it('purges what the legacy query purged, in small batches, and logs one maintenance_run line', async () => {
+    const old = NOW - RETENTION_MS - DAY_MS;
+    await session('committed-1', 'committed');
+    await session('open-1', 'active');
+    const tcs = [testCaseRow(projectId), testCaseRow(projectId)];
+    for (const tc of tcs) {
+      await db.insert(testCases).values(tc);
+    }
+    const [a = '', b = ''] = tcs.map((tc) => tc.id ?? '');
+    // a/ci: three old committed rows (two purgeable) and one with an equal created_at tie.
+    for (const createdAt of [old - 3, old - 2, old - 1, old - 1]) {
+      await observation('committed-1', a, createdAt);
+    }
+    await observation('committed-1', a, old - 5, 'other'); // newest of (a, other): kept
+    await observation('committed-1', b, old - 9); // older than b's recent one: purged
+    await observation('committed-1', b, NOW - DAY_MS); // recent: kept
+    await observation('committed-1', null, old - 7);
+    await observation('committed-1', null, old - 6);
+    await observation('open-1', a, old - 100); // uncommitted: never purged
+
+    const cutoff = NOW - RETENTION_MS;
+    const expectedPurged = await legacyPurgeable(cutoff);
+    expect(expectedPurged).toHaveLength(5);
+    const before = await observationIds();
+
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const summary = await runMaintenance({
+      at: NOW,
+      observationRetentionMs: RETENTION_MS,
+      limits: {
+        purgeBatch: 2,
+        purgeMaxIterations: 10,
+        uiSessionBatch: 500,
+        uiSessionMaxIterations: 50,
+        workdataBatch: 500,
+        workdataMaxIterations: 50,
+      },
+    });
+    expect(log).toHaveBeenCalledWith(JSON.stringify(summary));
+    log.mockRestore();
+
+    expect(summary).toMatchObject({
+      event: 'maintenance_run',
+      observations_purged: 5,
+      observations_purge_iterations: 3,
+    });
+    expect(await observationIds()).toEqual(before.filter((id) => !expectedPurged.includes(id)));
+    expect(await legacyPurgeable(cutoff)).toEqual([]);
+  });
+
+  it('sweeps lapsed sync sessions, deletes expired UI sessions and dead sessions’ work data', async () => {
+    await session('lapsed', 'active', NOW - 1);
+    await session('dead', 'expired');
+    await session('live', 'active');
+    await db.insert(syncSeen).values([
+      { syncToken: 'dead', externalRef: 'x' },
+      { syncToken: 'lapsed', externalRef: 'y' },
+      { syncToken: 'live', externalRef: 'z' },
+    ]);
+    await db.insert(syncStaging).values({ syncToken: 'dead', externalRef: 'x', newTestCaseId: 'n' });
+    const userId = crypto.randomUUID();
+    await db.insert(users).values({
+      id: userId,
+      organizationId,
+      email: `${userId}@example.com`,
+      displayName: 'u',
+      role: 'viewer',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await db.insert(sessions).values([
+      { id: 'expired-1', userId, expiresAt: NOW, createdAt: 1 },
+      { id: 'expired-2', userId, expiresAt: NOW - 1, createdAt: 1 },
+      { id: 'valid', userId, expiresAt: NOW + 1, createdAt: 1 },
+    ]);
+
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const summary = await runMaintenance({
+      at: NOW,
+      observationRetentionMs: RETENTION_MS,
+      limits: {
+        purgeBatch: 500,
+        purgeMaxIterations: 100,
+        uiSessionBatch: 1,
+        uiSessionMaxIterations: 50,
+        workdataBatch: 1,
+        workdataMaxIterations: 50,
+      },
+    });
+    log.mockRestore();
+
+    expect(summary).toMatchObject({
+      sync_sessions_expired: 1,
+      ui_sessions_deleted: 2,
+      ui_session_iterations: 3,
+    });
+    // Work data of committed-1 (first test) has none; dead + lapsed: 2 seen + 1 staging rows.
+    expect(summary.sync_workdata_purged).toBe(3);
+    const [lapsed] = await db.select().from(syncSessions).where(eq(syncSessions.token, 'lapsed'));
+    expect(lapsed?.status).toBe('expired');
+    expect(await db.select().from(syncSeen)).toEqual([{ syncToken: 'live', externalRef: 'z' }]);
+    expect(await db.select({ id: sessions.id }).from(sessions)).toEqual([{ id: 'valid' }]);
+    expect(Object.keys(summary.table_counts)).toEqual([
+      'organizations',
+      'users',
+      'sessions',
+      'projects',
+      'test_cases',
+      'test_case_identities',
+      'test_case_observations',
+      'test_case_history',
+      'sync_sessions',
+      'sync_staging',
+      'api_tokens',
+    ]);
+    expect(summary.table_counts.sessions).toBe(1);
+  });
+});

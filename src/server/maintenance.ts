@@ -16,7 +16,6 @@ import {
 } from '@schema';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { and, count, db, eq, lte, sql } from 'void/db';
-import { getConfig } from './config';
 import { changesOf } from './db-utils';
 
 export interface MaintenanceLimits {
@@ -142,12 +141,20 @@ async function tableCounts(): Promise<Record<string, number>> {
   return counts;
 }
 
-/** One maintenance run at `at`; logs and returns the summary. */
-export async function runMaintenance(
-  at: number,
-  limits: MaintenanceLimits = DEFAULT_MAINTENANCE_LIMITS,
-): Promise<MaintenanceSummary> {
-  const cutoff = at - getConfig().observationRetentionMs;
+export interface MaintenanceOptions {
+  at: number;
+  /** Committed observations older than this are purged (the newest per test case and origin stays). */
+  observationRetentionMs: number;
+  limits?: MaintenanceLimits;
+}
+
+/** One maintenance run; logs and returns the summary. */
+export async function runMaintenance({
+  at,
+  observationRetentionMs,
+  limits = DEFAULT_MAINTENANCE_LIMITS,
+}: MaintenanceOptions): Promise<MaintenanceSummary> {
+  const cutoff = at - observationRetentionMs;
   const purge = await repeat(limits.purgeMaxIterations, async () => {
     const n = await purgeObservationBatch(cutoff, limits.purgeBatch);
     return { n, done: n < limits.purgeBatch };

@@ -131,11 +131,13 @@ async function runCommitWindow(session: SyncSessionRow, options: CommitOptions):
           AND (last_seen_sync_token IS NOT ${token} OR is_stale != 0)
         LIMIT ${windowLimit}
       )`),
-    // Step 4: identities of the origin that this session did not see become stale.
+    // Step 4: identities of the origin that this session did not see become stale (a seen identity
+    // that step 3 has not reached yet in this window is not one of them).
     db.update(testCaseIdentities).set({ isStale: 1 }).where(sql`rowid IN (
         SELECT rowid FROM test_case_identities
         WHERE project_id = ${pid} AND origin = ${origin}
           AND last_seen_sync_token IS NOT NULL AND last_seen_sync_token != ${token} AND is_stale = 0
+          AND external_ref NOT IN (SELECT external_ref FROM sync_seen WHERE sync_token = ${token})
         LIMIT ${windowLimit}
       )`),
     // Step 5: machine-owned test cases mirror the latest observation.
@@ -162,7 +164,14 @@ async function runCommitWindow(session: SyncSessionRow, options: CommitOptions):
           AND fingerprint IS NOT NULL AND fingerprint != ${latestFingerprint} AND drift = 0
         LIMIT ${windowLimit}
       )`),
-    // Step 7: canonical rollup of is_stale (approved and archived rows keep theirs).
+  ]);
+  // counts: [backfill, step 3, step 4, step 5, step 6]
+  if (counts.slice(1).some((n) => n >= windowLimit)) {
+    return true;
+  }
+  // Step 7 reads the identities: it runs once steps 3 and 4 are complete, so a windowed commit never
+  // rolls up a half-updated state (same result and timestamps as one unbounded run).
+  const [rolledUp = 0] = await batchChanges([
     db.update(testCases).set({ isStale: rollupIsStale(at, options.identityTtlMs), systemUpdatedAt: at })
       .where(sql`rowid IN (
         SELECT rowid FROM test_cases
@@ -171,7 +180,7 @@ async function runCommitWindow(session: SyncSessionRow, options: CommitOptions):
         LIMIT ${windowLimit}
       )`),
   ]);
-  return counts.slice(1).some((n) => n >= windowLimit);
+  return rolledUp >= windowLimit;
 }
 
 /**
