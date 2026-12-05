@@ -134,3 +134,164 @@ feature-inventory §2 の URL・testid・リダイレクト・フラッシュ文
 | B1 Backend A | `src/server/auth/**`, `src/server/{users,projects,tokens,setup,rate-limit}.ts`, `durable-objects/**`, `middleware/04.session.ts`, `routes/api/v1/{health,setup,auth,users}/**`, `routes/api/v1/projects/index.ts`, `routes/api/v1/projects/[pid]/index.ts`, `routes/api/v1/projects/[pid]/tokens/**` |
 | B2 Backend B | `src/domain/**`, `src/schemas/**`（errors.ts 以外）, `src/server/{testcases,history,serializers,maintenance}.ts`, `src/server/sync/**`, `routes/api/v1/projects/[pid]/{testcases,sync}/**`, `crons/**` |
 | F1 Frontend | `pages/**`, `src/ui/**`, `public/**` |
+
+## 8. UI パターン（検証済み）
+
+P0 スパイク（2026-12-05、Void 1.13.1 / @void/react 1.13.1）で、リポジトリ外のスクラッチアプリを `vite dev` と `vite build && vite preview` で起動し、
+curl と Playwright（JS 有効・無効の両方）で確認した結果。Frontend（`pages/**`）はこのパターンに従う。
+
+### 8.0 前提（全パターン共通）
+- 変更系フォームは**プレーンフォーム** `<form method="post" action="?<アクション名>">`。`useForm`/`<Form>` は JS 必須なので使わない。
+- **JS 有効時もクライアントルータはプレーンフォームを横取りしない**（Playwright で POST は毎回 `document` 要求＝通常のページ遷移）。
+  したがって JS 有効・無効で挙動は同一になり、テストも同じ期待値でよい。`<Link>` による GET 遷移のみクライアントルータが処理する。
+- アクションが値を返さない（または例外 `ValidationError`）と、**同じ POST 要求の中でローダが再実行され**、ページが `200` で描画される。URL は `?<アクション名>` 付きのまま（再読み込みすると再送確認が出る）。
+- ローダは POST の再描画でも呼ばれる（`c.req.method === 'POST'`）。**ローダは副作用を持たない**こと。
+- アクション内で `c.set()` した値は、続くローダ再実行で `c.get()` できる（同一 Hono Context）。型は `declare module 'void' { interface CloudContextVariables { … } }` で宣言する（`user` は Void 予約済み）。
+- アクション内の `c.header()`（例 `Cache-Control: no-store`）は再描画レスポンスに残る。
+- 別オリジンからのページ POST は Void が `403` で拒否する（`Origin: https://evil.example` で確認）。
+
+### 8.1 (a) 名前付きアクション + 303 PRG
+```ts
+// pages/projects/new.server.ts
+export const actions = {
+  create: defineHandler(async (c) => {
+    // …検証・作成…
+    return c.redirect('/projects?flash=project_created', 303);
+  }),
+};
+```
+```tsx
+<form method="post" action="?create">…<button type="submit">作成</button></form>
+```
+`POST /projects/new?create` → `303 Location: /projects?flash=project_created`（JS 有無とも確認）。
+
+### 8.2 (b) 検証エラー: フィールドエラー + 入力値の再表示
+アクションは入力値を `c.set()` に積んでから `ValidationError` を投げる。ローダはそれを props に載せ、コンポーネントは `ErrorsContext` からエラーを読む。
+```ts
+// *.server.ts
+import { defineHandler } from 'void';
+import { ValidationError } from 'void/handler';
+
+declare module 'void' {
+  interface CloudContextVariables { formValues: Record<string, string> | undefined }
+}
+
+export const loader = defineHandler((c) => ({
+  // …表示用データ…
+  formValues: c.get('formValues') ?? null, // 検証エラー時だけ値が入る
+}));
+
+export const actions = {
+  create: defineHandler(async (c) => {
+    const body = await c.req.parseBody();
+    const values = { name: String(body.name ?? ''), note: String(body.note ?? '') };
+    if (values.name.trim() === '') {
+      c.set('formValues', values);
+      throw new ValidationError({ name: '名前を入力してください' });
+    }
+    // …作成…
+    return c.redirect('/items?flash=created', 303);
+  }),
+};
+```
+```tsx
+// *.tsx
+import { ErrorsContext } from '@void/react';
+import { useContext } from 'react';
+
+const errors = useContext(ErrorsContext) ?? {}; // エラー無しは {}
+const values = props.formValues ?? { name: '', note: '' };
+<input name="name" defaultValue={values.name} />
+{errors.name && <p data-testid="…-error">{errors.name}</p>}
+```
+結果: `200`、URL `/items?create`、エラー文言と入力値（`note=keepme` 等）が再表示される（JS 有無とも）。
+ローダで `await c.req.parseBody()` を直接読んでも同じ値が取れることを確認したが、アクションが正規化した値を明示的に渡す `c.set` 方式を標準とする。
+パスワード欄は再表示しない（`defaultValue` を渡さない）。
+
+### 8.3 (c) 楽観ロック競合: 200 + バナー + 利用者の編集内容
+```ts
+export const actions = {
+  save: defineHandler(async (c) => {
+    const body = await c.req.parseBody();
+    const result = await updateTestCase(/* …, expectedVersion: Number(body.version) */);
+    if (result.kind === 'conflict') {
+      c.set('conflict', { title: String(body.title), /* …編集中の全項目… */ });
+      return; // ローダ再実行 → 200 で再描画
+    }
+    return c.redirect(`/projects/${pid}/testcases/${id}?flash=testcase_updated`, 303);
+  }),
+};
+// loader: return { testCase, conflict: c.get('conflict') ?? null };
+```
+```tsx
+{conflict && <div data-testid="occ-conflict-banner">…</div>}
+<input type="hidden" name="version" value={testCase.version} />      {/* 最新 version */}
+<input name="title" defaultValue={conflict?.title ?? testCase.title} /> {/* 利用者の編集を優先 */}
+```
+結果: `200`、バナー表示、入力欄は利用者の編集内容、hidden `version` はローダが読んだ最新値（再送すると意図的に上書きできる）。
+
+### 8.4 (d) POST 応答での一回限りの秘密（平文トークン）
+```ts
+export const loader = defineHandler((c) => ({ issued: c.get('issuedToken') ?? null /* + 一覧等 */ }));
+export const actions = {
+  issue: defineHandler(async (c) => {
+    const { plaintext } = await issueToken(/* … */);
+    c.set('issuedToken', plaintext);
+    c.header('Cache-Control', 'no-store');
+    // return しない → 200 で同じページを描画（PRG しない）
+  }),
+};
+```
+結果: `POST /token?issue` → `200`、`Cache-Control: no-store`、平文が描画される。リダイレクトしないので平文は URL・履歴・フラッシュに残らない。
+（`middleware/01.security.ts` はセッション Cookie 付きの HTML に `Cache-Control: private, no-store` を付けるので、どちらにせよ保存されない。）
+
+### 8.5 (e) アクション専用ページ（`POST /logout`）
+`.server.ts` だけ（コンポーネント無し）のページは**ルートとして登録されず 404**。コンポーネントが必要で、GET はローダで 404 にする:
+```ts
+// pages/logout.server.ts
+import { deleteCookie } from 'hono/cookie';
+export const loader = defineHandler((c) => c.notFound()); // GET /logout → 404
+export const actions = {
+  logout: defineHandler(async (c) => {
+    // …セッション行削除…
+    deleteCookie(c, 'session', { path: '/' });
+    return c.redirect('/login', 303);
+  }),
+};
+```
+```tsx
+// pages/logout.tsx
+export default function Logout() {
+  return null;
+}
+```
+結果: `POST /logout?logout` → `303 /login` + `Set-Cookie: session=; Max-Age=0; Path=/`。`GET /logout` → 404。名前無し `POST /logout` → 404（`actions.default` を定義しない限り）。
+ヘッダのログアウトフォームは `<form method="post" action="/logout?logout">`。
+
+### 8.6 (f) アクションからの 403
+- ローダで `throw new HTTPException(403, { message })` → `pages/_error.tsx` が `status 403` で描画される（`_error.server.ts` の `head()` でタイトル `アクセス拒否 - TMS` も確認）。
+- **アクションで `HTTPException(403)` を投げると、エラーコンポーネントは使われず `403 text/plain`（本文はメッセージのみ）**になる（Void の仕様: エラーコンポーネントはページの GET/HEAD のみ）。グローバルミドルウェアから投げても POST は同じく text/plain。
+- `c.status(403)` して何も返さないと、通常のページが 403 ステータスで描画される（エラーページではない）。
+
+採用パターン: ページの権限ガードは**ローダとアクションの両方**で行い、アクションで権限不足を検出したら**同じページの GET へ 303** し、
+GET 側のローダガードが `HTTPException(403)` を投げて 403 ページ（`page-403-title` / `page-403-message`）を出す:
+```ts
+save: defineHandler(async (c) => {
+  if (!canEdit(c)) return c.redirect(`/projects/${pid}/testcases/${id}/edit`, 303); // → GET で 403 ページ
+  // …
+}),
+```
+通常の画面操作では GET 時点で 403 になるため、アクション側の分岐は「権限が途中で変わった」「手作りの POST」の場合だけ通る。
+
+### 8.7 (g) まとめ: JS 有効時の挙動
+| 操作 | JS 無効 | JS 有効 |
+|---|---|---|
+| プレーンフォーム POST | 通常遷移 | **同じく通常遷移**（ルータは介入しない） |
+| `<Link>` | 通常遷移 | クライアント遷移（ローダデータのみ取得） |
+| 検証エラー | 200 再描画（`?action` URL） | 同じ |
+
+### 8.8 CSP（本番）
+`vite build && vite preview` で、ハイドレーション・`<Link>` 遷移・プレーンフォーム POST を Playwright で操作し、`securitypolicyviolation` を収集した。
+本番 HTML に実行可能なインラインスクリプトは無い（ページデータは `<script type="application/json">`）。Void のクライアントは `style` 属性を書き込むため、
+`style-src-attr 'unsafe-inline'` のみ許可して違反 0 件。最終値は `middleware/01.security.ts` の `CONTENT_SECURITY_POLICY`（dev サーバでは送らない）。
+Frontend はインライン `<script>`/`<style>` 要素と外部オリジンの資源を使わないこと（スタイルは `public/app.css` か Vite の CSS import）。
