@@ -114,7 +114,7 @@ feature-inventory §2 の URL・testid・リダイレクト・フラッシュ文
 
 | ID | 指摘 | 対応 |
 |---|---|---|
-| C1 | オンプレ廃止の PO 承認・データ移行手順 | ADR-0004 に承認状況（PO 事後確認対象）と air-gapped 不可を明記。`docs/data-migration.md` を作成しローカルで実演検証する（担当: Platform） |
+| C1 | オンプレ廃止の PO 承認・データ移行手順 | ADR-0004 に承認状況（2026-12-05 に PO 承認済み）と air-gapped 不可を明記。`docs/data-migration.md` を作成しローカルで実演検証する（担当: Platform） |
 | H1 | ログイン CSRF（未認証 API） | ADR-0006: Bearer 無しの全変更系 `/api/*` に Origin 検査。`X-CSRF-Token` は無視して受理 |
 | H2 | JS 無しフローの未解決点 | P0 で先行スパイク: 検証エラー時の入力再描画、S-11 OCC 競合の再描画（200 + 入力保持）、S-17 POST 応答での平文トークン表示、アクション専用 `/logout`、アクションからの 403 画面。結果を本書 §8 に「UI パターン」として記載し Frontend が従う |
 | H3 | flash | `?flash=<固定キー>` 維持、B-19 は ID からサーバ側解決。ローダは副作用禁止 |
