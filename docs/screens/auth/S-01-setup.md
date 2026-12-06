@@ -49,6 +49,7 @@
 | 要素名 | 型 | data-testid | 必須 | 説明 |
 |---|---|---|---|---|
 | ページタイトル | text-display | `setup-title` | — | 「TMS セットアップ」固定テキスト |
+| 製品の説明 | group | `product-brief` | — | カードの上に S-02 と同じ製品の説明と 観測 → レビュー → 承認（`ProductBrief`、C2、I-25） |
 
 ### フォーム入力
 

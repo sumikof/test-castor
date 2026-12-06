@@ -19,7 +19,7 @@
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ ユーザー管理                                [+ 追加]     │
+│ ユーザー管理                          [+ 新規ユーザー]   │
 │                                                          │
 │ ┌──────────────────────────────────────────────────────┐ │
 │ │ 表示名     メール              ロール    最終ログイン│ │
@@ -49,19 +49,20 @@
 | 表示名 | `user-display-name-{id}` | `display_name` | — |
 | メール | `user-email-{id}` | `email` | — |
 | ロール | `user-role-{id}` | `role` のバッジ表示（admin/editor/viewer） | 色分けバッジ |
-| 最終ログイン | `user-last-login-{id}` | 最終ログイン日時 | `GET /api/v1/users` レスポンスの `last_login_at`(D-05。未ログインは null) |
+| 最終ログイン | `user-last-login-{id}` | 最終ログイン日時（UTC。列見出しに「(UTC)」、`<time title>` に「… UTC」）。未ログインは「—」 | `GET /api/v1/users` レスポンスの `last_login_at`(D-05。未ログインは null) |
 
 ### テーブル行
 
 | 要素名 | 種別 | data-testid | 説明 |
 |---|---|---|---|
-| ユーザー行 | table row (clickable) | `user-row-{id}` | クリックで S-19 編集ダイアログを開く |
+| ユーザー行 | table row | `user-row-{id}` | 表示名リンクまたは「編集」で S-19 編集ダイアログを開く |
+| 編集ボタン（行ごと） | link (secondary button) | `user-edit-button-{id}` | 行末（モバイルはカード右下）の「編集」。表示名リンクと同じ `/admin/users/{id}/edit`。`user-row-` で始まる testid は行の前方一致に使われるため使わない |
 
 ### 操作要素
 
 | 要素名 | 種別 | data-testid | 必須 | バリデーション | 表示条件 |
 |---|---|---|---|---|---|
-| 追加ボタン | button | `user-add-button` | — | — | 常時表示 |
+| 追加ボタン | link (primary button) | `user-add-button` | — | — | 常時表示。文言「＋ 新規ユーザー」（作成ボタンは全画面「＋ 新規〜」で統一） |
 
 ---
 
