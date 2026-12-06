@@ -1,0 +1,2421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>payment-service — テストケース | TMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Sync & Health */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-count: #146c3f;
+      --sync-dot: #2f9e6a;
+      --sync-border: #c5e8d4;
+
+      /* Status Pills */
+      --status-approved-bg: #f5f5f5;
+      --status-approved-ink: #525257;
+      --status-draft-bg: #f0f7ff;
+      --status-draft-ink: #1f5c94;
+      --status-draft-border: #cde2f7;
+      --status-archived-bg: #f7f6f5;
+      --status-archived-ink: #8f4f2d;
+
+      /* Ownership & Drift / Stale */
+      --agent-bg: #f7f6f5;
+      --agent-ink: #85582b;
+      --agent-dot: #b87a3c;
+      --human-bg: #f5f5f5;
+      --human-ink: #525257;
+      --human-dot: #8c8c91;
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+      --stale-bg: #f5f5f5;
+      --stale-ink: #525257;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+
+      /* Shadows (only menus and popovers) */
+      --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--ink-active);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      text-decoration: none;
+      z-index: 100;
+    }
+    .skip-link:focus {
+      left: 16px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .sheet {
+      max-width: 1408px;
+      margin: 0 auto;
+      background: var(--bg-page);
+    }
+
+    /* Header / App Navigation */
+    .app-header {
+      height: 56px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+      gap: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.32px;
+      flex-shrink: 0;
+    }
+
+    .brand-svg {
+      width: 22px;
+      height: 18px;
+      display: block;
+      color: var(--brand-mark);
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      position: relative;
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      letter-spacing: -0.13px;
+      padding: 4px 0;
+      transition: color 140ms ease;
+    }
+
+    .nav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1px;
+      background: var(--ink-primary);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 180ms ease;
+    }
+
+    .nav-link:hover::after,
+    .nav-link[aria-current="page"]::after {
+      transform: scaleX(1);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-shrink: 0;
+    }
+
+    /* User Menu */
+    .user-menu {
+      position: relative;
+    }
+
+    .user-menu summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      border-radius: var(--radius-full);
+      padding: 2px;
+      color: var(--ink-secondary);
+    }
+
+    .user-menu summary:hover {
+      color: var(--ink-primary);
+    }
+
+    .user-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .menu-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 192px;
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-menu);
+      padding: 4px;
+      z-index: 50;
+    }
+
+    .menu-header {
+      padding: 6px 10px 8px;
+      border-bottom: 1px solid var(--line-hairline);
+      margin-bottom: 4px;
+    }
+
+    .menu-name {
+      display: block;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .menu-role {
+      display: block;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .menu-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      text-decoration: none;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+    }
+
+    .menu-item:hover {
+      background: var(--bg-pill-hover);
+    }
+
+    /* Project Heading & Sub-navigation */
+    .project-head {
+      padding: 18px 10px 0;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      margin-bottom: 8px;
+      transition: color 140ms ease;
+    }
+
+    .back-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .project-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .project-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .project-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .project-title {
+      margin: 0;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+    }
+
+    .project-code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .project-subnav {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      margin-top: 2px;
+    }
+
+    .subnav-link {
+      position: relative;
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+      padding-bottom: 9px;
+      transition: color 140ms ease;
+    }
+
+    .subnav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .subnav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .subnav-link[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 1.5px;
+      background: var(--ink-primary);
+    }
+
+    /* Buttons */
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2b2b2e;
+    }
+
+    .btn-primary:active {
+      background: #000000;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-secondary:active:not(:disabled) {
+      background: var(--bg-pressed);
+    }
+
+    .btn-secondary:disabled {
+      color: var(--ink-icon-muted);
+      border-color: var(--line-hairline);
+      background: var(--bg-header-rule);
+      cursor: not-allowed;
+    }
+
+    .btn-text {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .btn-text:hover {
+      background: var(--bg-pill-hover);
+      color: var(--ink-primary);
+    }
+
+    /* Flash Banner */
+    .flash-area {
+      padding: 12px 10px 0;
+    }
+
+    .flash-area:has(.flash-banner[hidden]) {
+      padding-top: 0;
+    }
+
+    .flash-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--sync-bg);
+      border: 1px solid var(--sync-border);
+      color: var(--sync-ink);
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-banner[hidden] {
+      display: none;
+    }
+
+    .flash-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flash-close {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--sync-ink);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-close:hover {
+      background: rgba(20, 108, 63, 0.12);
+    }
+
+    /* Attention Summary Bar */
+    .sync-summary {
+      padding: 12px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .sync-metrics {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sync-stat-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .sync-stat-btn strong {
+      font-weight: 500;
+      font-size: 13px;
+    }
+
+    .sync-stat-sub {
+      font-size: 11px;
+      opacity: 0.85;
+    }
+
+    .sync-stat-btn.is-review {
+      background: var(--status-draft-bg);
+      border-color: var(--status-draft-border);
+      color: var(--status-draft-ink);
+    }
+
+    .sync-stat-btn.is-review:hover,
+    .sync-stat-btn.is-review[aria-pressed="true"] {
+      border-color: var(--status-draft-ink);
+    }
+
+    .sync-stat-btn.is-drift {
+      background: var(--drift-bg);
+      border-color: var(--drift-border);
+      color: var(--drift-ink);
+    }
+
+    .sync-stat-btn.is-drift:hover,
+    .sync-stat-btn.is-drift[aria-pressed="true"] {
+      border-color: var(--drift-ink);
+    }
+
+    .sync-stat-btn.is-stale {
+      background: var(--stale-bg);
+      border-color: var(--line-control);
+      color: var(--ink-primary);
+    }
+
+    .sync-stat-btn.is-stale:hover,
+    .sync-stat-btn.is-stale[aria-pressed="true"] {
+      border-color: var(--ink-primary);
+    }
+
+    .sync-origins {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sync-origin-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Dots */
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-new { background: var(--sync-dot); }
+    .dot-drift { background: var(--agent-dot); }
+    .dot-stale { background: var(--human-dot); }
+    .dot-approved { background: var(--human-dot); }
+    .dot-draft { background: #2467a5; }
+    .dot-archived { background: var(--agent-dot); }
+
+    /* Single-line Filter Bar */
+    .filter-bar {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 280px;
+      max-width: 380px;
+      min-width: 180px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      color: var(--ink-icon-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 30px;
+      padding: 5px 10px 5px 30px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      transition: border-color 140ms ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--ink-icon-muted);
+    }
+
+    .search-input:hover {
+      border-color: var(--line-hover);
+    }
+
+    .search-input:focus {
+      border-color: var(--line-focus);
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(29, 92, 158, 0.14);
+    }
+
+    .select-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .filter-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      padding: 5px 26px 5px 10px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      height: 30px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .filter-select:hover {
+      border-color: var(--line-hover);
+      background: var(--bg-menu-hover);
+    }
+
+    .filter-select:focus {
+      border-color: var(--line-focus);
+      outline: none;
+    }
+
+    .select-caret {
+      position: absolute;
+      right: 8px;
+      width: 12px;
+      height: 12px;
+      color: var(--ink-secondary);
+      pointer-events: none;
+    }
+
+    .filter-toggles {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .toggle-pill {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    }
+
+    .toggle-pill:hover {
+      border-color: var(--line-hover);
+      color: var(--ink-primary);
+      background: var(--bg-row-hover);
+    }
+
+    .toggle-pill[aria-pressed="true"] {
+      background: var(--ink-active);
+      border-color: var(--ink-active);
+      color: #ffffff;
+      font-weight: 500;
+    }
+
+    .toggle-pill[aria-pressed="true"] .dot {
+      background: #ffffff;
+    }
+
+    /* Advanced Filter Popover ("詳細 ▾") */
+    .advanced-menu {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .advanced-menu summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .advanced-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .advanced-menu summary:hover {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .advanced-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: var(--radius-full);
+      background: var(--ink-active);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .advanced-badge[hidden] {
+      display: none;
+    }
+
+    .advanced-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 280px;
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-menu);
+      padding: 12px;
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .adv-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .adv-field label {
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .adv-field .filter-select {
+      width: 100%;
+    }
+
+    .adv-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px solid var(--line-hairline);
+    }
+
+    /* Active Filter Chips */
+    .active-chips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .active-chips[hidden] {
+      display: none;
+    }
+
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 6px 2px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11.5px;
+      line-height: 16px;
+    }
+
+    .filter-chip-label {
+      color: var(--ink-secondary);
+    }
+
+    .chip-remove {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      border-radius: var(--radius-xs);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .chip-remove:hover {
+      background: var(--line-hairline);
+      color: var(--ink-primary);
+    }
+
+    /* Bulk Action Bar */
+    .bulk-bar {
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-header-rule);
+    }
+
+    .bulk-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .bulk-count {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      min-width: 72px;
+    }
+
+    .bulk-count.is-empty {
+      color: var(--ink-secondary);
+      font-weight: 400;
+    }
+
+    .bulk-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bulk-select {
+      height: 28px;
+      padding: 3px 24px 3px 8px;
+      font-size: 12px;
+    }
+
+    .btn-bulk-exec {
+      height: 28px;
+      padding: 4px 10px;
+    }
+
+    /* Table */
+    .table-wrap {
+      width: 100%;
+    }
+
+    .tc-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .tc-table thead th {
+      text-align: left;
+      font-size: 11.5px;
+      line-height: 16px;
+      font-weight: 500;
+      letter-spacing: -0.1px;
+      color: var(--ink-secondary);
+      padding: 10px 10px 9px;
+      border-bottom: 1px solid var(--line-hairline);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .tc-table thead th.col-title {
+      font-size: 12px;
+    }
+
+    .tc-table thead th.col-observed {
+      text-align: right;
+    }
+
+    .tc-table tbody tr {
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-page);
+      transition: background-color 120ms ease;
+    }
+
+    .tc-table tbody tr:hover {
+      background: var(--bg-row-hover);
+    }
+
+    .tc-table tbody tr.is-selected {
+      background: #f5f5f7;
+    }
+
+    .tc-table tbody tr.is-archived-row {
+      background: #fcfcfc;
+    }
+
+    .tc-table tbody tr.is-archived-row .case-title {
+      color: var(--ink-secondary);
+    }
+
+    .tc-table tbody td {
+      padding: 9px 10px;
+      vertical-align: middle;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-primary);
+    }
+
+    /* Column Widths (1440px priority) */
+    .col-select { width: 38px; }
+    .col-title { width: auto; }
+    .col-status { width: 102px; }
+    .col-category { width: 92px; }
+    .col-owner { width: 94px; }
+    .col-origin { width: 126px; }
+    .col-observed { width: 108px; text-align: right; }
+    .col-flag { width: 78px; }
+
+    /* Checkbox */
+    .check-cell {
+      padding: 0 !important;
+    }
+
+    .check-hit {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 48px;
+      cursor: pointer;
+    }
+
+    .tc-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-xs);
+      background: var(--bg-page);
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      margin: 0;
+      transition: background-color 140ms ease, border-color 120ms ease;
+    }
+
+    .tc-checkbox:hover {
+      border-color: var(--line-hover);
+    }
+
+    .tc-checkbox:checked {
+      background: var(--ink-primary);
+      border-color: var(--ink-primary);
+    }
+
+    .tc-checkbox:checked::before {
+      content: "";
+      width: 8px;
+      height: 5px;
+      border-left: 1.75px solid #ffffff;
+      border-bottom: 1.75px solid #ffffff;
+      transform: rotate(-45deg) translate(0.5px, -0.5px);
+    }
+
+    /* Title Cell with ID, Target, and Observation Trace */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .case-title {
+      color: var(--ink-primary);
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      letter-spacing: -0.15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .case-title:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .title-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      font-size: 11.5px;
+      line-height: 15px;
+      color: var(--ink-secondary);
+      min-width: 0;
+    }
+
+    .case-id {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .meta-sep {
+      color: var(--line-control);
+      user-select: none;
+    }
+
+    .meta-target {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-primary);
+      background: var(--bg-avatar);
+      padding: 0 5px;
+      border-radius: var(--radius-xs);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 240px;
+    }
+
+    .meta-reason {
+      font-size: 11px;
+      color: var(--drift-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meta-reason.is-stale {
+      color: var(--ink-secondary);
+    }
+
+    /* Pills & Tags */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .pill-mono {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+
+    .pill-approved {
+      background: var(--status-approved-bg);
+      color: var(--status-approved-ink);
+    }
+
+    .pill-draft {
+      background: var(--status-draft-bg);
+      color: var(--status-draft-ink);
+    }
+
+    .pill-archived {
+      background: var(--status-archived-bg);
+      color: var(--status-archived-ink);
+    }
+
+    .pill-agent {
+      background: var(--agent-bg);
+      color: var(--agent-ink);
+    }
+
+    .pill-human {
+      background: var(--human-bg);
+      color: var(--human-ink);
+    }
+
+    .category-text {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .origin-text {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 15px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .observed-stack {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 1px;
+    }
+
+    .observed-time {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .observed-time.is-muted {
+      color: var(--ink-icon-muted);
+    }
+
+    .confidence-note {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 13px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tag-drift {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      color: var(--drift-ink);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .tag-drift:hover {
+      border-color: var(--drift-ink);
+    }
+
+    .tag-stale {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--stale-bg);
+      color: var(--stale-ink);
+      border: 1px solid var(--line-control);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+    }
+
+    .flag-none {
+      color: var(--ink-icon-muted);
+      font-size: 12px;
+    }
+
+    /* Empty State */
+    .empty-state {
+      padding: 72px 16px;
+      text-align: center;
+    }
+
+    .empty-state[hidden] {
+      display: none;
+    }
+
+    .empty-title {
+      margin: 0 0 8px;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .empty-desc {
+      margin: 0 auto 20px;
+      max-width: 360px;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+    }
+
+    /* Pagination Foot */
+    .table-foot {
+      padding: 16px 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pagination {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .page-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .page-btn:hover:not(:disabled) {
+      background: var(--bg-pill-hover);
+    }
+
+    .page-btn[aria-current="page"] {
+      border-color: var(--line-control);
+      font-weight: 500;
+      background: var(--bg-page);
+    }
+
+    .page-btn:disabled {
+      color: var(--ink-icon-muted);
+      cursor: not-allowed;
+    }
+
+    /* Responsive: Tablet (834px) */
+    @media (max-width: 1024px) {
+      .filter-row {
+        flex-wrap: wrap;
+      }
+
+      .search-box {
+        flex: 1 1 220px;
+        max-width: none;
+      }
+
+      .col-category,
+      .col-origin {
+        display: none;
+      }
+
+      .col-status { width: 94px; }
+      .col-owner { width: 88px; }
+      .col-observed { width: 96px; }
+      .col-flag { width: 72px; }
+    }
+
+    /* Responsive: Mobile (390px) -> Row Cards */
+    @media (max-width: 640px) {
+      body {
+        padding: 10px;
+      }
+
+      .app-header {
+        padding: 0 4px;
+      }
+
+      .app-nav {
+        display: none;
+      }
+
+      .project-head,
+      .flash-area,
+      .sync-summary,
+      .filter-bar,
+      .bulk-bar,
+      .table-foot {
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+
+      .filter-row {
+        flex-wrap: wrap;
+      }
+
+      .search-box {
+        flex: 1 1 100%;
+      }
+
+      .filter-toggles {
+        flex-wrap: wrap;
+      }
+
+      .advanced-popover {
+        left: 0;
+        right: auto;
+        width: min(290px, calc(100vw - 28px));
+      }
+
+      /* Card list transformation */
+      .tc-table,
+      .tc-table tbody,
+      .tc-table tr,
+      .tc-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .tc-table thead {
+        display: none;
+      }
+
+      .tc-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-top: 10px;
+      }
+
+      .tc-table tbody tr {
+        border: 1px solid var(--line-hairline);
+        border-radius: var(--radius-card);
+        padding: 12px;
+        display: grid;
+        grid-template-columns: 26px 1fr 1fr;
+        gap: 8px 10px;
+      }
+
+      .tc-table tbody td {
+        padding: 0;
+      }
+
+      .col-category,
+      .col-origin {
+        display: block;
+      }
+
+      .check-cell {
+        grid-column: 1;
+        grid-row: 1;
+      }
+
+      .check-hit {
+        width: 24px;
+        height: 22px;
+        justify-content: flex-start;
+      }
+
+      .td-title {
+        grid-column: 2 / 4;
+        grid-row: 1;
+      }
+
+      .case-title {
+        white-space: normal;
+      }
+
+      .td-status { grid-column: 2; grid-row: 2; }
+      .td-flag { grid-column: 3; grid-row: 2; }
+      .td-owner { grid-column: 2; grid-row: 3; }
+      .td-origin { grid-column: 3; grid-row: 3; }
+      .td-category { grid-column: 2; grid-row: 4; }
+      .td-observed {
+        grid-column: 3;
+        grid-row: 4;
+        text-align: left;
+      }
+
+      .observed-stack {
+        align-items: flex-start;
+      }
+
+      .tc-table tbody td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 10.5px;
+        line-height: 14px;
+        color: var(--ink-secondary);
+        margin-bottom: 2px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">メインコンテンツへ移動</a>
+
+  <div class="sheet">
+    <!-- App Navigation -->
+    <header class="app-header">
+      <div class="header-left">
+        <a href="#projects" class="brand" aria-label="TMS ホーム">
+          <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="5 6 12 12 19 6"></polyline>
+            <polyline points="5 13 12 19 19 13"></polyline>
+          </svg>
+          <span>TMS</span>
+        </a>
+        <nav class="app-nav" aria-label="アプリケーションナビゲーション">
+          <a href="#projects" class="nav-link" aria-current="page">プロジェクト</a>
+          <a href="#users" class="nav-link">ユーザー管理</a>
+        </nav>
+      </div>
+
+      <div class="header-right">
+        <details class="user-menu" id="user-menu">
+          <summary aria-label="ユーザーメニュー">
+            <span class="avatar" aria-hidden="true">木</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+          <div class="menu-popover" role="menu">
+            <div class="menu-header">
+              <span class="menu-name">木村 健太</span>
+              <span class="menu-role">QA リード / 管理者</span>
+            </div>
+            <a href="#profile" class="menu-item" role="menuitem">プロフィール</a>
+            <button type="button" class="menu-item" role="menuitem" id="btn-logout">ログアウト</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Project Heading & Sub-navigation -->
+      <section class="project-head" aria-labelledby="project-title">
+        <a href="#projects" class="back-link" id="back-projects">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>プロジェクト一覧</span>
+        </a>
+        <div class="project-top">
+          <div class="project-title-group">
+            <div class="project-title-row">
+              <h1 id="project-title" class="project-title">payment-service</h1>
+              <span class="project-code">PAY-8F3K</span>
+            </div>
+            <nav class="project-subnav" aria-label="プロジェクトナビゲーション">
+              <a href="#test-cases" class="subnav-link" aria-current="page">テストケース</a>
+              <a href="#api-tokens" class="subnav-link" id="nav-tokens">API トークン</a>
+            </nav>
+          </div>
+
+          <button type="button" class="btn-primary" id="btn-new-case">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>新規テストケース</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Flash Notification Area -->
+      <div class="flash-area" aria-live="polite" aria-atomic="true">
+        <div class="flash-banner" id="flash-banner" role="status" hidden>
+          <div class="flash-left">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span id="flash-text"></span>
+          </div>
+          <button type="button" class="flash-close" id="flash-close" aria-label="通知を閉じる">閉じる</button>
+        </div>
+      </div>
+
+      <!-- Attention Summary Bar -->
+      <section class="sync-summary" aria-label="要対応サマリーとエージェント同期状況">
+        <div class="sync-metrics">
+          <button type="button" class="sync-stat-btn is-review" data-summary-filter="review" aria-pressed="false">
+            <span class="dot dot-draft" aria-hidden="true"></span>
+            <span>要レビュー</span>
+            <strong>22</strong>
+            <span class="sync-stat-sub">うち自動取り込み 18</span>
+          </button>
+          <button type="button" class="sync-stat-btn is-drift" data-summary-filter="drift" aria-pressed="false">
+            <span class="dot dot-drift" aria-hidden="true"></span>
+            <span>drift</span>
+            <strong>2</strong>
+          </button>
+          <button type="button" class="sync-stat-btn is-stale" data-summary-filter="stale" aria-pressed="false">
+            <span class="dot dot-stale" aria-hidden="true"></span>
+            <span>stale</span>
+            <strong>2</strong>
+          </button>
+        </div>
+
+        <div class="sync-origins" aria-label="エージェント最終同期">
+          <span class="sync-origin-item">
+            <span class="dot dot-new" aria-hidden="true"></span>
+            <span>discovery-e2e: 12分前</span>
+          </span>
+          <span class="sync-origin-item">
+            <span class="dot dot-new" aria-hidden="true"></span>
+            <span>api-crawler: 1時間前</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- Single-Line Filter Bar + Active Chips -->
+      <section class="filter-bar" aria-label="テストケースの絞り込み">
+        <div class="filter-row">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <label for="filter-search" class="sr-only">タイトル・ID・対象で検索</label>
+            <input type="search" id="filter-search" class="search-input" placeholder="タイトル・ID・対象（例: POST /payments）で検索">
+          </div>
+
+          <div class="select-wrap">
+            <label for="filter-status" class="sr-only">ステータス</label>
+            <select id="filter-status" class="filter-select" aria-label="ステータスで絞り込み">
+              <option value="active" selected>ステータス: archived を除く</option>
+              <option value="all">ステータス: すべて</option>
+              <option value="draft">draft</option>
+              <option value="approved">approved</option>
+              <option value="archived">archived</option>
+            </select>
+            <svg class="select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+
+          <div class="filter-toggles" role="group" aria-label="主要トグルフィルタ">
+            <button type="button" class="toggle-pill" data-toggle="drift" aria-pressed="false">
+              <span class="dot dot-drift" aria-hidden="true"></span>
+              <span>drift</span>
+            </button>
+            <button type="button" class="toggle-pill" data-toggle="stale" aria-pressed="false">
+              <span class="dot dot-stale" aria-hidden="true"></span>
+              <span>stale</span>
+            </button>
+            <button type="button" class="toggle-pill" data-toggle="machine" aria-pressed="false">
+              <span>自動取り込み</span>
+            </button>
+          </div>
+
+          <details class="advanced-menu" id="advanced-menu">
+            <summary>
+              <span>詳細</span>
+              <span class="advanced-badge" id="advanced-badge" hidden>0</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </summary>
+            <div class="advanced-popover">
+              <div class="adv-field">
+                <label for="filter-category">カテゴリ</label>
+                <div class="select-wrap" style="width:100%;">
+                  <select id="filter-category" class="filter-select">
+                    <option value="">すべて</option>
+                    <option value="正常系">正常系</option>
+                    <option value="異常系">異常系</option>
+                    <option value="境界値">境界値</option>
+                    <option value="エラー処理">エラー処理</option>
+                  </select>
+                  <svg class="select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="adv-field">
+                <label for="filter-owner">所有 (owner)</label>
+                <div class="select-wrap" style="width:100%;">
+                  <select id="filter-owner" class="filter-select">
+                    <option value="">すべて</option>
+                    <option value="machine">machine</option>
+                    <option value="human">human</option>
+                  </select>
+                  <svg class="select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="adv-field">
+                <label for="filter-origin">作成元 (origin)</label>
+                <div class="select-wrap" style="width:100%;">
+                  <select id="filter-origin" class="filter-select">
+                    <option value="">すべて</option>
+                    <option value="discovery-e2e">discovery-e2e</option>
+                    <option value="api-crawler">api-crawler</option>
+                    <option value="webhook-agent">webhook-agent</option>
+                    <option value="手動">手動</option>
+                  </select>
+                  <svg class="select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="adv-foot">
+                <button type="button" class="btn-text" id="btn-adv-reset">詳細をリセット</button>
+                <button type="button" class="btn-secondary" id="btn-adv-close" style="height:26px; padding:2px 10px;">閉じる</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Active Filter Chips (individually removable) -->
+        <div class="active-chips" id="active-chips" hidden aria-label="適用中の絞り込み条件"></div>
+      </section>
+
+      <!-- Bulk Action Bar (native select + execute) -->
+      <div class="bulk-bar" role="region" aria-label="一括操作">
+        <div class="bulk-left">
+          <span class="bulk-count" id="bulk-count">2 件選択中</span>
+          <div class="bulk-controls">
+            <div class="select-wrap">
+              <label for="bulk-action-select" class="sr-only">一括操作を選択</label>
+              <select id="bulk-action-select" class="filter-select bulk-select">
+                <option value="approved">承認 (approved)</option>
+                <option value="archived">アーカイブ (archived)</option>
+                <option value="draft">差し戻し (draft)</option>
+              </select>
+              <svg class="select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </div>
+            <button type="button" class="btn-secondary btn-bulk-exec" id="btn-bulk-exec">実行</button>
+          </div>
+        </div>
+        <button type="button" class="btn-text" id="btn-deselect">選択解除</button>
+      </div>
+
+      <!-- Test Cases Table -->
+      <div class="table-wrap" id="table-wrap">
+        <table class="tc-table">
+          <thead>
+            <tr>
+              <th class="col-select check-cell">
+                <label class="check-hit" aria-label="表示中のテストケースをすべて選択">
+                  <input type="checkbox" class="tc-checkbox" id="select-all">
+                </label>
+              </th>
+              <th class="col-title">タイトル</th>
+              <th class="col-status">ステータス</th>
+              <th class="col-category">カテゴリ</th>
+              <th class="col-owner">所有</th>
+              <th class="col-origin">作成元</th>
+              <th class="col-observed">最終観測</th>
+              <th class="col-flag">印</th>
+            </tr>
+          </thead>
+          <tbody id="tc-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <section class="empty-state" id="empty-filter" hidden>
+        <h2 class="empty-title">条件に一致するテストケースがありません</h2>
+        <p class="empty-desc">検索キーワードや絞り込み条件を変更するか、条件をクリアしてください。</p>
+        <button type="button" class="btn-secondary" id="btn-empty-clear">条件をすべてクリア</button>
+      </section>
+
+      <!-- Pagination Footer -->
+      <footer class="table-foot" id="table-foot">
+        <span id="total-count">全 41 件中 1–25 件を表示</span>
+        <nav class="pagination" aria-label="ページネーション">
+          <button type="button" class="page-btn" id="page-prev" disabled>前へ</button>
+          <button type="button" class="page-btn" aria-current="page" data-page="1">1</button>
+          <button type="button" class="page-btn" data-page="2">2</button>
+          <button type="button" class="page-btn" id="page-next">次へ</button>
+        </nav>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const testCases = [
+        {
+          id: 'TC-042',
+          title: '返金済みの決済に再度返金を要求すると 409 を返す',
+          target: 'POST /payments/{id}/refunds',
+          status: 'approved',
+          category: 'エラー処理',
+          owner: 'human',
+          origin: 'discovery-e2e',
+          observed: '18分前',
+          confidence: 98,
+          flag: 'drift',
+          reason: 'then・パラメータに差分 (ALREADY_REFUNDED → PAYMENT_ALREADY_REFUNDED)',
+          selected: true
+        },
+        {
+          id: 'TC-029',
+          title: 'AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す',
+          target: 'POST /payments',
+          status: 'approved',
+          category: 'エラー処理',
+          owner: 'human',
+          origin: 'discovery-e2e',
+          observed: '32分前',
+          confidence: 95,
+          flag: 'drift',
+          reason: 'then に差分 (retry_guidance フィールド追加)',
+          selected: true
+        },
+        {
+          id: 'TC-061',
+          title: '3D セキュア認証が必要なカードは認証画面へリダイレクトされる',
+          target: 'POST /payments',
+          status: 'draft',
+          category: '正常系',
+          owner: 'machine',
+          origin: 'discovery-e2e',
+          observed: '12分前',
+          confidence: 96,
+          flag: '',
+          reason: '',
+          selected: false
+        },
+        {
+          id: 'TC-062',
+          title: '未来のタイムスタンプを持つ Webhook イベントを拒否する',
+          target: 'POST /webhooks',
+          status: 'draft',
+          category: 'エラー処理',
+          owner: 'machine',
+          origin: 'webhook-agent',
+          observed: '1時間前',
+          confidence: 92,
+          flag: '',
+          reason: '',
+          selected: false
+        },
+        {
+          id: 'TC-063',
+          title: '小数点以下 3 桁以上の外貨金額が通貨規約に従い丸め処理される',
+          target: 'POST /payments',
+          status: 'draft',
+          category: '境界値',
+          owner: 'machine',
+          origin: 'api-crawler',
+          observed: '1時間前',
+          confidence: 88,
+          flag: '',
+          reason: '',
+          selected: false
+        },
+        {
+          id: 'TC-064',
+          title: '部分返金の累計が元決済額を超えると 422 を返す',
+          target: 'POST /payments/{id}/refunds',
+          status: 'draft',
+          category: '境界値',
+          owner: 'machine',
+          origin: 'discovery-e2e',
+          observed: '12分前',
+          confidence: 94,
+          flag: '',
+          reason: '',
+          selected: false
+        },
+        {
+          id: 'TC-001',
+          title: '有効なカード番号で即時決済が承認されレシート ID が発行される',
+          target: 'POST /payments',
+          status: 'approved',
+          category: '正常系',
+          owner: 'human',
+          origin: '手動',
+          observed: '—',
+          confidence: null,
+          flag: '',
+          reason: '',
+          selected: false
+        },
+        {
+          id: 'TC-010',
+          title: '同一のべき等キーで重複送信された決済リクエストが冪等に処理される',
+          target: 'POST /payments',
+          status: 'approved',
+          category: '異常系',
+          owner: 'human',
+          origin: 'discovery-e2e',
+          observed: '3時間前',
+          confidence: 99,
+          flag: '',
+          reason: '',
+          selected: false
+        },
+        {
+          id: 'TC-015',
+          title: '署名ヘッダが欠落した Webhook 通知を 401 で破棄する',
+          target: '',
+          status: 'approved',
+          category: 'エラー処理',
+          owner: 'human',
+          origin: '手動',
+          observed: '—',
+          confidence: null,
+          flag: '',
+          reason: '',
+          selected: false
+        },
+        {
+          id: 'TC-049',
+          title: '旧 V1 決済エンドポイントが非推奨警告ヘッダを返す',
+          target: 'POST /v1/payments',
+          status: 'approved',
+          category: '異常系',
+          owner: 'human',
+          origin: 'api-crawler',
+          observed: '14日前',
+          confidence: 40,
+          flag: 'stale',
+          reason: '3回連続で未観測 (ルート定義削除の可能性)',
+          selected: false
+        },
+        {
+          id: 'TC-055',
+          title: '商品点数 0 のチェックアウトセッション作成で 400 を返す',
+          target: 'POST /checkout',
+          status: 'approved',
+          category: 'エラー処理',
+          owner: 'machine',
+          origin: 'discovery-e2e',
+          observed: '9日前',
+          confidence: 52,
+          flag: 'stale',
+          reason: '対象テストファイルがリネームまたは削除',
+          selected: false
+        },
+        {
+          id: 'TC-004',
+          title: 'レガシーコンビニ決済の入金通知フォーマットを受理する',
+          target: 'POST /webhooks/konbini',
+          status: 'archived',
+          category: '正常系',
+          owner: 'human',
+          origin: '手動',
+          observed: '—',
+          confidence: null,
+          flag: '',
+          reason: '',
+          selected: false
+        }
+      ];
+
+      const state = {
+        search: '',
+        status: 'active', // 'active' (excludes archived), 'all', 'draft', 'approved', 'archived'
+        drift: false,
+        stale: false,
+        machine: false,
+        category: '',
+        owner: '',
+        origin: ''
+      };
+
+      const el = {
+        tbody: document.getElementById('tc-tbody'),
+        selectAll: document.getElementById('select-all'),
+        bulkCount: document.getElementById('bulk-count'),
+        bulkSelect: document.getElementById('bulk-action-select'),
+        btnBulkExec: document.getElementById('btn-bulk-exec'),
+        btnDeselect: document.getElementById('btn-deselect'),
+        flashBanner: document.getElementById('flash-banner'),
+        flashText: document.getElementById('flash-text'),
+        flashClose: document.getElementById('flash-close'),
+        filterSearch: document.getElementById('filter-search'),
+        filterStatus: document.getElementById('filter-status'),
+        filterCategory: document.getElementById('filter-category'),
+        filterOwner: document.getElementById('filter-owner'),
+        filterOrigin: document.getElementById('filter-origin'),
+        advancedMenu: document.getElementById('advanced-menu'),
+        advancedBadge: document.getElementById('advanced-badge'),
+        activeChips: document.getElementById('active-chips'),
+        tableWrap: document.getElementById('table-wrap'),
+        tableFoot: document.getElementById('table-foot'),
+        emptyFilter: document.getElementById('empty-filter'),
+        totalCount: document.getElementById('total-count')
+      };
+
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showFlash(msg) {
+        el.flashText.textContent = msg;
+        el.flashBanner.hidden = false;
+      }
+
+      el.flashClose.addEventListener('click', () => {
+        el.flashBanner.hidden = true;
+      });
+
+      function getFilteredCases() {
+        const q = state.search.trim().toLowerCase();
+        const filtered = testCases.filter(tc => {
+          if (state.status === 'active' && tc.status === 'archived') return false;
+          if (state.status !== 'active' && state.status !== 'all' && tc.status !== state.status) return false;
+          if (state.drift && tc.flag !== 'drift') return false;
+          if (state.stale && tc.flag !== 'stale') return false;
+          if (state.machine && tc.owner !== 'machine') return false;
+          if (state.category && tc.category !== state.category) return false;
+          if (state.owner && tc.owner !== state.owner) return false;
+          if (state.origin && tc.origin !== state.origin) return false;
+          if (q) {
+            const hay = `${tc.id} ${tc.title} ${tc.target}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        // Sort so archived never mixes at the top: drift -> draft -> approved -> stale -> archived
+        const rank = (tc) => {
+          if (tc.status === 'archived') return 5;
+          if (tc.flag === 'drift') return 1;
+          if (tc.status === 'draft') return 2;
+          if (tc.flag === 'stale') return 4;
+          return 3;
+        };
+        return filtered.sort((a, b) => rank(a) - rank(b));
+      }
+
+      function renderChips() {
+        const chips = [];
+        if (state.search.trim()) {
+          chips.push({ key: 'search', label: '検索', value: state.search.trim() });
+        }
+        if (state.status !== 'active') {
+          const map = { all: 'すべて', draft: 'draft', approved: 'approved', archived: 'archived' };
+          chips.push({ key: 'status', label: 'ステータス', value: map[state.status] });
+        }
+        if (state.drift) chips.push({ key: 'drift', label: '印', value: 'drift' });
+        if (state.stale) chips.push({ key: 'stale', label: '印', value: 'stale' });
+        if (state.machine) chips.push({ key: 'machine', label: '取り込み', value: '自動取り込み (machine)' });
+        if (state.category) chips.push({ key: 'category', label: 'カテゴリ', value: state.category });
+        if (state.owner) chips.push({ key: 'owner', label: '所有', value: state.owner });
+        if (state.origin) chips.push({ key: 'origin', label: '作成元', value: state.origin });
+
+        // Update advanced badge count
+        const advCount = [state.category, state.owner, state.origin].filter(Boolean).length;
+        el.advancedBadge.textContent = advCount;
+        el.advancedBadge.hidden = advCount === 0;
+
+        if (chips.length === 0) {
+          el.activeChips.hidden = true;
+          el.activeChips.innerHTML = '';
+          return;
+        }
+
+        el.activeChips.hidden = false;
+        el.activeChips.innerHTML = chips.map(ch => `
+          <span class="filter-chip">
+            <span class="filter-chip-label">${esc(ch.label)}:</span>
+            <span>${esc(ch.value)}</span>
+            <button type="button" class="chip-remove" data-remove-chip="${ch.key}" aria-label="${esc(ch.label)} の絞り込みを解除">×</button>
+          </span>
+        `).join('') + `<button type="button" class="btn-text" id="btn-clear-all-chips" style="padding:2px 6px;">すべてクリア</button>`;
+
+        el.activeChips.querySelectorAll('[data-remove-chip]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.removeChip;
+            if (k === 'status') state.status = 'active';
+            else if (typeof state[k] === 'boolean') state[k] = false;
+            else state[k] = '';
+            syncControlsFromState();
+            render();
+          });
+        });
+
+        document.getElementById('btn-clear-all-chips').addEventListener('click', resetAllFilters);
+      }
+
+      function syncControlsFromState() {
+        el.filterSearch.value = state.search;
+        el.filterStatus.value = state.status;
+        el.filterCategory.value = state.category;
+        el.filterOwner.value = state.owner;
+        el.filterOrigin.value = state.origin;
+
+        document.querySelectorAll('[data-toggle]').forEach(btn => {
+          btn.setAttribute('aria-pressed', String(Boolean(state[btn.dataset.toggle])));
+        });
+
+        document.querySelectorAll('[data-summary-filter]').forEach(btn => {
+          const key = btn.dataset.summaryFilter;
+          const active =
+            (key === 'review' && state.status === 'draft') ||
+            (key === 'drift' && state.drift) ||
+            (key === 'stale' && state.stale);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+      }
+
+      function render() {
+        const list = getFilteredCases();
+        renderChips();
+
+        if (list.length === 0) {
+          el.tableWrap.hidden = true;
+          el.tableFoot.hidden = true;
+          el.emptyFilter.hidden = false;
+          updateBulkBar(list);
+          return;
+        }
+
+        el.tableWrap.hidden = false;
+        el.tableFoot.hidden = false;
+        el.emptyFilter.hidden = true;
+
+        const hasCustomFilter =
+          state.search.trim() !== '' ||
+          state.status !== 'active' ||
+          state.drift ||
+          state.stale ||
+          state.machine ||
+          state.category !== '' ||
+          state.owner !== '' ||
+          state.origin !== '';
+
+        el.totalCount.textContent = hasCustomFilter
+          ? `${list.length} 件が一致（全 41 件中）`
+          : `全 41 件中 1–25 件を表示`;
+
+        el.tbody.innerHTML = list.map(tc => {
+          const statusClass = tc.status === 'draft' ? 'pill-draft' : tc.status === 'archived' ? 'pill-archived' : 'pill-approved';
+          const statusDot = tc.status === 'draft' ? 'dot-draft' : tc.status === 'archived' ? 'dot-archived' : 'dot-approved';
+          const ownerClass = tc.owner === 'machine' ? 'pill-agent' : 'pill-human';
+          const ownerDot = tc.owner === 'machine' ? 'dot-drift' : 'dot-stale';
+
+          const metaParts = [`<span class="case-id">${esc(tc.id)}</span>`];
+          if (tc.target) {
+            metaParts.push(`<span class="meta-target">${esc(tc.target)}</span>`);
+          }
+          if (tc.reason) {
+            metaParts.push(`<span class="meta-reason ${tc.flag === 'stale' ? 'is-stale' : ''}">${esc(tc.reason)}</span>`);
+          }
+
+          const flagHtml = tc.flag === 'drift'
+            ? `<a href="#diff-${esc(tc.id)}" class="tag-drift" data-open-case="${esc(tc.id)}" title="${esc(tc.reason)}"><span class="dot dot-drift" aria-hidden="true"></span>drift</a>`
+            : tc.flag === 'stale'
+              ? `<span class="tag-stale" title="${esc(tc.reason)}"><span class="dot dot-stale" aria-hidden="true"></span>stale</span>`
+              : `<span class="flag-none">—</span>`;
+
+          return `
+            <tr class="${tc.selected ? 'is-selected' : ''} ${tc.status === 'archived' ? 'is-archived-row' : ''}" data-id="${esc(tc.id)}">
+              <td class="check-cell">
+                <label class="check-hit">
+                  <input type="checkbox" class="tc-checkbox row-check" data-check-id="${esc(tc.id)}" aria-label="${esc(tc.id)} を選択" ${tc.selected ? 'checked' : ''}>
+                </label>
+              </td>
+              <td class="td-title">
+                <div class="title-block">
+                  <a href="#${esc(tc.id)}" class="case-title" data-open-case="${esc(tc.id)}">${esc(tc.title)}</a>
+                  <div class="title-meta">${metaParts.join('<span class="meta-sep" aria-hidden="true">·</span>')}</div>
+                </div>
+              </td>
+              <td class="td-status" data-label="ステータス">
+                <span class="pill pill-mono ${statusClass}"><span class="dot ${statusDot}" aria-hidden="true"></span>${esc(tc.status)}</span>
+              </td>
+              <td class="td-category col-category" data-label="カテゴリ">
+                <span class="category-text">${esc(tc.category)}</span>
+              </td>
+              <td class="td-owner" data-label="所有">
+                <span class="pill pill-mono ${ownerClass}"><span class="dot ${ownerDot}" aria-hidden="true"></span>${esc(tc.owner)}</span>
+              </td>
+              <td class="td-origin col-origin" data-label="作成元">
+                <span class="origin-text">${esc(tc.origin)}</span>
+              </td>
+              <td class="td-observed" data-label="最終観測">
+                <div class="observed-stack">
+                  <span class="observed-time ${tc.observed === '—' ? 'is-muted' : ''}">${esc(tc.observed)}</span>
+                  ${tc.confidence !== null ? `<span class="confidence-note">信頼度 ${tc.confidence}%</span>` : ''}
+                </div>
+              </td>
+              <td class="td-flag" data-label="印">${flagHtml}</td>
+            </tr>
+          `;
+        }).join('');
+
+        updateBulkBar(list);
+      }
+
+      function updateBulkBar(visibleList) {
+        const checked = visibleList.filter(tc => tc.selected);
+        const count = checked.length;
+        el.bulkCount.textContent = `${count} 件選択中`;
+        el.bulkCount.classList.toggle('is-empty', count === 0);
+        el.bulkSelect.disabled = count === 0;
+        el.btnBulkExec.disabled = count === 0;
+        el.btnDeselect.hidden = count === 0;
+        el.selectAll.checked = visibleList.length > 0 && count === visibleList.length;
+        el.selectAll.indeterminate = count > 0 && count < visibleList.length;
+      }
+
+      function resetAllFilters() {
+        state.search = '';
+        state.status = 'active';
+        state.drift = false;
+        state.stale = false;
+        state.machine = false;
+        state.category = '';
+        state.owner = '';
+        state.origin = '';
+        syncControlsFromState();
+        render();
+      }
+
+      // Event Listeners
+      el.filterSearch.addEventListener('input', () => {
+        state.search = el.filterSearch.value;
+        render();
+      });
+
+      el.filterStatus.addEventListener('change', () => {
+        state.status = el.filterStatus.value;
+        syncControlsFromState();
+        render();
+      });
+
+      el.filterCategory.addEventListener('change', () => {
+        state.category = el.filterCategory.value;
+        render();
+      });
+
+      el.filterOwner.addEventListener('change', () => {
+        state.owner = el.filterOwner.value;
+        render();
+      });
+
+      el.filterOrigin.addEventListener('change', () => {
+        state.origin = el.filterOrigin.value;
+        render();
+      });
+
+      document.querySelectorAll('[data-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.toggle;
+          state[key] = !state[key];
+          syncControlsFromState();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-summary-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.summaryFilter;
+          if (key === 'review') {
+            state.status = state.status === 'draft' ? 'active' : 'draft';
+          } else if (key === 'drift') {
+            state.drift = !state.drift;
+          } else if (key === 'stale') {
+            state.stale = !state.stale;
+          }
+          syncControlsFromState();
+          render();
+        });
+      });
+
+      document.getElementById('btn-adv-reset').addEventListener('click', () => {
+        state.category = '';
+        state.owner = '';
+        state.origin = '';
+        syncControlsFromState();
+        render();
+      });
+
+      document.getElementById('btn-adv-close').addEventListener('click', () => {
+        el.advancedMenu.open = false;
+      });
+
+      document.getElementById('btn-empty-clear').addEventListener('click', resetAllFilters);
+
+      // Table Selection
+      el.tbody.addEventListener('change', (e) => {
+        if (e.target.classList.contains('row-check')) {
+          const id = e.target.dataset.checkId;
+          const tc = testCases.find(item => item.id === id);
+          if (tc) tc.selected = e.target.checked;
+          render();
+        }
+      });
+
+      el.selectAll.addEventListener('change', () => {
+        const visible = getFilteredCases();
+        visible.forEach(tc => { tc.selected = el.selectAll.checked; });
+        render();
+      });
+
+      el.btnDeselect.addEventListener('click', () => {
+        testCases.forEach(tc => { tc.selected = false; });
+        render();
+      });
+
+      // Bulk Execute
+      el.btnBulkExec.addEventListener('click', () => {
+        const visible = getFilteredCases();
+        const selected = visible.filter(tc => tc.selected);
+        if (!selected.length) return;
+
+        const nextStatus = el.bulkSelect.value;
+        const labelMap = { approved: '承認しました', archived: 'アーカイブしました', draft: '下書きへ差し戻しました' };
+        selected.forEach(tc => {
+          tc.status = nextStatus;
+          if (nextStatus === 'approved') tc.owner = 'human';
+          tc.selected = false;
+        });
+
+        render();
+        showFlash(`${selected.length} 件を${labelMap[nextStatus]}`);
+      });
+
+      // Simulated navigation feedback
+      el.tbody.addEventListener('click', (e) => {
+        const link = e.target.closest('[data-open-case]');
+        if (link) {
+          e.preventDefault();
+          showFlash(`${link.dataset.openCase} の詳細画面を開きます`);
+        }
+      });
+
+      document.getElementById('btn-new-case').addEventListener('click', () => {
+        showFlash('新規テストケース作成画面を開きます');
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        document.getElementById('user-menu').open = false;
+        showFlash('ログアウトしました');
+      });
+
+      // Initial render
+      syncControlsFromState();
+      render();
+    })();
+  </script>
+</body>
+</html>

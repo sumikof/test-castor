@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TMS テストケース詳細ヘッダー（レビューモード）— 状態別再設計</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+      --bg-code: #fafafa;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Sync & Health */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-dot: #2f9e6a;
+      --sync-border: #c5e8d4;
+
+      /* Status Pills */
+      --status-approved-bg: #f5f5f5;
+      --status-approved-ink: #525257;
+      --status-draft-bg: #f0f7ff;
+      --status-draft-ink: #1f5c94;
+      --status-archived-bg: #f7f6f5;
+      --status-archived-ink: #8f4f2d;
+
+      /* Ownership & Drift / Stale */
+      --agent-bg: #f7f6f5;
+      --agent-ink: #85582b;
+      --agent-dot: #b87a3c;
+      --human-bg: #f5f5f5;
+      --human-ink: #525257;
+      --human-dot: #8c8c91;
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+      --stale-bg: #f5f5f5;
+      --stale-ink: #525257;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px 16px 48px;
+      background-color: var(--bg-header-rule);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      overflow-x: hidden;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .page-wrap {
+      max-width: 1408px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Spec Page Intro */
+    .spec-intro {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-card);
+      padding: 16px 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px 24px;
+      flex-wrap: wrap;
+    }
+
+    .spec-intro-title {
+      margin: 0 0 4px;
+      font-size: 16px;
+      line-height: 22px;
+      font-weight: 500;
+      letter-spacing: -0.3px;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-svg {
+      width: 20px;
+      height: 16px;
+      color: var(--brand-mark);
+      flex-shrink: 0;
+    }
+
+    .spec-intro-desc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+      max-width: 820px;
+    }
+
+    .spec-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .spec-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 14px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    /* State Card */
+    .state-section {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+    }
+
+    .state-label-bar {
+      padding: 8px 16px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .state-label-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .state-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 14px;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--ink-active);
+      color: #ffffff;
+    }
+
+    .state-note {
+      font-size: 11.5px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    /* Review Navigation Bar (Queue Bar) */
+    .review-topbar {
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 20px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-page);
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      min-width: 0;
+    }
+
+    .breadcrumb a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+    }
+
+    .breadcrumb a:hover {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .breadcrumb-sep {
+      color: var(--line-control);
+      user-select: none;
+    }
+
+    .breadcrumb-current {
+      color: var(--ink-primary);
+      font-weight: 500;
+      max-width: 340px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .review-pager {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .review-filter-note {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      white-space: nowrap;
+    }
+
+    .review-position {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .pager-buttons {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Case Detail Header */
+    .case-head {
+      padding: 18px 16px 20px;
+    }
+
+    .case-head-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px 24px;
+      flex-wrap: wrap;
+    }
+
+    .case-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 480px;
+    }
+
+    .case-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .case-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .case-h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    /* Labeled Attributes Row */
+    .attr-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+
+    .attr-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .attr-label {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    /* Actions Area: 1 Primary CTA + Subordinate Control Group */
+    .case-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Subordinate group for secondary actions (always visible, visually quiet) */
+    .action-sub-group {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 3px;
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-lg);
+    }
+
+    .status-form {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+    }
+
+    .action-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--line-hairline);
+      margin: 0 2px;
+    }
+
+    .inline-form {
+      display: inline-flex;
+      margin: 0;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 14px;
+      height: 34px;
+      font-family: inherit;
+      font-size: 12.5px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2b2b2e;
+    }
+
+    .btn-primary:active {
+      background: #000000;
+    }
+
+    .btn-primary-drift {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--drift-ink);
+      color: #ffffff;
+      border: 1px solid var(--drift-ink);
+      border-radius: var(--radius-md);
+      padding: 6px 14px;
+      height: 34px;
+      font-family: inherit;
+      font-size: 12.5px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary-drift:hover {
+      background: #7c4222;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-sm);
+      padding: 4px 9px;
+      height: 26px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-secondary:active {
+      background: var(--bg-pressed);
+    }
+
+    .btn-warning-sub {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--drift-bg);
+      color: var(--drift-ink);
+      border: 1px solid var(--drift-border);
+      border-radius: var(--radius-sm);
+      padding: 4px 9px;
+      height: 26px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-warning-sub:hover {
+      border-color: var(--drift-ink);
+      background: #ffffff;
+    }
+
+    .btn-ghost-sub {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: transparent;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      height: 26px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .btn-ghost-sub:hover {
+      background: var(--bg-pill-hover);
+      color: var(--ink-primary);
+    }
+
+    .btn-pager {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      padding: 4px 9px;
+      height: 28px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn-pager:hover {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    /* Native Select */
+    .native-select {
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      padding: 3px 6px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-sm);
+      height: 26px;
+      cursor: pointer;
+    }
+
+    .native-select:hover {
+      border-color: var(--line-hover);
+    }
+
+    /* Read-only badge for viewer */
+    .readonly-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-secondary);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    /* Dots, Pills & Tags */
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-drift { background: var(--agent-dot); }
+    .dot-stale { background: var(--human-dot); }
+    .dot-approved { background: var(--human-dot); }
+    .dot-draft { background: #2467a5; }
+    .dot-archived { background: var(--agent-dot); }
+    .dot-confidence { background: var(--sync-dot); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .pill-approved {
+      background: var(--status-approved-bg);
+      color: var(--status-approved-ink);
+    }
+
+    .pill-draft {
+      background: var(--status-draft-bg);
+      color: var(--status-draft-ink);
+    }
+
+    .pill-archived {
+      background: var(--status-archived-bg);
+      color: var(--status-archived-ink);
+    }
+
+    .pill-agent {
+      background: var(--agent-bg);
+      color: var(--agent-ink);
+    }
+
+    .pill-human {
+      background: var(--human-bg);
+      color: var(--human-ink);
+    }
+
+    .pill-confidence {
+      background: var(--sync-bg);
+      color: var(--sync-ink);
+      border: 1px solid var(--sync-border);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tag-drift {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      color: var(--drift-ink);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .tag-stale {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--stale-bg);
+      color: var(--stale-ink);
+      border: 1px solid var(--line-control);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      flex-shrink: 0;
+    }
+
+    /* Responsive: Mobile (<= 760px, tested at 390px) */
+    @media (max-width: 760px) {
+      body {
+        padding: 10px 8px 32px;
+      }
+
+      .page-wrap {
+        gap: 16px;
+      }
+
+      .spec-intro {
+        padding: 12px 14px;
+      }
+
+      .state-label-bar {
+        padding: 8px 12px;
+      }
+
+      .review-topbar {
+        padding: 10px 12px;
+      }
+
+      .breadcrumb-current {
+        max-width: 220px;
+      }
+
+      .review-pager {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .case-head {
+        padding: 14px 12px 16px;
+      }
+
+      .case-actions {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .case-actions > .btn-primary,
+      .case-actions > .btn-primary-drift {
+        width: 100%;
+      }
+
+      .action-sub-group {
+        width: 100%;
+        justify-content: space-between;
+        padding: 6px;
+        gap: 6px;
+      }
+
+      .status-form {
+        flex: 1 1 auto;
+      }
+
+      .native-select {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .action-divider {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <!-- Page Intro -->
+    <header class="spec-intro">
+      <div>
+        <h1 class="spec-intro-title">
+          <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="5 6 12 12 19 6"></polyline>
+            <polyline points="5 13 12 19 19 13"></polyline>
+          </svg>
+          <span>TMS テストケース詳細ヘッダー（レビューモード）再設計</span>
+        </h1>
+        <p class="spec-intro-desc">
+          主操作（1つ）を明確に際立たせ、常時表示が必要なステータス変更（ネイティブ <code>&lt;select&gt;</code> + 変更）と「アーカイブ」「編集」を視覚的に従属するサブグループに整理した案です。すべて JavaScript なしのプレーンなフォーム・リンクで動作します。
+        </p>
+      </div>
+      <div class="spec-badges">
+        <span class="spec-badge">PC 1440px / Mobile 390px</span>
+        <span class="spec-badge">No-JS Form / Link</span>
+      </div>
+    </header>
+
+    <!-- ============================================================
+         1. draft（自動取り込み、信頼度 0.82）: 主操作「承認して次へ」
+         ============================================================ -->
+    <section class="state-section" aria-label="状態1: draft（自動取り込み、信頼度 0.82）">
+      <div class="state-label-bar">
+        <div class="state-label-left">
+          <span class="state-num">1</span>
+          <span>draft（自動取り込み・信頼度 0.82）</span>
+        </div>
+        <span class="state-note">主操作:「承認して次へ」 / 副操作: ステータス変更・編集・アーカイブ</span>
+      </div>
+
+      <div class="review-topbar">
+        <nav aria-label="パンくずリスト">
+          <ol class="breadcrumb">
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">部分返金の合計が元決済額を超えると 422 を返す</li>
+          </ol>
+        </nav>
+
+        <div class="review-pager" role="navigation" aria-label="レビュー対象の前へ・次へ">
+          <span class="review-filter-note">絞り込み: draft</span>
+          <span class="review-position">残り 12 件</span>
+          <div class="pager-buttons">
+            <a href="#prev-1" class="btn-pager">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              <span>前へ</span>
+            </a>
+            <a href="#next-1" class="btn-pager">
+              <span>次へ</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="case-head">
+        <div class="case-head-top">
+          <div class="case-title-group">
+            <div class="case-title-row">
+              <span class="case-code">TC-043</span>
+              <h2 class="case-h1">部分返金の合計が元決済額を超えると 422 を返す</h2>
+            </div>
+
+            <div class="attr-strip">
+              <span class="attr-item">
+                <span class="attr-label">ステータス</span>
+                <span class="pill pill-draft"><span class="dot dot-draft" aria-hidden="true"></span>下書き (draft)</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">作成元</span>
+                <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">所有</span>
+                <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>machine</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">観測</span>
+                <span class="pill pill-confidence"><span class="dot dot-confidence" aria-hidden="true"></span>信頼度 0.82</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="case-actions">
+            <!-- Primary CTA -->
+            <form method="post" action="#approve-next" class="inline-form">
+              <button type="submit" class="btn-primary">
+                <span>承認して次へ</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </form>
+
+            <!-- Subordinate Control Group -->
+            <div class="action-sub-group" role="group" aria-label="状態変更および補助操作">
+              <form method="post" action="#change-status" class="status-form">
+                <select name="status" class="native-select" aria-label="ステータス">
+                  <option value="draft" selected>draft</option>
+                  <option value="approved">approved</option>
+                  <option value="archived">archived</option>
+                </select>
+                <button type="submit" class="btn-secondary">変更</button>
+              </form>
+              <span class="action-divider" aria-hidden="true"></span>
+              <a href="#edit-1" class="btn-ghost-sub">編集</a>
+              <form method="post" action="#archive" class="inline-form">
+                <button type="submit" class="btn-ghost-sub">アーカイブ</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         2. draft だが drift あり: 主操作「差分を確認」、承認は警告付き
+         ============================================================ -->
+    <section class="state-section" aria-label="状態2: draft だが drift あり">
+      <div class="state-label-bar">
+        <div class="state-label-left">
+          <span class="state-num">2</span>
+          <span>draft + drift あり</span>
+        </div>
+        <span class="state-note">主操作:「差分を確認」 / 警告付きで「警告を無視して承認」も従属グループに配置</span>
+      </div>
+
+      <div class="review-topbar">
+        <nav aria-label="パンくずリスト">
+          <ol class="breadcrumb">
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">返金済みの決済に再度返金を要求すると 409 を返す</li>
+          </ol>
+        </nav>
+
+        <div class="review-pager" role="navigation" aria-label="レビュー対象の前へ・次へ">
+          <span class="review-filter-note">絞り込み: draft</span>
+          <span class="review-position">残り 12 件</span>
+          <div class="pager-buttons">
+            <a href="#prev-2" class="btn-pager">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              <span>前へ</span>
+            </a>
+            <a href="#next-2" class="btn-pager">
+              <span>次へ</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="case-head">
+        <div class="case-head-top">
+          <div class="case-title-group">
+            <div class="case-title-row">
+              <span class="case-code">TC-042</span>
+              <h2 class="case-h1">返金済みの決済に再度返金を要求すると 409 を返す</h2>
+            </div>
+
+            <div class="attr-strip">
+              <span class="attr-item">
+                <span class="attr-label">ステータス</span>
+                <span class="pill pill-draft"><span class="dot dot-draft" aria-hidden="true"></span>下書き (draft)</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">作成元</span>
+                <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">所有</span>
+                <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>machine</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">観測</span>
+                <span class="tag-drift"><span class="dot dot-drift" aria-hidden="true"></span>drift（18分前）</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="case-actions">
+            <!-- Primary CTA -->
+            <a href="#diff-tab-2" class="btn-primary-drift">差分を確認</a>
+
+            <!-- Subordinate Control Group -->
+            <div class="action-sub-group" role="group" aria-label="状態変更および補助操作">
+              <form method="post" action="#approve-warn" class="inline-form">
+                <button type="submit" class="btn-warning-sub" title="drift 未解消のまま承認します">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                  <span>承認</span>
+                </button>
+              </form>
+              <span class="action-divider" aria-hidden="true"></span>
+              <form method="post" action="#change-status-2" class="status-form">
+                <select name="status" class="native-select" aria-label="ステータス">
+                  <option value="draft" selected>draft</option>
+                  <option value="approved">approved</option>
+                  <option value="archived">archived</option>
+                </select>
+                <button type="submit" class="btn-secondary">変更</button>
+              </form>
+              <span class="action-divider" aria-hidden="true"></span>
+              <a href="#edit-2" class="btn-ghost-sub">編集</a>
+              <form method="post" action="#archive-2" class="inline-form">
+                <button type="submit" class="btn-ghost-sub">アーカイブ</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         3. approved + drift: 主操作「差分を確認」
+         ============================================================ -->
+    <section class="state-section" aria-label="状態3: approved + drift">
+      <div class="state-label-bar">
+        <div class="state-label-left">
+          <span class="state-num">3</span>
+          <span>approved + drift</span>
+        </div>
+        <span class="state-note">主操作:「差分を確認」 / 承認済み仕様との乖離を優先解消</span>
+      </div>
+
+      <div class="review-topbar">
+        <nav aria-label="パンくずリスト">
+          <ol class="breadcrumb">
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す</li>
+          </ol>
+        </nav>
+
+        <div class="review-pager" role="navigation" aria-label="レビュー対象の前へ・次へ">
+          <span class="review-filter-note">絞り込み: draft</span>
+          <span class="review-position">残り 12 件</span>
+          <div class="pager-buttons">
+            <a href="#prev-3" class="btn-pager">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              <span>前へ</span>
+            </a>
+            <a href="#next-3" class="btn-pager">
+              <span>次へ</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="case-head">
+        <div class="case-head-top">
+          <div class="case-title-group">
+            <div class="case-title-row">
+              <span class="case-code">TC-029</span>
+              <h2 class="case-h1">AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す</h2>
+            </div>
+
+            <div class="attr-strip">
+              <span class="attr-item">
+                <span class="attr-label">ステータス</span>
+                <span class="pill pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>承認済 (approved)</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">作成元</span>
+                <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">所有</span>
+                <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">観測</span>
+                <span class="tag-drift"><span class="dot dot-drift" aria-hidden="true"></span>drift（32分前）</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="case-actions">
+            <!-- Primary CTA -->
+            <a href="#diff-tab-3" class="btn-primary-drift">差分を確認</a>
+
+            <!-- Subordinate Control Group -->
+            <div class="action-sub-group" role="group" aria-label="状態変更および補助操作">
+              <form method="post" action="#change-status-3" class="status-form">
+                <select name="status" class="native-select" aria-label="ステータス">
+                  <option value="draft">draft</option>
+                  <option value="approved" selected>approved</option>
+                  <option value="archived">archived</option>
+                </select>
+                <button type="submit" class="btn-secondary">変更</button>
+              </form>
+              <span class="action-divider" aria-hidden="true"></span>
+              <a href="#edit-3" class="btn-ghost-sub">編集</a>
+              <form method="post" action="#archive-3" class="inline-form">
+                <button type="submit" class="btn-ghost-sub">アーカイブ</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         4. approved + stale（観測されなくなった）: 主操作「アーカイブ」
+         ============================================================ -->
+    <section class="state-section" aria-label="状態4: approved + stale">
+      <div class="state-label-bar">
+        <div class="state-label-left">
+          <span class="state-num">4</span>
+          <span>approved + stale（観測されなくなった）</span>
+        </div>
+        <span class="state-note">主操作:「アーカイブ」 / 観測停止ケースの整理を促す</span>
+      </div>
+
+      <div class="review-topbar">
+        <nav aria-label="パンくずリスト">
+          <ol class="breadcrumb">
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">旧 V1 返金エンドポイントが非推奨警告ヘッダを返す</li>
+          </ol>
+        </nav>
+
+        <div class="review-pager" role="navigation" aria-label="レビュー対象の前へ・次へ">
+          <span class="review-filter-note">絞り込み: draft</span>
+          <span class="review-position">残り 12 件</span>
+          <div class="pager-buttons">
+            <a href="#prev-4" class="btn-pager">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              <span>前へ</span>
+            </a>
+            <a href="#next-4" class="btn-pager">
+              <span>次へ</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="case-head">
+        <div class="case-head-top">
+          <div class="case-title-group">
+            <div class="case-title-row">
+              <span class="case-code">TC-049</span>
+              <h2 class="case-h1">旧 V1 返金エンドポイントが非推奨警告ヘッダを返す</h2>
+            </div>
+
+            <div class="attr-strip">
+              <span class="attr-item">
+                <span class="attr-label">ステータス</span>
+                <span class="pill pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>承認済 (approved)</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">作成元</span>
+                <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">所有</span>
+                <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">観測</span>
+                <span class="tag-stale"><span class="dot dot-stale" aria-hidden="true"></span>stale（14日前から未観測）</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="case-actions">
+            <!-- Primary CTA -->
+            <form method="post" action="#archive-4" class="inline-form">
+              <button type="submit" class="btn-primary">アーカイブ</button>
+            </form>
+
+            <!-- Subordinate Control Group -->
+            <div class="action-sub-group" role="group" aria-label="状態変更および補助操作">
+              <form method="post" action="#change-status-4" class="status-form">
+                <select name="status" class="native-select" aria-label="ステータス">
+                  <option value="draft">draft</option>
+                  <option value="approved" selected>approved</option>
+                  <option value="archived">archived</option>
+                </select>
+                <button type="submit" class="btn-secondary">変更</button>
+              </form>
+              <span class="action-divider" aria-hidden="true"></span>
+              <a href="#edit-4" class="btn-ghost-sub">編集</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         5. archived: 主操作「復帰」
+         ============================================================ -->
+    <section class="state-section" aria-label="状態5: archived">
+      <div class="state-label-bar">
+        <div class="state-label-left">
+          <span class="state-num">5</span>
+          <span>archived</span>
+        </div>
+        <span class="state-note">主操作:「復帰」 / アーカイブ済みのため復帰が唯一の主操作</span>
+      </div>
+
+      <div class="review-topbar">
+        <nav aria-label="パンくずリスト">
+          <ol class="breadcrumb">
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">旧カードブランド判定のフォールバックテスト</li>
+          </ol>
+        </nav>
+
+        <div class="review-pager" role="navigation" aria-label="レビュー対象の前へ・次へ">
+          <span class="review-filter-note">絞り込み: draft</span>
+          <span class="review-position">残り 12 件</span>
+          <div class="pager-buttons">
+            <a href="#prev-5" class="btn-pager">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              <span>前へ</span>
+            </a>
+            <a href="#next-5" class="btn-pager">
+              <span>次へ</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="case-head">
+        <div class="case-head-top">
+          <div class="case-title-group">
+            <div class="case-title-row">
+              <span class="case-code">TC-011</span>
+              <h2 class="case-h1">旧カードブランド判定のフォールバックテスト</h2>
+            </div>
+
+            <div class="attr-strip">
+              <span class="attr-item">
+                <span class="attr-label">ステータス</span>
+                <span class="pill pill-archived"><span class="dot dot-archived" aria-hidden="true"></span>アーカイブ (archived)</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">作成元</span>
+                <span class="pill pill-human"><span class="dot dot-approved" aria-hidden="true"></span>手動</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">所有</span>
+                <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">観測</span>
+                <span class="tag-stale">アーカイブ済</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="case-actions">
+            <!-- Primary CTA -->
+            <form method="post" action="#restore-5" class="inline-form">
+              <button type="submit" class="btn-primary">復帰</button>
+            </form>
+
+            <!-- Subordinate Control Group -->
+            <div class="action-sub-group" role="group" aria-label="状態変更および補助操作">
+              <form method="post" action="#change-status-5" class="status-form">
+                <select name="status" class="native-select" aria-label="ステータス">
+                  <option value="draft">draft</option>
+                  <option value="approved">approved</option>
+                  <option value="archived" selected>archived</option>
+                </select>
+                <button type="submit" class="btn-secondary">変更</button>
+              </form>
+              <span class="action-divider" aria-hidden="true"></span>
+              <a href="#edit-5" class="btn-ghost-sub">編集</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         6. viewer（閲覧のみ）
+         ============================================================ -->
+    <section class="state-section" aria-label="状態6: viewer（閲覧のみ）">
+      <div class="state-label-bar">
+        <div class="state-label-left">
+          <span class="state-num">6</span>
+          <span>viewer（閲覧のみ）</span>
+        </div>
+        <span class="state-note">編集・状態変更・アーカイブ権限なし /「閲覧のみ」バッジのみ表示</span>
+      </div>
+
+      <div class="review-topbar">
+        <nav aria-label="パンくずリスト">
+          <ol class="breadcrumb">
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">有効な決済に対する全額返金が 201 で完了する</li>
+          </ol>
+        </nav>
+
+        <div class="review-pager" role="navigation" aria-label="レビュー対象の前へ・次へ">
+          <span class="review-filter-note">絞り込み: draft</span>
+          <span class="review-position">残り 12 件</span>
+          <div class="pager-buttons">
+            <a href="#prev-6" class="btn-pager">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              <span>前へ</span>
+            </a>
+            <a href="#next-6" class="btn-pager">
+              <span>次へ</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="case-head">
+        <div class="case-head-top">
+          <div class="case-title-group">
+            <div class="case-title-row">
+              <span class="case-code">TC-044</span>
+              <h2 class="case-h1">有効な決済に対する全額返金が 201 で完了する</h2>
+            </div>
+
+            <div class="attr-strip">
+              <span class="attr-item">
+                <span class="attr-label">ステータス</span>
+                <span class="pill pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>承認済 (approved)</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">作成元</span>
+                <span class="pill pill-human"><span class="dot dot-approved" aria-hidden="true"></span>手動</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">所有</span>
+                <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span>
+              </span>
+              <span class="attr-item">
+                <span class="attr-label">観測</span>
+                <span class="pill pill-approved">手動管理</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="case-actions">
+            <span class="readonly-badge" role="status">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <span>閲覧のみ</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

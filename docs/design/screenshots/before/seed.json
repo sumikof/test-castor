@@ -1,0 +1,53 @@
+{
+  "base_url": "http://127.0.0.1:5173",
+  "note": "Local dev demo credentials only. Never reuse elsewhere.",
+  "organization": "Example Inc.",
+  "admin": {
+    "email": "admin@example.com",
+    "password": "Admin-password-123!",
+    "displayName": "管理者"
+  },
+  "editor": {
+    "email": "editor@example.com",
+    "password": "Editor-password-123!",
+    "displayName": "山田 編集",
+    "role": "editor"
+  },
+  "viewer": {
+    "email": "viewer@example.com",
+    "password": "Viewer-password-123!",
+    "displayName": "佐藤 閲覧",
+    "role": "viewer"
+  },
+  "project": {
+    "name": "payment-service",
+    "repo": "https://github.com/example/payment-service"
+  },
+  "seedTokenName": "discovery-ci",
+  "steps": [
+    "setup skipped (already set up)",
+    "project exists 2c8327da-4024-4e06-ba2d-a3ab3bab9273",
+    "user exists editor@example.com",
+    "user exists viewer@example.com",
+    "test cases exist (30); import skipped"
+  ],
+  "project_id": "2c8327da-4024-4e06-ba2d-a3ab3bab9273",
+  "discovered": {
+    "drifted": "5e65d505-b843-4620-98b2-7c1060b33c2c",
+    "stale": "8f4a9ba5-c93f-4848-a85d-0b5d27a69890",
+    "machineDraft": "e9dcf2cb-a297-4e56-8828-2f7da9532900",
+    "bulkIds": [
+      "e9dcf2cb-a297-4e56-8828-2f7da9532900",
+      "e8994980-ade1-47d0-a13b-ad0f42fffe11",
+      "8d0b531c-4701-40a2-b9ff-460e770d3ea0"
+    ],
+    "draftForStatus": "c7fd7ea3-3cf4-4cad-a8de-9e773fc3b803",
+    "token": "9ea0bbd8-49b1-48a0-b256-c85178d4aede",
+    "editorUser": "9c3e0a43-dae3-46b8-8c20-cc928daf05e1",
+    "counts": {
+      "testcases": 30,
+      "drift": 2,
+      "stale": 2
+    }
+  }
+}

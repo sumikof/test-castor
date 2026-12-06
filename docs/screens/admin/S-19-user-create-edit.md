@@ -67,7 +67,7 @@
 |---|---|---|---|---|---|
 | メールアドレス | email input | `user-email-input` | yes | メール形式（RFC 5322）、org 内一意 | 作成モードのみ |
 | 表示名 | text input | `user-display-name-input` | yes | 空文字不可、最大 100 文字 | 常時 |
-| ロール | select (dropdown) | `user-role-select` | yes | `admin` / `editor` / `viewer` | 常時 |
+| ロール | select (dropdown) | `user-role-select` | yes | `admin` / `editor` / `viewer`（option の value。表示は「編集者（editor）」のように和名＋値） | 常時 |
 | 初期パスワード | password input | `user-password-input` | yes | パスワードポリシー準拠（最低 8 文字等） | 作成モードのみ |
 | キャンセルボタン | button | `user-dialog-cancel` | — | — | 常時 |
 | 追加ボタン | button | `user-dialog-submit-create` | — | 全必須フィールド入力済みで enabled | 作成モードのみ |
@@ -78,19 +78,22 @@
 |---|---|---|---|---|---|
 | メールアドレス（読み取り専用） | テキスト | `user-email-readonly` | — | — | 編集モードのみ。変更不可 |
 | 表示名 | text input | `user-display-name-input` | yes | 空文字不可、最大 100 文字 | 常時 |
-| ロール | select (dropdown) | `user-role-select` | yes | `admin` / `editor` / `viewer` | 常時 |
+| ロール | select (dropdown) | `user-role-select` | yes | `admin` / `editor` / `viewer`（option の value。表示は「編集者（editor）」のように和名＋値） | 常時 |
 | ロール変更警告 | テキスト（alert） | `user-role-change-warning` | — | — | ロールが元の値から変更されたとき表示 |
 | パスワードリセットボタン | button | `user-password-reset-button` | — | — | 編集モードのみ |
-| ユーザー無効化ボタン | button | `user-disable-button` | — | — | 編集モードのみ `[※未実装]` |
 | 保存ボタン | button | `user-dialog-submit-edit` | — | 変更がある場合に enabled | 編集モードのみ |
+
+> ユーザー無効化（`user-disable-button`）は未実装のため表示しない（無効化 API が無い。UX 監査 §4.3-15）。実装するときにこの表へ戻す。
 
 ### パスワードリセット確認ダイアログ（インライン）
 
 | 要素名 | 種別 | data-testid | 説明 |
 |---|---|---|---|
 | 新しいパスワード入力 | password input | `user-reset-password-input` | 必須。パスワードポリシー準拠 |
-| リセットキャンセルボタン | button | `user-reset-password-cancel` | — |
+| リセットキャンセルボタン | link | `user-reset-password-cancel` | JS 有効時はリセットを畳んで「パスワードをリセット」へフォーカスを戻す（編集中の表示名などは残る）。JS 無しは編集画面の再読み込み（リセットが閉じた状態） |
 | リセット実行ボタン | button | `user-reset-password-submit` | パスワード入力済みで enabled |
+
+リセットを開いている間は、ダイアログのフッター（`user-dialog-cancel` / `user-dialog-submit-edit`）を隠し、見えるキャンセル / 実行は 1 組だけにする（CSS の `:has()`、JS 不要。C5、I-44、c4-ux #6）。畳むとフッターが戻る。閉じるには右上の ✕ も使える。
 
 ---
 

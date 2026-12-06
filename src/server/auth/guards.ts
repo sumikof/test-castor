@@ -25,7 +25,8 @@
  *
  * - `requirePageUser(c, capability?)` → `SessionUser`. The capability is resolved through the same
  *   `CAPABILITY_MIN_ROLE` table as the API routes (src/domain/rbac.ts). Not signed in → 302
- *   `/login?flash=session_expired` (also for actions). Capability not granted → loaders (GET/HEAD) throw HTTPException 403 (pages/_error.tsx),
+ *   `/login?flash=session_expired` (also for actions). Capability not granted → loaders (GET/HEAD) throw HTTPException 403 whose message names the
+ *   capability (`forbiddenPageMessage`; pages/_error.tsx shows the current and the required role),
  *   actions redirect 303 to the same path so its loader shows the 403 page (architecture §8.6).
  * - `requirePageProject(user, projectId)` → project row, or HTTPException 404 (pages/_not-found.tsx).
  *
@@ -41,7 +42,7 @@ import type { TokenPrincipal } from '../tokens';
 import type { Role } from '../../schemas/enums';
 import { bearerTokenOf, presentsBearer } from './bearer';
 import type { Capability } from '../../domain/rbac';
-import { can, hasRole } from '../../domain/rbac';
+import { can, forbiddenPageMessage, hasRole } from '../../domain/rbac';
 import './request-context';
 import type { SessionUser } from './sessions';
 
@@ -130,7 +131,7 @@ export function requirePageUser(c: CloudContext, capability?: Capability): Sessi
   }
   if (capability !== undefined && !can(user.role, capability)) {
     if (c.req.method === 'GET' || c.req.method === 'HEAD') {
-      throw new HTTPException(403, { message: 'insufficient role' });
+      throw new HTTPException(403, { message: forbiddenPageMessage(capability) });
     }
     throw redirect(c.req.path, 303);
   }

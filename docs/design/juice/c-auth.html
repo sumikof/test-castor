@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ログイン | TMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Notices & Validation */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-border: #c5e8d4;
+
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+
+      --error-bg: #fef2f2;
+      --error-ink: #b91c1c;
+      --error-border: #f5c2c7;
+      --error-line: #dc2626;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      min-height: 100dvh;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Skip link */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--ink-active);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      text-decoration: none;
+      z-index: 100;
+    }
+    .skip-link:focus {
+      left: 16px;
+    }
+
+    /* Focus styles (WCAG 2.2 AA visible focus) */
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Minimal Top Header */
+    .auth-header {
+      width: 100%;
+      max-width: 1408px;
+      height: 56px;
+      margin: 0 auto;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.32px;
+    }
+
+    .brand-svg {
+      width: 22px;
+      height: 18px;
+      display: block;
+      color: var(--brand-mark);
+    }
+
+    /* Main Auth Shell (supports both Login and longer Initial Setup forms) */
+    .auth-main {
+      flex: 1;
+      width: 100%;
+      max-width: 392px;
+      margin: 0 auto;
+      padding: clamp(32px, 8vh, 72px) 0 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Notice Area (session expired, setup complete, etc.) */
+    .notice-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .notice-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-size: 12px;
+      line-height: 17px;
+      font-weight: 500;
+    }
+
+    .notice-banner[hidden] {
+      display: none;
+    }
+
+    .notice-banner.is-warning {
+      background: var(--drift-bg);
+      border-color: var(--drift-border);
+      color: var(--drift-ink);
+    }
+
+    .notice-banner.is-success {
+      background: var(--sync-bg);
+      border-color: var(--sync-border);
+      color: var(--sync-ink);
+    }
+
+    .notice-banner.is-error {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-ink);
+    }
+
+    .notice-icon {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* Auth Card */
+    .auth-card {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-card);
+      padding: 24px;
+    }
+
+    .auth-head {
+      margin-bottom: 20px;
+    }
+
+    .auth-title {
+      margin: 0 0 4px;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+    }
+
+    .auth-desc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-secondary);
+    }
+
+    /* Form Layout */
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .field-input {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      height: 36px;
+      padding: 6px 10px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 18px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .field-input::placeholder {
+      color: var(--ink-icon-muted);
+    }
+
+    .field-input:hover {
+      border-color: var(--line-hover);
+      background: var(--bg-menu-hover);
+    }
+
+    .field-input:focus {
+      border-color: var(--line-focus);
+      background: var(--bg-page);
+    }
+
+    /* Field-level Validation Error State */
+    .field-group.is-invalid .field-input,
+    .field-input[aria-invalid="true"] {
+      border-color: var(--error-line);
+      background: #fffafa;
+    }
+
+    .field-group.is-invalid .field-input:focus,
+    .field-input[aria-invalid="true"]:focus {
+      border-color: var(--error-line);
+      outline-color: var(--error-line);
+    }
+
+    .field-error {
+      margin: 0;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--error-ink);
+    }
+
+    .field-error[hidden] {
+      display: none;
+    }
+
+    .field-hint {
+      margin: 0;
+      font-size: 11px;
+      line-height: 15px;
+      color: var(--ink-secondary);
+    }
+
+    /* Form Actions */
+    .form-actions {
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      height: 36px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2b2b2e;
+    }
+
+    .btn-primary:active {
+      background: #000000;
+    }
+
+    /* Footer */
+    .auth-footer {
+      text-align: center;
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      padding-top: 4px;
+    }
+
+    /* Responsive: Phone */
+    @media (max-width: 760px) {
+      body {
+        padding: 10px;
+      }
+
+      .auth-header {
+        padding: 0 4px;
+      }
+
+      .auth-main {
+        padding: 24px 0 32px;
+      }
+
+      .auth-card {
+        padding: 20px 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">メインコンテンツへ移動</a>
+
+  <header class="auth-header">
+    <a href="/login" class="brand" aria-label="TMS">
+      <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="5 6 12 12 19 6"></polyline>
+        <polyline points="5 13 12 19 19 13"></polyline>
+      </svg>
+      <span>TMS</span>
+    </a>
+  </header>
+
+  <main id="main-content" class="auth-main">
+    <!-- Notice Area (session expired, initial setup complete, etc.) -->
+    <div class="notice-stack" aria-live="polite" aria-atomic="true">
+      <div class="notice-banner is-warning" role="status">
+        <svg class="notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span>セッションの有効期限が切れました。再度ログインしてください</span>
+      </div>
+    </div>
+
+    <!-- Auth Panel -->
+    <section class="auth-card" aria-labelledby="auth-title">
+      <div class="auth-head">
+        <h1 id="auth-title" class="auth-title">ログイン</h1>
+        <p class="auth-desc">登録済みのアカウントでサインインしてください。</p>
+      </div>
+
+      <form class="auth-form" id="login-form" method="post" action="/login" novalidate>
+        <!-- Form-level Error -->
+        <div class="notice-banner is-error" id="form-error" role="alert">
+          <svg class="notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="15" y1="9" x2="9" y2="15"></line>
+            <line x1="9" y1="9" x2="15" y2="15"></line>
+          </svg>
+          <span>メールアドレスまたはパスワードが正しくありません</span>
+        </div>
+
+        <div class="field-group" id="group-email">
+          <label for="email" class="field-label">メールアドレス</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            class="field-input"
+            value="kimura@example.jp"
+            autocomplete="username"
+            inputmode="email"
+            required
+            aria-describedby="email-error"
+          >
+          <p class="field-error" id="email-error" hidden></p>
+        </div>
+
+        <div class="field-group is-invalid" id="group-password">
+          <label for="password" class="field-label">パスワード</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            class="field-input"
+            autocomplete="current-password"
+            required
+            aria-invalid="true"
+            aria-describedby="password-error"
+          >
+          <p class="field-error" id="password-error">パスワードを入力してください</p>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">ログイン</button>
+        </div>
+      </form>
+    </section>
+
+    <footer class="auth-footer">
+      <span>TMS — テストケース管理</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById('login-form');
+      const emailInput = document.getElementById('email');
+      const passwordInput = document.getElementById('password');
+      const emailGroup = document.getElementById('group-email');
+      const passwordGroup = document.getElementById('group-password');
+      const emailError = document.getElementById('email-error');
+      const passwordError = document.getElementById('password-error');
+      const formError = document.getElementById('form-error');
+
+      function setFieldError(group, input, errorEl, message) {
+        const hasError = Boolean(message);
+        group.classList.toggle('is-invalid', hasError);
+        if (hasError) {
+          input.setAttribute('aria-invalid', 'true');
+          errorEl.textContent = message;
+          errorEl.hidden = false;
+        } else {
+          input.removeAttribute('aria-invalid');
+          errorEl.textContent = '';
+          errorEl.hidden = true;
+        }
+      }
+
+      emailInput.addEventListener('input', () => {
+        setFieldError(emailGroup, emailInput, emailError, '');
+      });
+
+      passwordInput.addEventListener('input', () => {
+        setFieldError(passwordGroup, passwordInput, passwordError, '');
+      });
+
+      form.addEventListener('submit', (e) => {
+        let valid = true;
+        const emailVal = emailInput.value.trim();
+        const passVal = passwordInput.value;
+
+        if (!emailVal) {
+          setFieldError(emailGroup, emailInput, emailError, 'メールアドレスを入力してください');
+          valid = false;
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+          setFieldError(emailGroup, emailInput, emailError, '有効なメールアドレスを入力してください');
+          valid = false;
+        } else {
+          setFieldError(emailGroup, emailInput, emailError, '');
+        }
+
+        if (!passVal) {
+          setFieldError(passwordGroup, passwordInput, passwordError, 'パスワードを入力してください');
+          valid = false;
+        } else {
+          setFieldError(passwordGroup, passwordInput, passwordError, '');
+        }
+
+        if (!valid) {
+          e.preventDefault();
+          formError.hidden = true;
+          const firstInvalid = form.querySelector('[aria-invalid="true"]');
+          if (firstInvalid) firstInvalid.focus();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

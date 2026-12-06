@@ -1,0 +1,583 @@
+/* Screen layout: S-06 project overview hub (+ the S-07 dialog backdrop). Reference: docs/design/juice/c1-hub-b.html
+   (I-06), values mapped onto the tokens. Every rule is scoped under a hub-* block, so shared components keep
+   their own look (DESIGN.md §6, §10). */
+
+/* ================= Attention summary (要レビュー / drift / stale totals + scope toggle) ================= */
+
+.hub-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 14px var(--inset) 12px;
+  border-bottom: 1px solid var(--line-hairline);
+  color: var(--ink-secondary);
+}
+
+.hub-summary-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.hub-stats {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.hub-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--line-control);
+}
+
+.hub-note {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hub-scope-link {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  text-decoration: none;
+  transition:
+    background-color var(--duration) ease,
+    color var(--duration) ease,
+    border-color var(--duration) ease;
+}
+
+.hub-scope-link:hover {
+  background: var(--bg-pill-hover);
+  color: var(--ink-primary);
+}
+
+.hub-scope-link[aria-current='true'] {
+  border-color: var(--line-control);
+  background: var(--bg-page);
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+/* ================= Projects table ================= */
+
+.hub-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.hub-table th {
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid var(--line-hairline);
+  text-align: left;
+  vertical-align: middle;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.12px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.hub-table th.col-project {
+  font-size: var(--text-body);
+}
+
+.hub-table th.col-num,
+.hub-table th.col-sync {
+  text-align: right;
+}
+
+.hub-table tbody tr {
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--bg-page);
+  transition: background-color 120ms ease;
+}
+
+.hub-table tbody tr:hover {
+  background: var(--bg-row-hover);
+}
+
+/* The project just created (`#project-<id>` after S-07, I-44): scrolled into view and marked */
+.hub-table tbody tr:target {
+  background: var(--bg-selected);
+  scroll-margin-block: var(--space-6);
+}
+
+.hub-table tbody tr:target > td:first-child {
+  box-shadow: inset 3px 0 0 var(--ink-active);
+}
+
+/* Cards (≤ 760px): the whole card is outlined instead of a bar on its first cell */
+@media (max-width: 760px) {
+  .hub-table tbody tr:target {
+    border-color: var(--ink-active);
+  }
+
+  .hub-table tbody tr:target > td:first-child {
+    box-shadow: none;
+  }
+}
+
+.hub-table td {
+  padding: 12px;
+  vertical-align: middle;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--ink-primary);
+}
+
+.hub-table .col-project {
+  width: auto;
+}
+.hub-table .col-total {
+  width: 112px;
+}
+.hub-table .col-review {
+  width: 128px;
+}
+.hub-table .col-drift,
+.hub-table .col-stale {
+  width: 108px;
+}
+.hub-table .col-sync {
+  width: 224px;
+}
+
+/* Project cell */
+.hub-table .project-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* The name wraps instead of being cut off: similar names (c1-queue-js-1796…) must stay distinguishable at
+ * 834px (I-24). The 「要対応なし」 tag moves under a long name rather than squeezing it. */
+.hub-table .project-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  min-width: 0;
+}
+
+.hub-table .project-link {
+  min-width: 0;
+  color: var(--ink-primary);
+  font-size: var(--text-lead);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.2px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.hub-table .project-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.hub-table .is-quiet .project-link {
+  font-weight: var(--weight-regular);
+}
+
+.hub-table .repo-url {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The link text is 16px high, right under the project name: its hit area grows 8px downwards only, to
+ * 24px (WCAG 2.5.8) without reaching the name link's own 24px circle above (I-18). */
+.hub-table a.repo-url {
+  width: max-content;
+  padding-bottom: var(--space-2);
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+.hub-table a.repo-url:hover {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 「はじめかた」 of a project without test cases: one quiet line beside the name (I-32), with
+ * 「トークンを発行」 first for users who may issue one (I-37) */
+.hub-table .onboarding-links {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
+.hub-table .onboarding-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  color: var(--status-draft-ink);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.hub-table .onboarding-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.hub-empty .step-num {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-full);
+  background: var(--bg-page);
+  color: var(--ink-primary);
+  font-size: 10px;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Count cells */
+.hub-table .num-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-table .total-link {
+  display: inline-block;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  color: var(--ink-primary);
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.hub-table .total-link:hover {
+  background: var(--bg-pill-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.hub-table .is-quiet .total-link {
+  color: var(--ink-secondary);
+}
+
+/* 観測なし (approved, no longer observed; I-38): a stale-toned pill under the stale count, the same
+ * 24px target as the counts (I-42, WCAG 2.5.8), 4px below the count above it */
+.hub-table .hub-unobserved {
+  display: flex;
+  width: max-content;
+  margin: var(--space-1) 0 0 auto;
+  white-space: nowrap;
+}
+
+.hub-unobserved-count {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Last sync */
+.hub-table .sync-cell {
+  text-align: right;
+}
+
+.hub-table .sync-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.hub-table .sync-time {
+  color: var(--ink-primary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-table .is-quiet .sync-time,
+.hub-table .sync-time.is-unsynced {
+  color: var(--ink-secondary);
+}
+
+/* ================= Footer ================= */
+
+.hub-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 12px 12px;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================= No projects yet (3-step onboarding) ================= */
+
+.hub-empty .onboarding-card {
+  max-width: 680px;
+  margin: 0 auto var(--space-6);
+  padding: 18px 20px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-subtle);
+  text-align: left;
+}
+
+.hub-empty .onboarding-card-title {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+}
+
+.hub-empty .onboarding-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hub-empty .onboarding-grid li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+}
+
+.hub-empty .onboarding-step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-primary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+}
+
+.hub-empty .onboarding-step-desc {
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: 17px;
+}
+
+/* ================= Responsive ================= */
+
+@media (max-width: 1100px) {
+  .hub-table .col-total,
+  .hub-table .col-drift,
+  .hub-table .col-stale {
+    width: 92px;
+  }
+  .hub-table .col-review {
+    width: 108px;
+  }
+  .hub-table .col-sync {
+    width: 184px;
+  }
+}
+
+/* Phones: every project becomes a compact card (I-37, c3-ux #4: 229px → about 90px): the name and
+ * repository with the last sync at the right, then the counts as one line of labelled chips. Zero counts
+ * are left out; the cell's own label sits before its count instead of above it. */
+@media (max-width: 760px) {
+  .hub-summary {
+    align-items: flex-start;
+  }
+
+  /* The chips wrap onto their own lines here, so the separator would dangle at a line end. */
+  .hub-sep {
+    display: none;
+  }
+
+  .hub-scope {
+    width: 100%;
+  }
+
+  .hub-table,
+  .hub-table tbody,
+  .hub-table tr,
+  .hub-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .hub-table thead {
+    display: none;
+  }
+
+  .hub-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+  }
+
+  .hub-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-hairline);
+    border-radius: var(--radius-card);
+  }
+
+  /* The line break between the project line and the counts line (a zero-height, full-width item). */
+  .hub-table tbody tr::after {
+    content: '';
+    order: -1;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .hub-table td {
+    width: auto;
+    padding: 0;
+    text-align: left;
+  }
+
+  /* Line 1: the project (name + repository) takes what the last sync leaves. */
+  .hub-table .td-project {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .hub-table .td-sync {
+    order: -2;
+    flex: 0 1 auto;
+    max-width: 45%;
+    margin-left: auto;
+  }
+
+  .hub-table .td-project {
+    order: -3;
+  }
+
+  .hub-table .sync-stack {
+    align-items: flex-end;
+    max-width: 100%;
+  }
+
+  .hub-table .sync-stack .pill {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Line 2: the counts, each with its label in front (「要レビュー 22」). A count cell without a link (0)
+   * is left out. Forcing the line: the first count starts on a new flex line. */
+  .hub-table td.num-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    text-align: left;
+  }
+
+  .hub-table td.num-cell:not(:has(a)) {
+    display: none;
+  }
+
+  .hub-table td.num-cell[data-label]::before {
+    content: attr(data-label);
+    color: var(--ink-secondary);
+    font-size: var(--text-micro);
+    line-height: var(--leading-micro);
+  }
+
+  .hub-table td.td-total[data-label]::before {
+    content: none;
+  }
+
+  .hub-table .hub-unobserved {
+    margin: 0;
+  }
+
+  .hub-table .total-link,
+  .hub-table .attention-zero {
+    padding-left: 0;
+  }
+
+  .hub-empty .onboarding-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* A project with nothing to do is one compact line: name · test cases · last sync (I-24). Its zero
+   * counts, repository and 「はじめかた」 link (the project's own empty list has the steps) are left out. */
+  .hub-table tbody tr.is-quiet {
+    flex-wrap: nowrap;
+    gap: 4px var(--space-3);
+    padding: 8px 12px;
+  }
+
+  .hub-table tbody tr.is-quiet::after {
+    content: none;
+  }
+
+  .hub-table tr.is-quiet td.td-total {
+    margin-top: 0;
+  }
+
+  .hub-table tr.is-quiet .td-sync {
+    order: 0;
+    margin-left: 0;
+  }
+
+  .hub-table tr.is-quiet td[data-label]::before,
+  .hub-table tr.is-quiet .td-review,
+  .hub-table tr.is-quiet .td-drift,
+  .hub-table tr.is-quiet .td-stale,
+  .hub-table tr.is-quiet .repo-url,
+  .hub-table tr.is-quiet .onboarding-links,
+  .hub-table tr.is-quiet .sync-stack .pill {
+    display: none;
+  }
+
+  .hub-table tr.is-quiet .project-link {
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .hub-table tr.is-quiet .total-link {
+    padding-block: 4px;
+  }
+}

@@ -1,0 +1,1172 @@
+/* Screen layout: S-08 test case list (+ S-15 backdrop). Arranges shared components only; see DESIGN.md §6
+   and §10. Reference: docs/design/juice/c3-list-b.html (C3, I-31; the pills keep the shared styles). */
+
+/* ================= Attention summary (要レビュー / drift / stale / 観測なし + last sync per origin) ================= */
+
+.sync-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 14px var(--inset) 10px;
+  border-bottom: 1px solid var(--line-hairline);
+  color: var(--ink-secondary);
+}
+
+.sync-metrics {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 要レビュー and its machine-owned part (うち自動取り込み n) read as one item. */
+.sync-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sync-breakdown {
+  padding: 4px 2px;
+  border-radius: var(--radius-xs);
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.sync-breakdown:hover,
+.sync-breakdown[aria-current='true'] {
+  color: var(--status-draft-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sync-breakdown-count {
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+.sync-origins {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sync-origin-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sync-origin-item::before {
+  content: '';
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--sync-dot);
+}
+
+/* ================= Filter bar: one line at 1440 (search · status · toggles · 詳細), then chips ================= */
+
+.filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px var(--inset);
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.filter-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search-box {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 180px;
+  max-width: 360px;
+}
+
+.search-box .search-icon {
+  position: absolute;
+  top: 50%;
+  left: 9px;
+  color: var(--ink-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  height: var(--control-h);
+  min-height: var(--control-h);
+  padding: 0 10px 0 30px;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.filter-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filter-label {
+  font-size: var(--text-micro);
+  line-height: var(--leading-micro);
+  font-weight: var(--weight-medium);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.filter-input {
+  width: 168px;
+  height: var(--control-h);
+  min-height: var(--control-h);
+  padding: 0 10px;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.filter-toggles {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A main toggle is a link (no JS needed): outlined when off, inked when on. */
+.toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    border-color var(--duration) ease,
+    background-color var(--duration) ease,
+    color var(--duration) ease;
+}
+
+.toggle-pill:hover {
+  border-color: var(--line-hover);
+  background: var(--bg-row-hover);
+  color: var(--ink-primary);
+}
+
+.toggle-pill.is-on {
+  border-color: var(--ink-active);
+  background: var(--ink-active);
+  color: var(--ink-inverse);
+  font-weight: var(--weight-medium);
+}
+
+.toggle-pill.is-on:hover {
+  background: var(--ink-active-hover);
+}
+
+.toggle-pill .dot-drift {
+  background: var(--drift-dot);
+}
+
+.toggle-pill .dot-stale {
+  background: var(--stale-dot);
+}
+
+.toggle-pill.is-on .dot {
+  background: var(--ink-inverse);
+}
+
+/* 「詳細」: category, ownership and target. The folded popover is placed against the filter form (not the
+   summary, which moves as the bar wraps), so it stays inside the viewport at every width (I-37). */
+.filter-more {
+  position: static;
+}
+
+.filter-more-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  color: var(--ink-primary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  list-style: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.filter-more-summary:hover {
+  border-color: var(--line-hover);
+  background: var(--bg-row-hover);
+}
+
+.filter-more[open] > .filter-more-summary .caret {
+  transform: rotate(180deg);
+}
+
+.filter-more-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--ink-active);
+  color: var(--ink-inverse);
+  font-size: var(--text-micro);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Folded (≤ 1100px, or a browser without ::details-content): a popover under the bar, at its right end
+   (the summary is the bar's last control there); a full-width sheet on phones (below). */
+.filter-more-body {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--z-menu);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(300px, 100%);
+  padding: var(--space-3);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  box-shadow: var(--shadow-menu);
+}
+
+.filter-more-body .filter-field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.filter-more-body .select-compact,
+.filter-more-body .filter-input {
+  width: 100%;
+}
+
+/* Wide screens: the fields sit in the row itself (the regression contract drives them directly). */
+@supports selector(::details-content) {
+  @media (min-width: 1101px) {
+    .filter-more {
+      display: flex;
+    }
+
+    .filter-more::details-content {
+      content-visibility: visible;
+      display: contents;
+    }
+
+    .filter-more > .filter-more-summary {
+      display: none;
+    }
+
+    .filter-more-body {
+      position: static;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      width: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    .filter-more-body .filter-field {
+      flex-direction: row;
+      align-items: center;
+    }
+
+    .filter-more-body .select-compact,
+    .filter-more-body .filter-input {
+      width: auto;
+    }
+
+    .filter-more-body .filter-input {
+      width: 168px;
+    }
+
+    /* The closed select names itself (「カテゴリ: すべて」); the label stays for assistive technology. */
+    .filter-more-body .filter-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+  }
+}
+
+/* 適用 is the no-JS submit; with JS the selects apply themselves and the text boxes submit on Enter. */
+.filter-apply {
+  margin-left: auto;
+}
+
+@media (scripting: enabled) {
+  .filter-apply {
+    display: none;
+  }
+}
+
+/* The applied filters as removable chips (links), then すべて解除. */
+.active-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 6px 2px 8px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-avatar);
+  color: var(--ink-primary);
+  font-size: var(--text-micro);
+  line-height: 16px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.filter-chip:hover {
+  border-color: var(--line-hover);
+}
+
+.filter-chip-x {
+  color: var(--ink-secondary);
+  font-size: var(--text-body);
+  line-height: 1;
+}
+
+.filter-clear {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+/* ================= 「はじめかた」 of a project without test cases (c2-brand-a, I-25) ================= */
+
+.tc-list .onboarding-box {
+  overflow: hidden;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-page);
+}
+
+.tc-list .onboarding-box-head {
+  margin: 0;
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+}
+
+.tc-list .onboarding-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tc-list .onboarding-item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.tc-list .onboarding-item:last-child {
+  border-bottom: 0;
+}
+
+.tc-list .onboarding-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-list .onboarding-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tc-list .onboarding-title {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: var(--text-body);
+  line-height: 20px;
+  font-weight: var(--weight-medium);
+}
+
+.tc-list .onboarding-desc {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: 17px;
+}
+
+.tc-list .onboarding-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+/* The first request of a sync, in monospace; the copy button (JS only) sits at its top right. */
+.tc-list .cmd-block {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.tc-list .cmd-text {
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: 18px;
+  white-space: pre;
+}
+
+.tc-list .cmd-block .btn {
+  flex-shrink: 0;
+}
+
+.tc-list .manual-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--line-control);
+  border-radius: var(--radius-md);
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: 17px;
+}
+
+/* ================= Bulk bar ================= */
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 47px;
+  padding: 8px var(--inset);
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--bg-row-hover);
+}
+
+.bulk-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.bulk-count {
+  min-width: 72px;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bulk-hint {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--ink-secondary);
+}
+
+/* Shift + click needs a mouse: touch screens and pens without hover do not get the hint (I-37). */
+@media not ((hover: hover) and (pointer: fine)) {
+  .bulk-hint {
+    display: none;
+  }
+}
+
+.bulk-buttons,
+.bulk-action-list {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* One markup for both cases (no change at hydration): the toggle only exists for scripting browsers,
+   which show the actions once it is opened; without scripting the actions are always shown. */
+@media (scripting: none) {
+  .bulk-toggle {
+    display: none;
+  }
+}
+
+@media (scripting: enabled) {
+  .bulk-action-list:not(.is-open) {
+    display: none;
+  }
+}
+
+/* With a row ticked the bar follows the scroll, so the actions stay next to the selection. */
+.tc-list-body:has(input[data-bulk-row]:checked) > .bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+/* ================= Test case table: title (ID · target · reason) · status · category · owner · observed · updated · flag ================= */
+
+.tc-table {
+  table-layout: fixed;
+}
+
+.tc-table .col-select {
+  width: 40px;
+}
+.tc-table .col-status {
+  width: 108px;
+}
+.tc-table .col-category {
+  width: 128px;
+}
+.tc-table .col-source {
+  width: 140px;
+}
+.tc-table .col-observed {
+  width: 96px;
+}
+.tc-table .col-updated {
+  width: 84px;
+}
+.tc-table .col-flag {
+  width: 104px;
+}
+
+.tc-table th.th-title {
+  font-size: var(--text-body);
+}
+
+.tc-table .th-sub {
+  margin-left: var(--space-2);
+  color: var(--ink-secondary);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-regular);
+}
+
+.tc-table th.th-observed,
+.tc-table td.td-observed {
+  text-align: right;
+}
+
+.tc-table tbody td {
+  padding-block: 9px;
+}
+
+/* Archived rows stay in the default list (the regression contract) but read as finished. */
+.tc-table tbody tr.is-archived {
+  background: var(--bg-subtle);
+}
+
+.tc-table tbody tr.is-archived .case-title {
+  color: var(--ink-secondary);
+}
+
+.tc-table tbody tr:has(input[data-bulk-row]:checked) {
+  background: var(--bg-selected);
+}
+
+.tc-table td.check-cell,
+.tc-table th.check-cell {
+  padding: 0;
+}
+
+/* The whole cell is the checkbox's hit area (40×46). */
+.check-hit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: var(--row-h);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tc-table thead .check-hit {
+  min-height: 36px;
+}
+
+/* 「すべて選択」 is read from the checkbox's own name; the text only shows on phones. */
+.check-all-text {
+  display: none;
+}
+
+.case-title {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.data-table .case-title:hover {
+  text-underline-offset: 2px;
+}
+
+/* ID · target · why the row needs attention, under the title. */
+.case-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: var(--text-micro);
+  line-height: 15px;
+  color: var(--ink-secondary);
+}
+
+.case-id {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.case-target {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 320px;
+  padding: 0 5px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--bg-avatar);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.case-reason {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The card's copy of 最終観測 (≤ 760px only, I-42) */
+.case-observed-card {
+  display: none;
+}
+
+.case-reason.is-drift {
+  color: var(--drift-ink);
+}
+
+.case-reason.is-stale {
+  color: var(--ink-secondary);
+}
+
+.case-category,
+.case-updated {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.case-updated {
+  white-space: nowrap;
+}
+
+/* One line (「エラーハンドリング」 broke as 「エラーハンドリン / グ」 at 1440, c3-design #1); the label is the title. */
+.case-category {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 最終観測: relative time with 信頼度 under it. */
+.observed-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.observed-time {
+  color: var(--ink-primary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.confidence-note {
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  line-height: var(--leading-micro);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.observed-none,
+.flag-none {
+  color: var(--ink-disabled);
+}
+
+.flag-stack {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tc-table .pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ================= Table foot / pagination ================= */
+
+.table-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 16px 12px 12px;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-foot-count {
+  margin: 0;
+}
+
+.pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ================= Bulk confirmation (S-15) ================= */
+
+.bulk-confirm-lead {
+  margin: 0;
+}
+
+.bulk-confirm-targets ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.bulk-confirm-more {
+  margin: 6px 0 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-regular);
+  color: var(--ink-secondary);
+}
+
+/* I-41: the opt-in for stale / drift drafts; the button's label follows it (:has, no JavaScript). */
+.bulk-include-flagged {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  cursor: pointer;
+}
+
+.bulk-include-flagged input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.bulk-include-flagged-note {
+  display: block;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.bulk-confirm-form .bulk-label-all,
+.bulk-confirm-form:has(.bulk-include-flagged input:checked) .bulk-label-default {
+  display: none;
+}
+
+.bulk-confirm-form:has(.bulk-include-flagged input:checked) .bulk-label-all {
+  display: inline;
+}
+
+/* ================= Responsive ================= */
+
+/* Tablet: 「詳細」 folds into its popover (above); the category and updated columns give their width to
+   the title, which wraps to two lines. */
+@media (max-width: 1100px) {
+  .search-box {
+    flex: 1 1 200px;
+    max-width: none;
+  }
+
+  .tc-table .col-category,
+  .tc-table .th-category,
+  .tc-table .td-category,
+  .tc-table .col-updated,
+  .tc-table .th-updated,
+  .tc-table .td-updated {
+    display: none;
+  }
+
+  .tc-table .col-source {
+    width: 120px;
+  }
+  .tc-table .col-flag {
+    width: 88px;
+  }
+
+  .case-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .case-meta {
+    flex-wrap: wrap;
+  }
+
+  .tc-table td {
+    vertical-align: top;
+  }
+}
+
+@media (max-width: 760px) {
+  .search-box {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .filter-more-body {
+    left: 0;
+    width: auto;
+  }
+
+  .filter-apply {
+    margin-left: 0;
+  }
+
+  .sync-summary {
+    justify-content: flex-start;
+  }
+
+  /* Rows become compact cards (c3-list-b mobile; three lines since I-37). */
+  .tc-table-wrap {
+    overflow-x: visible;
+  }
+
+  .tc-table,
+  .tc-table tbody,
+  .tc-table tr,
+  .tc-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .tc-table thead,
+  .tc-table colgroup {
+    display: none;
+  }
+
+  /* Only 「すべて選択」 is left of the header, as a line above the cards. */
+  .tc-table.is-selectable thead {
+    display: block;
+  }
+
+  .tc-table thead tr {
+    display: flex;
+    align-items: center;
+  }
+
+  .tc-table thead th:not(.th-check) {
+    display: none;
+  }
+
+  .tc-table thead th.th-check {
+    display: block;
+    width: auto;
+    border-bottom: 0;
+  }
+
+  .tc-table thead .check-hit {
+    gap: 8px;
+    justify-content: flex-start;
+    width: auto;
+    min-height: 44px;
+    padding-left: 12px;
+  }
+
+  .check-all-text {
+    display: inline;
+    color: var(--ink-secondary);
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+    font-weight: var(--weight-regular);
+  }
+
+  .tc-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+
+  /* A compact card in three lines (I-37, c3-ux #4: about 211px → about 100px): the title (two lines at
+     most, the full title is its tooltip), then ID · target · reason, then status · owner · category ·
+     marks with the last observation at the right. Labels, empty values and 更新 are left out. */
+  .tc-table tbody tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    height: auto;
+    padding: 10px 12px;
+    border: 1px solid var(--line-hairline);
+    border-radius: var(--radius-card);
+  }
+
+  .tc-table.is-selectable tbody tr {
+    padding-left: 44px;
+  }
+
+  .tc-table tbody td,
+  .tc-table td.check-cell {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+
+  .tc-table .td-title {
+    flex: 1 1 100%;
+  }
+
+  .tc-table .td-status {
+    order: 1;
+  }
+  .tc-table .td-source {
+    order: 2;
+  }
+  .tc-table td.td-category {
+    display: block;
+    order: 3;
+    max-width: 40%;
+  }
+  .tc-table .td-flag {
+    order: 4;
+  }
+  /* 最終観測 moves to the ID line (.case-observed-card), so the pills fit one line (I-42) */
+  .tc-table td.td-updated,
+  .tc-table td.td-flag:has(.flag-none),
+  .tc-table td.td-observed {
+    display: none;
+  }
+
+  .tc-table th.th-observed,
+  .tc-table td.td-observed,
+  .tc-table td.td-flag {
+    text-align: left;
+  }
+
+  .observed-stack {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  /* I-12: a 44×44 checkbox target in the card's top-left corner. */
+  .tc-table tbody .check-cell {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .tc-table tbody .check-hit {
+    position: relative;
+    z-index: 1;
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+  }
+
+  /* The title link covers the whole card (no other control is inside it but the checkbox above). */
+  .tc-table .case-title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-card);
+  }
+
+  .tc-table tbody tr:has(.case-title:hover) {
+    border-color: var(--line-hover);
+  }
+
+  .case-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* The same lines on every card (I-42): ID · target (shortened, its full text is the tooltip) with the
+     last observation at the right, then each reason on its own line, two lines at most (its full text
+     is the tooltip), then the pills. */
+  .case-meta {
+    flex-wrap: wrap;
+  }
+
+  .case-observed-card {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  /* A zero basis: the target takes what the ID and the observation leave, on the same line */
+  .case-target {
+    flex: 0 1 auto;
+    flex-basis: 0;
+    flex-grow: 1;
+    max-width: max-content;
+  }
+
+  .case-reason {
+    display: -webkit-box;
+    flex: 1 1 100%;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tc-table .case-category {
+    font-size: var(--text-micro);
+    line-height: var(--leading-micro);
+  }
+
+  /* The bulk bar follows the cards and, with a card ticked, sticks to the bottom (within thumb reach).
+     It sits there with or without a selection, so ticking a card does not move the cards. */
+  .tc-list-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tc-list-body > .bulk-bar {
+    order: 1;
+    margin-top: 10px;
+    border-top: 1px solid var(--line-hairline);
+  }
+
+  .tc-list-body:has(input[data-bulk-row]:checked) > .bulk-bar {
+    top: auto;
+    bottom: 0;
+  }
+
+  .table-foot {
+    padding: 14px 4px 8px;
+  }
+
+  /* The whole request stays readable on a phone: wrap the long project path instead of scrolling it. */
+  .tc-list .cmd-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

@@ -20,6 +20,7 @@ export function testCaseUrls(pid: string, id: string) {
     edit: `${base}/edit`,
     statusConfirm: `${base}/status-confirm`,
     acceptFingerprintConfirm: `${base}/accept-fingerprint-confirm`,
+    adoptObservationConfirm: `${base}/adopt-observation-confirm`,
   } as const;
 }
 

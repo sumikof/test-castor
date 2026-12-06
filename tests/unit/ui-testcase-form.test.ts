@@ -5,10 +5,13 @@ import { computeHumanPatch } from '../../src/domain/testcase-rules';
 import type { HumanFields } from '../../src/domain/testcase-rules';
 import { createTestCaseInput } from '../../src/schemas/testcases';
 import {
+  ADD_PARAM_INTENT,
+  addParamRowValues,
   createPayload,
   editFormValues,
   issuesToErrors,
   parseFormBody,
+  textareaRows,
   toFormValues,
   toParameters,
   validateForm,
@@ -79,8 +82,34 @@ describe('parseFormBody', () => {
   });
 });
 
+describe('addParamRowValues (no-JavaScript 「行を追加」)', () => {
+  const body = {
+    title: ' T ',
+    given: 'g',
+    'param_name[]': ['a', '', ''],
+    'param_inputs[]': ['{}', '', ' '],
+    'param_expected[]': ['e', '', ''],
+  };
+
+  it('keeps every submitted row, blank ones included, and does not validate', () => {
+    const v = addParamRowValues({ ...body, intent: ADD_PARAM_INTENT });
+    expect(v?.title).toBe('T');
+    expect(v?.parameters).toEqual([
+      { name: 'a', inputs: '{}', expected: 'e' },
+      { name: '', inputs: '', expected: '' },
+      { name: '', inputs: ' ', expected: '' },
+    ]);
+  });
+
+  it('is null for a save / create submission (blank rows are then dropped)', () => {
+    expect(addParamRowValues(body)).toBeNull();
+    expect(addParamRowValues({ ...body, intent: 'other' })).toBeNull();
+    expect(parseFormBody(body).parameters).toEqual([{ name: 'a', inputs: '{}', expected: 'e' }]);
+  });
+});
+
 describe('validateForm', () => {
-  it('reports the legacy messages keyed by field and row', () => {
+  it('reports the messages keyed by field and row, naming parameter cells by their labels', () => {
     const errors = validateForm({
       ...parseFormBody({ title: '', given: ' ', when: 'w', then: 't' }),
       parameters: [
@@ -91,9 +120,9 @@ describe('validateForm', () => {
     expect(errors).toEqual({
       title: 'タイトルを入力してください',
       given: 'Given を入力してください',
-      'param-inputs-0': 'inputs を JSON 形式で入力してください',
-      'param-expected-0': 'expected を入力してください',
-      'param-inputs-1': 'inputs は正しい JSON 形式で入力してください',
+      'param-inputs-0': 'パラメータ 1 の入力 (JSON) を入力してください',
+      'param-expected-0': 'パラメータ 1 の期待値を入力してください',
+      'param-inputs-1': 'パラメータ 2 の入力 (JSON) は正しい JSON 形式で入力してください',
     });
   });
 
@@ -182,5 +211,51 @@ describe('list query', () => {
       '/projects/p1/testcases?category=boundary&drift=true&target=Pay&cursor=c1&limit=2',
     );
     expect(listUrl('p1')).toBe('/projects/p1/testcases');
+  });
+});
+
+describe('edit prefilled from the latest observation (I-08)', () => {
+  const observedRows = [{ name: 'obs', inputs: 'raw observed', expected: { code: 409 } }];
+
+  it('rows of the observation survive a save untouched when passed as originals', () => {
+    const prefilled = toFormValues({ ...stored, parameters: observedRows });
+    const form = parseFormBody(submit(prefilled));
+    const originals = [...(stored.parameters ?? []), ...observedRows];
+    expect(validateForm(form, originals)).toEqual({});
+    expect(editFormValues(form, stored, originals).parameters).toEqual(observedRows);
+    // Without them the row would be re-parsed (and its raw inputs rejected as JSON).
+    expect(validateForm(form, stored.parameters ?? [])).toHaveProperty('param-inputs-0');
+  });
+});
+
+describe('textareaRows (I-15)', () => {
+  it('one row per line, at least 2', () => {
+    expect(textareaRows('')).toBe(2);
+    expect(textareaRows('one line')).toBe(2);
+    expect(textareaRows('a\nb\nc')).toBe(3);
+  });
+
+  it('long lines count their wraps at the narrowest width (full-width characters count double); at most 12', () => {
+    // I-33: a 390px layout fits ~22 full-width / ~44 half-width characters per row.
+    expect(textareaRows('あ'.repeat(130))).toBe(6);
+    expect(textareaRows('x'.repeat(88))).toBe(2);
+    expect(textareaRows('x'.repeat(89))).toBe(3);
+    expect(textareaRows('a\r\nb\r\nc')).toBe(3);
+    expect(textareaRows(Array.from({ length: 30 }, () => 'x').join('\n'))).toBe(12);
+  });
+});
+
+describe('textarea line breaks (B-08)', () => {
+  const multi: HumanFields = { ...stored, given: 'line 1\nline 2', then: 'stored\r\nwith CRLF' };
+
+  it('a CRLF submission of unchanged multi-line steps is a no-op; new text is stored with LF', () => {
+    const body = { ...submit(toFormValues(multi)), given: 'line 1\r\nline 2', then: 'stored\r\nwith CRLF' };
+    const form = parseFormBody(body);
+    expect(form.given).toBe('line 1\nline 2');
+    const patch = editFormPatch(multi, editFormValues(form, multi));
+    const result = computeHumanPatch({ ...multi, ownership: 'human' }, patch);
+    expect(result.ok && Object.keys(result.changes)).toEqual([]);
+    const edited = parseFormBody({ ...body, when: 'a\r\nb' });
+    expect(editFormPatch(multi, editFormValues(edited, multi)).when).toBe('a\nb');
   });
 });
