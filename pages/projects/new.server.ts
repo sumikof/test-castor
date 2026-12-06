@@ -2,9 +2,10 @@ import { defineHandler, defineHead } from 'void';
 import type { InferProps } from 'void';
 import { nameSchema, repoUrlSchema } from '../../src/schemas/limits';
 import { requirePageUser } from '../../src/server/auth/guards';
-import { createProject, listProjects } from '../../src/server/projects';
+import { createProject } from '../../src/server/projects';
 import { PROJECT_MSG } from '../../src/ui/messages';
 import { formString, formState, readForm } from '../../src/ui/server/page';
+import { projectHubData } from '../../src/ui/server/project';
 import type { FormState } from '../../src/ui/server/page';
 
 interface ProjectValues {
@@ -16,17 +17,16 @@ const form: FormState<ProjectValues> = formState();
 
 export type Props = InferProps<typeof loader>;
 
-/** S-07: the S-06 list with the create dialog open (admin only). */
+/** S-07: the S-06 hub with the create dialog open (admin only). */
 export const loader = defineHandler(async (c) => {
   const user = requirePageUser(c, 'project.write');
-  const projects = await listProjects(user.organizationId);
   return {
-    projects: projects.map(({ id, name, repoUrl, testcaseCount }) => ({ id, name, repoUrl, testcaseCount })),
+    hub: await projectHubData(c, user),
     values: form.get(c) ?? { name: '', repo_url: '' },
   };
 });
 
-export const head = defineHead(() => ({ title: 'プロジェクト一覧' }));
+export const head = defineHead(() => ({ title: 'プロジェクト' }));
 
 export const actions = {
   create: defineHandler(async (c) => {
@@ -48,7 +48,9 @@ export const actions = {
     if (Object.keys(errors).length > 0) {
       form.fail(c, errors, values);
     }
-    await createProject(user.organizationId, { name: values.name, repoUrl: values.repo_url || null });
-    return c.redirect('/projects?flash=project_created', 303);
+    const project = await createProject(user.organizationId, { name: values.name, repoUrl: values.repo_url || null });
+    // Back to the hub (the URL and flash are the regression contract), at the new row: the fragment scrolls
+    // it into view wherever the hub's order puts it, and the row is marked by `:target` (I-44).
+    return c.redirect(`/projects?flash=project_created#project-${project.id}`, 303);
   }),
 };

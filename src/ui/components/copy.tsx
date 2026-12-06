@@ -3,7 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useHydrated } from './hydrated';
 
-export function CopyButton({ text, testId, label = 'コピー' }: { text: string; testId: string; label?: string }) {
+export function CopyButton({
+  text,
+  testId,
+  label = 'コピー',
+  small = false,
+}: {
+  text: string;
+  testId: string;
+  label?: string;
+  /** `.btn-sm`: next to a line of text or code (DESIGN.md §6). */
+  small?: boolean;
+}) {
   const ready = useHydrated();
   const [result, setResult] = useState<'ok' | 'failed' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -20,7 +31,7 @@ export function CopyButton({ text, testId, label = 'コピー' }: { text: string
   return (
     <button
       type="button"
-      className="btn btn-secondary"
+      className={small ? 'btn btn-secondary btn-sm' : 'btn btn-secondary'}
       data-testid={testId}
       hidden={!ready}
       onClick={() => void onClick()}

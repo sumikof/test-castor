@@ -1,20 +1,26 @@
 // Test case service against D1: OCC races, idempotent archive, bulk guard (B-09 / AC-191), keyset
 // pagination scoping (SC-21) and the D1 bound-parameter limit.
-import { testCaseHistory, testCases, users } from '@schema';
+import { syncSessions, testCaseHistory, testCaseObservations, testCases, users } from '@schema';
 import { and, asc, db, eq } from 'void/db';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { resetClock, setClock } from '../../src/server/clock';
 import {
   acceptFingerprint,
+  adoptObservation,
   archiveTestCase,
   bulkAction,
+  bulkActionFromPage,
   createTestCase,
   getTestCase,
   listHistory,
   listTestCases,
+  nextInList,
+  queuePosition,
+  updateAndAcceptObservation,
   updateTestCase,
 } from '../../src/server/testcases';
+import { chunk, maxRowsPerInsert } from '../../src/server/db-utils';
 import { insertOrganization, insertProject, testCaseRow } from './fixtures';
 
 let organizationId: string;
@@ -217,6 +223,73 @@ describe('bulkAction', () => {
     );
     expect(result).toEqual({ updated: 100, skipped: 0, errors: [] });
   });
+
+  it('E23 (REST) keeps approving stale / drift drafts and its response has no excluded count', async () => {
+    const stale = await insertMachineDraft({ isStale: 1 });
+    const drift = await insertMachineDraft({ ownership: 'human', drift: 1 });
+    expect(await bulkAction(projectId, [stale, drift], 'approve', actor)).toEqual({
+      updated: 2,
+      skipped: 0,
+      errors: [],
+    });
+  });
+});
+
+describe('bulkActionFromPage (S-15, I-41)', () => {
+  it('leaves stale / drift drafts out of an approval by default, decided from the rows (not the caller)', async () => {
+    const plain = await insertMachineDraft();
+    const stale = await insertMachineDraft({ isStale: 1 });
+    const drift = await insertMachineDraft({ ownership: 'human', drift: 1 });
+    const both = await insertMachineDraft({ ownership: 'human', drift: 1, isStale: 1 });
+    const approved = await insertMachineDraft({ status: 'approved', ownership: 'human', isStale: 1 });
+    const result = await bulkActionFromPage(projectId, [plain, stale, drift, both, approved], 'approve', actor, {
+      includeFlagged: false,
+    });
+    // The approved row is skipped as before; a flagged non-draft is not "excluded" (it would not change).
+    expect(result).toEqual({ updated: 1, skipped: 1, errors: [], excluded: 3 });
+    expect(await getTestCase(projectId, plain)).toMatchObject({ status: 'approved', ownership: 'human' });
+    for (const id of [stale, drift, both]) {
+      const tc = await getTestCase(projectId, id);
+      expect(tc).toMatchObject({ status: 'draft', version: 1 });
+      expect(await historyOf(id)).toEqual([]);
+    }
+    expect((await getTestCase(projectId, stale))?.ownership).toBe('machine');
+  });
+
+  it('includes them when asked; other actions never exclude', async () => {
+    const stale = await insertMachineDraft({ isStale: 1 });
+    const drift = await insertMachineDraft({ ownership: 'human', drift: 1 });
+    expect(await bulkActionFromPage(projectId, [stale, drift], 'approve', actor, { includeFlagged: true })).toEqual({
+      updated: 2,
+      skipped: 0,
+      errors: [],
+      excluded: 0,
+    });
+    expect(await getTestCase(projectId, stale)).toMatchObject({ status: 'approved', ownership: 'human' });
+    const staleDraft = await insertMachineDraft({ isStale: 1 });
+    expect(await bulkActionFromPage(projectId, [staleDraft], 'archive', actor, { includeFlagged: false })).toEqual({
+      updated: 1,
+      skipped: 0,
+      errors: [],
+      excluded: 0,
+    });
+  });
+
+  it('G-01: more than 100 ids are read in chunks and the exclusion holds across them', async () => {
+    const rows = Array.from({ length: 150 }, (_, i) =>
+      testCaseRow(projectId, { ownership: 'machine', createdOrigin: 'ci', isStale: i % 3 === 0 ? 1 : 0 }),
+    );
+    for (const part of chunk(rows, maxRowsPerInsert(testCases))) {
+      await db.insert(testCases).values(part);
+    }
+    const ids = rows.map((r) => r.id ?? '');
+    const result = await bulkActionFromPage(projectId, ids, 'approve', actor, { includeFlagged: false });
+    expect(result).toEqual({ updated: 100, skipped: 0, errors: [], excluded: 50 });
+    const flaggedIds = ids.filter((_, i) => i % 3 === 0);
+    for (const id of [flaggedIds[0] ?? '', flaggedIds.at(-1) ?? '']) {
+      expect((await getTestCase(projectId, id))?.status).toBe('draft');
+    }
+  });
 });
 
 describe('acceptFingerprint', () => {
@@ -234,6 +307,253 @@ describe('acceptFingerprint', () => {
     expect((await historyOf(id)).map(deltaOf)).toEqual([
       { drift: { before: true, after: false }, fingerprint: { before: 'fp1', after: 'fp1' } },
     ]);
+  });
+});
+
+describe('adoptObservation / updateAndAcceptObservation (I-08, I-27, I-29)', () => {
+  /** A committed sync session of origin `ci` and one observation of the case in it; returns its id. */
+  async function addObservation(
+    id: string,
+    observed: { given: string; when: string; then: string; parameters: Array<object> },
+    options: { fingerprint?: string; createdAt?: number; status?: string } = {},
+  ): Promise<string> {
+    const token = crypto.randomUUID();
+    await db.insert(syncSessions).values({
+      token,
+      projectId,
+      origin: 'ci',
+      status: options.status ?? 'committed',
+      startedAt: 10,
+      expiresAt: 20,
+      committedAt: 15,
+    });
+    const observationId = crypto.randomUUID();
+    await db.insert(testCaseObservations).values({
+      id: observationId,
+      testCaseId: id,
+      externalRef: `ref-${id}`,
+      projectId,
+      fingerprint: options.fingerprint ?? 'fp2',
+      observed: JSON.stringify({ ...observed, source_ref: { file: 'a.java' }, schema_version: '1.0' }),
+      syncToken: token,
+      origin: 'ci',
+      createdAt: options.createdAt ?? 15,
+    });
+    return observationId;
+  }
+
+  /** A human-owned approved case with drift and one committed observation of its mirror origin. */
+  async function driftedCase(observed: { given: string; when: string; then: string; parameters: Array<object> }) {
+    const id = await insertMachineDraft({
+      ownership: 'human',
+      status: 'approved',
+      fingerprint: 'fp1',
+      drift: 1,
+      given: 'g',
+      when: 'w',
+      then: 'th',
+    });
+    const observationId = await addObservation(id, observed);
+    return { id, observationId };
+  }
+
+  it('adopt replaces the compared fields and accepts the drift in one write: updated + status_changed, version + 2', async () => {
+    const parameters = [{ name: 'p', inputs: { a: 1 }, expected: '409' }];
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'th observed', parameters });
+    const result = await adoptObservation(projectId, id, actor, { version: 1, observationId });
+    expect(result.kind).toBe('ok');
+    expect(await getTestCase(projectId, id)).toMatchObject({
+      then: 'th observed',
+      given: 'g',
+      parameters,
+      drift: false,
+      fingerprint: 'fp2',
+      version: 3,
+      ownership: 'human',
+      status: 'approved',
+      title: 'title',
+    });
+    const history = await historyOf(id);
+    expect(history.map((h) => h.action)).toEqual(['updated', 'status_changed']);
+    expect(history.map(deltaOf)).toEqual([
+      { then: { before: 'th', after: 'th observed' }, parameters: { before: null, after: parameters } },
+      { drift: { before: true, after: false }, fingerprint: { before: 'fp1', after: 'fp2' } },
+    ]);
+  });
+
+  it('a newer observation arriving between opening and confirming changes nothing (observation_changed)', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'reviewed', parameters: [] });
+    // Sync commit does not bump the version of a drifted human case: only the observation id tells.
+    await addObservation(
+      id,
+      { given: 'g', when: 'w', then: 'not reviewed', parameters: [] },
+      {
+        fingerprint: 'fp3',
+        createdAt: 16,
+      },
+    );
+    expect(await adoptObservation(projectId, id, actor, { version: 1, observationId })).toEqual({
+      kind: 'observation_changed',
+    });
+    expect(await getTestCase(projectId, id)).toMatchObject({ then: 'th', drift: true, fingerprint: 'fp1', version: 1 });
+    expect(await historyOf(id)).toEqual([]);
+  });
+
+  it('an observation of an uncommitted session is not the latest (G-04): the reviewed one is still adopted', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'reviewed', parameters: [] });
+    await addObservation(
+      id,
+      { given: 'g', when: 'w', then: 'pending', parameters: [] },
+      {
+        fingerprint: 'fp3',
+        createdAt: 16,
+        status: 'active',
+      },
+    );
+    expect((await adoptObservation(projectId, id, actor, { version: 1, observationId })).kind).toBe('ok');
+    expect(await getTestCase(projectId, id)).toMatchObject({ then: 'reviewed', fingerprint: 'fp2', drift: false });
+  });
+
+  it('a stale version or unknown observation changes nothing; without drift: no_drift', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g2', when: 'w', then: 'th', parameters: [] });
+    expect(await adoptObservation(projectId, id, actor, { version: 7, observationId })).toEqual({ kind: 'conflict' });
+    expect(await adoptObservation(projectId, id, actor, { version: 1, observationId: '' })).toEqual({
+      kind: 'observation_changed',
+    });
+    expect(await getTestCase(projectId, id)).toMatchObject({ given: 'g', drift: true, version: 1 });
+    expect(await historyOf(id)).toEqual([]);
+    const plain = await insertMachineDraft({ ownership: 'human' });
+    expect(await adoptObservation(projectId, plain, actor, { version: 1, observationId })).toEqual({
+      kind: 'no_drift',
+    });
+    expect(await adoptObservation(projectId, crypto.randomUUID(), actor, { version: 1, observationId })).toEqual({
+      kind: 'not_found',
+    });
+  });
+
+  it('two concurrent adopts of the same review: one wins, the other is a conflict, history written once', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'th observed', parameters: [] });
+    const results = await Promise.all([
+      adoptObservation(projectId, id, actor, { version: 1, observationId }),
+      adoptObservation(projectId, id, actor, { version: 1, observationId }),
+    ]);
+    expect(results.map((r) => r.kind).sort()).toEqual(['conflict', 'ok']);
+    expect(await getTestCase(projectId, id)).toMatchObject({ version: 3, drift: false });
+    expect((await historyOf(id)).map((h) => h.action)).toEqual(['updated', 'status_changed']);
+  });
+
+  it('content already equal to the observation: only the acceptance (one entry, version + 1)', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'th', parameters: [] });
+    // parameters null vs [] differ for the structured diff: make the stored value the observation's.
+    await db.update(testCases).set({ parameters: '[]' }).where(eq(testCases.id, id));
+    const result = await adoptObservation(projectId, id, actor, { version: 1, observationId });
+    expect(result.kind).toBe('ok');
+    expect(await getTestCase(projectId, id)).toMatchObject({ drift: false, fingerprint: 'fp2', version: 2 });
+    expect((await historyOf(id)).map((h) => h.action)).toEqual(['status_changed']);
+  });
+
+  it('「drift を解消」 pinned (empty patch): only the reviewed fingerprint, one entry, version + 1', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'th observed', parameters: [] });
+    expect((await updateAndAcceptObservation(projectId, id, actor, { version: 1, observationId }, {})).kind).toBe('ok');
+    expect(await getTestCase(projectId, id)).toMatchObject({
+      then: 'th',
+      drift: false,
+      fingerprint: 'fp2',
+      version: 2,
+    });
+    expect((await historyOf(id)).map((h) => [h.action, deltaOf(h)])).toEqual([
+      ['status_changed', { drift: { before: true, after: false }, fingerprint: { before: 'fp1', after: 'fp2' } }],
+    ]);
+  });
+
+  it('「drift を解消」 pinned: a newer observation since the dialog opened changes nothing', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'reviewed', parameters: [] });
+    await addObservation(
+      id,
+      { given: 'g', when: 'w', then: 'newer', parameters: [] },
+      { fingerprint: 'fp3', createdAt: 16 },
+    );
+    expect(await updateAndAcceptObservation(projectId, id, actor, { version: 1, observationId }, {})).toEqual({
+      kind: 'observation_changed',
+    });
+    expect(await getTestCase(projectId, id)).toMatchObject({ drift: true, fingerprint: 'fp1', version: 1 });
+    expect(await historyOf(id)).toEqual([]);
+  });
+
+  it('save and resolve (I-29): the user patch, then the acceptance, atomically', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'th observed', parameters: [] });
+    const result = await updateAndAcceptObservation(
+      projectId,
+      id,
+      actor,
+      { version: 1, observationId },
+      {
+        then: 'th edited',
+        title: 'renamed',
+      },
+    );
+    expect(result.kind).toBe('ok');
+    expect(await getTestCase(projectId, id)).toMatchObject({
+      then: 'th edited',
+      title: 'renamed',
+      drift: false,
+      fingerprint: 'fp2',
+      version: 3,
+    });
+    expect((await historyOf(id)).map((h) => [h.action, deltaOf(h)])).toEqual([
+      ['updated', { title: { before: 'title', after: 'renamed' }, then: { before: 'th', after: 'th edited' } }],
+      ['status_changed', { drift: { before: true, after: false }, fingerprint: { before: 'fp1', after: 'fp2' } }],
+    ]);
+  });
+
+  it('save and resolve: no field changed → only the acceptance; a newer observation or an invalid transition → nothing', async () => {
+    const { id, observationId } = await driftedCase({ given: 'g', when: 'w', then: 'th observed', parameters: [] });
+    expect(
+      await updateAndAcceptObservation(projectId, id, actor, { version: 1, observationId }, { status: 'archived' }),
+    ).toMatchObject({ kind: 'ok' });
+    // approved → archived is allowed; archived → approved is not.
+    const other = await driftedCase({ given: 'g', when: 'w', then: 'x', parameters: [] });
+    await db.update(testCases).set({ status: 'archived' }).where(eq(testCases.id, other.id));
+    expect(
+      await updateAndAcceptObservation(
+        projectId,
+        other.id,
+        actor,
+        { version: 1, observationId: other.observationId },
+        {
+          status: 'approved',
+        },
+      ),
+    ).toEqual({ kind: 'invalid_transition' });
+    expect(await getTestCase(projectId, other.id)).toMatchObject({ drift: true, version: 1 });
+
+    const same = await driftedCase({ given: 'g', when: 'w', then: 'x', parameters: [] });
+    expect(
+      await updateAndAcceptObservation(
+        projectId,
+        same.id,
+        actor,
+        { version: 1, observationId: same.observationId },
+        {
+          then: 'th',
+        },
+      ),
+    ).toMatchObject({ kind: 'ok' });
+    expect(await getTestCase(projectId, same.id)).toMatchObject({ drift: false, version: 2, then: 'th' });
+    expect((await historyOf(same.id)).map((h) => h.action)).toEqual(['status_changed']);
+
+    const raced = await driftedCase({ given: 'g', when: 'w', then: 'x', parameters: [] });
+    await addObservation(raced.id, { given: 'g', when: 'w', then: 'y', parameters: [] }, { createdAt: 99 });
+    expect(
+      await updateAndAcceptObservation(
+        projectId,
+        raced.id,
+        actor,
+        { version: 1, observationId: raced.observationId },
+        { then: 'mine' },
+      ),
+    ).toEqual({ kind: 'observation_changed' });
+    expect(await getTestCase(projectId, raced.id)).toMatchObject({ then: 'th', drift: true, version: 1 });
   });
 });
 
@@ -292,5 +612,91 @@ describe('keyset pagination (SC-21)', () => {
       .from(testCases)
       .where(and(eq(testCases.projectId, p)));
     expect(both).toHaveLength(2);
+  });
+});
+
+describe('page-only list options', () => {
+  it('q matches a substring of the title or the target, escaping LIKE metacharacters', async () => {
+    const p = await insertProject(organizationId);
+    await db.insert(testCases).values(testCaseRow(p, { title: '返金済みの決済を再返金する', target: null }));
+    await db.insert(testCases).values(testCaseRow(p, { title: 'charge', target: 'RefundService#refund' }));
+    await db.insert(testCases).values(testCaseRow(p, { title: '100% 割引', target: 'x' }));
+    await db.insert(testCases).values(testCaseRow(p, { title: '1000 円', target: 'y' }));
+    const titles = async (q: string) => (await listTestCases(p, { q }, { limit: 10 })).items.map((i) => i.title).sort();
+    expect(await titles('返金')).toEqual(['返金済みの決済を再返金する']);
+    expect(await titles('refund')).toEqual(['charge']);
+    expect(await titles('%')).toEqual(['100% 割引']);
+    expect((await listTestCases(p, { q: '返金', status: 'approved' }, { limit: 10 })).total).toBe(0);
+  });
+
+  it('queuePosition: n / N, 残り N and neighbours in list order, also once the case leaves the filter', async () => {
+    const p = await insertProject(organizationId);
+    const other = await insertProject(organizationId);
+    // created_at 500..100: list order (newest first) is d0, d1, a2, d3, d4; a2 is approved.
+    const ids: Array<string> = [];
+    for (let i = 0; i < 5; i++) {
+      const row = testCaseRow(p, { createdAt: 500 - i * 100, status: i === 2 ? 'approved' : 'draft' });
+      await db.insert(testCases).values(row);
+      ids.push(row.id ?? '');
+    }
+    await db.insert(testCases).values(testCaseRow(other, { createdAt: 450, status: 'draft' }));
+    const at = (i: number) => ({ id: ids[i] ?? '', createdAt: 500 - i * 100 });
+
+    expect(await queuePosition(p, { status: 'draft' }, at(0))).toEqual({
+      index: 1,
+      total: 4,
+      remaining: 4,
+      prevId: null,
+      nextId: ids[1],
+    });
+    expect(await queuePosition(p, { status: 'draft' }, at(3))).toEqual({
+      index: 3,
+      total: 4,
+      remaining: 2,
+      prevId: ids[1],
+      nextId: ids[4],
+    });
+    // a2 does not match status=draft (e.g. just approved): no index, but the queue goes on around it
+    // and 残り counts the two drafts after it.
+    expect(await queuePosition(p, { status: 'draft' }, at(2))).toEqual({
+      index: null,
+      total: 4,
+      remaining: 2,
+      prevId: ids[1],
+      nextId: ids[3],
+    });
+    expect(await queuePosition(p, {}, at(4))).toEqual({
+      index: 5,
+      total: 5,
+      remaining: 1,
+      prevId: ids[3],
+      nextId: null,
+    });
+
+    // ties on created_at are broken by id, as in the list
+    const tie = await insertProject(organizationId);
+    for (let i = 0; i < 3; i++) {
+      await db.insert(testCases).values(testCaseRow(tie, { createdAt: 9 }));
+    }
+    const listed = (await listTestCases(tie, {}, { limit: 10 })).items;
+    const mid = listed[1];
+    expect(mid).toBeDefined();
+    expect(await queuePosition(tie, {}, { id: mid?.id ?? '', createdAt: 9 })).toEqual({
+      index: 2,
+      total: 3,
+      remaining: 2,
+      prevId: listed[0]?.id,
+      nextId: listed[2]?.id,
+    });
+    // nextInList (I-34): the queue step's one-row read agrees with queuePosition's nextId.
+    for (const [filters, i] of [
+      [{ status: 'draft' }, 0],
+      [{ status: 'draft' }, 2],
+      [{ status: 'draft' }, 4],
+      [{}, 1],
+    ] as const) {
+      expect(await nextInList(p, filters, at(i))).toBe((await queuePosition(p, filters, at(i))).nextId);
+    }
+    expect(await nextInList(tie, {}, { id: mid?.id ?? '', createdAt: 9 })).toBe(listed[2]?.id);
   });
 });

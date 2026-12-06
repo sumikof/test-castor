@@ -35,3 +35,26 @@ export type Capability = keyof typeof CAPABILITY_MIN_ROLE;
 export function can(role: Role, capability: Capability): boolean {
   return hasRole(role, CAPABILITY_MIN_ROLE[capability]);
 }
+
+function isCapability(name: string): name is Capability {
+  return Object.hasOwn(CAPABILITY_MIN_ROLE, name);
+}
+
+const FORBIDDEN_PAGE_PREFIX = 'insufficient role: ';
+
+/**
+ * Message of a page's 403 (`requirePageUser`): names the capability that was missing, so the error page
+ * can show the role it needs (from this table). Capability names are safe to show.
+ */
+export function forbiddenPageMessage(capability: Capability): string {
+  return `${FORBIDDEN_PAGE_PREFIX}${capability}`;
+}
+
+/** The capability a `forbiddenPageMessage` names (undefined for any other message). */
+export function capabilityOfForbiddenMessage(message: string): Capability | undefined {
+  if (!message.startsWith(FORBIDDEN_PAGE_PREFIX)) {
+    return undefined;
+  }
+  const name = message.slice(FORBIDDEN_PAGE_PREFIX.length);
+  return isCapability(name) ? name : undefined;
+}

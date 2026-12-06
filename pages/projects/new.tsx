@@ -5,10 +5,10 @@ import { ProjectsPage } from '../../src/ui/components/projects';
 import { PROJECT_MSG } from '../../src/ui/messages';
 import type { Props } from './new.server';
 
-export default function NewProject({ projects, values }: Props) {
+export default function NewProject({ hub, values }: Props) {
   const errors = useFieldErrors();
   return (
-    <ProjectsPage projects={projects}>
+    <ProjectsPage hub={hub}>
       <Dialog
         testId="project-create-dialog"
         title="プロジェクト作成"
@@ -16,7 +16,7 @@ export default function NewProject({ projects, values }: Props) {
         closeHref="/projects"
         closeTestId="project-create-dialog-close"
       >
-        <ValidatedForm action="?create" testId="project-create-form">
+        <ValidatedForm action="?create" testId="project-create-form" className="form-stack">
           <TextField
             id="project-name-input"
             labelTestId="project-name-label"

@@ -70,12 +70,21 @@ async function currentCounts(projectId: string): Promise<SyncStatus['current']> 
   return { unreviewed: row?.unreviewed ?? 0, drift: row?.drift ?? 0, stale: row?.stale ?? 0 };
 }
 
-export async function getSyncStatus(projectId: string): Promise<SyncStatus> {
-  const [latest, current] = await Promise.all([latestCommittedSessions(projectId), currentCounts(projectId)]);
+/**
+ * The latest committed session of every origin, sorted by origin, without the review counters: what the
+ * S-08 summary needs (its counters are `projectAttention`, the hub's definitions; I-34).
+ */
+export async function listOriginSyncs(projectId: string): Promise<Array<SyncOriginSummary>> {
+  const latest = await latestCommittedSessions(projectId);
   const origins = latest.map((row) => ({
     origin: row.origin,
     lastCommittedAt: row.committed_at ?? 0,
     lastSummary: { created: row.created_count ?? 0, changed: row.changed_count ?? 0, staled: row.staled_count ?? 0 },
   }));
-  return { origins: origins.sort((a, b) => a.origin.localeCompare(b.origin)), current };
+  return origins.sort((a, b) => a.origin.localeCompare(b.origin));
+}
+
+export async function getSyncStatus(projectId: string): Promise<SyncStatus> {
+  const [origins, current] = await Promise.all([listOriginSyncs(projectId), currentCounts(projectId)]);
+  return { origins, current };
 }

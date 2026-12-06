@@ -10,11 +10,15 @@ import type { FormState } from '../src/ui/server/page';
 const MSG = {
   invalidCredentials: 'メールアドレスまたはパスワードが正しくありません',
   rateLimited: 'ログイン試行回数の上限に達しました。しばらくしてから再度お試しください',
+  emailRequired: 'メールアドレスを入力してください',
+  emailInvalid: '有効なメールアドレスを入力してください',
+  passwordRequired: 'パスワードを入力してください',
 } as const;
 
 interface LoginFailure {
   email: string;
-  error: string;
+  /** Form-level error (authentication failed, rate limited); null when only fields are wrong. */
+  error: string | null;
 }
 
 const form: FormState<LoginFailure> = formState();
@@ -33,6 +37,19 @@ export const loader = defineHandler((c) => {
 
 export const head = defineHead(() => ({ title: 'ログイン' }));
 
+/**
+ * Field errors that say nothing about any account (a missing value, a malformed email): shown per
+ * field, like the client-side checks. Everything else is one form-level error (no enumeration).
+ */
+function fieldErrors(email: string, password: string, emailMalformed: boolean) {
+  const emailError = email === '' ? MSG.emailRequired : emailMalformed ? MSG.emailInvalid : undefined;
+  const passwordError = password === '' ? MSG.passwordRequired : undefined;
+  return {
+    ...(emailError !== undefined && { email: emailError }),
+    ...(passwordError !== undefined && { password: passwordError }),
+  };
+}
+
 export const actions = {
   login: defineHandler(async (c) => {
     const body = await readForm(c);
@@ -41,6 +58,16 @@ export const actions = {
     // SEC-05: the API's input limits (email format/length, password at most 128 characters) apply
     // here too; input outside them is a failed login without a password check.
     const input = loginInput.safeParse({ email, password });
+    if (!input.success) {
+      const errors = fieldErrors(
+        email,
+        password,
+        input.error.issues.some((i) => i.path[0] === 'email'),
+      );
+      if (Object.keys(errors).length > 0) {
+        form.fail(c, errors, { email, error: null });
+      }
+    }
     const result = input.success
       ? await login({ email: input.data.email, password: input.data.password, ip: clientIp(c) })
       : ({ ok: false, reason: 'invalid' } as const);

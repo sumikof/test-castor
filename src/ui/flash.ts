@@ -29,6 +29,12 @@ const FLASH_MESSAGES = {
   testcase_status_invalid: { kind: 'error', text: 'この操作は許可されていません' },
   occ_conflict: { kind: 'error', text: '更新が競合しました。最新の内容を確認してください' },
   testcase_drift_accepted: { kind: 'success', text: 'drift を解消しました' },
+  testcase_observation_adopted: { kind: 'success', text: '最新の観測を採用し、drift を解消しました' },
+  testcase_updated_drift_accepted: { kind: 'success', text: 'テストケースを更新し、drift を解消しました' },
+  testcase_observation_changed: {
+    kind: 'warn',
+    text: '確認した後に新しい観測が届いたため、何も変更していません。差分を確認し直してください',
+  },
   testcase_no_drift: { kind: 'warn', text: 'このテストケースには drift が発生していません。' },
   token_issued: { kind: 'success', text: 'トークンを発行しました' },
   user_updated: { kind: 'success', text: 'ユーザー情報を更新しました' },
@@ -51,11 +57,24 @@ export function countParam(value: string | undefined): number {
   return Number.isSafeInteger(n) && n >= 0 ? n : 0;
 }
 
-/** `bulk_result` toast (legacy texts). */
-export function bulkResultFlash(action: BulkAction, updated: number, skipped: number, errors: number): Flash {
+/**
+ * `bulk_result` toast (legacy texts). `excluded`: stale / drift drafts the UI's bulk approval left out
+ * (I-41; the legacy system had none, so its texts are unchanged when it is 0).
+ */
+export function bulkResultFlash(
+  action: BulkAction,
+  updated: number,
+  skipped: number,
+  errors: number,
+  excluded = 0,
+): Flash {
   const label = BULK_ACTION_LABEL[action];
   if (errors > 0) {
     return { kind: 'warn', text: `${updated}件を${label}しました（${errors}件でエラー発生）` };
+  }
+  if (excluded > 0) {
+    const rest = skipped > 0 ? `、${skipped}件はスキップ` : '';
+    return { kind: 'success', text: `${updated}件を${label}しました（stale / drift の ${excluded}件は除外${rest}）` };
   }
   if (skipped > 0) {
     return { kind: 'success', text: `${updated}件を${label}しました（${skipped}件はスキップ）` };

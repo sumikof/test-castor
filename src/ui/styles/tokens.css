@@ -1,0 +1,161 @@
+/* Design tokens — the only place colours, type, spacing, radii and shadows are defined.
+ * Values come from the Juice-1 reference designs (docs/design/juice/*.html); see DESIGN.md §2–§4. */
+
+:root {
+  /* Grounds */
+  --bg-page: #ffffff;
+  --bg-subtle: #fafafa;
+  --bg-row-hover: #faf9f9;
+  --bg-selected: #f5f5f7;
+  --bg-menu-hover: #fcfcfc;
+  --bg-pill-hover: #f0f0f0;
+  --bg-pressed: #eeeeee;
+  --bg-avatar: #f6f6f6;
+  --bg-backdrop: rgba(17, 17, 17, 0.32);
+
+  /* Ink */
+  --ink-primary: #171717;
+  --ink-active: #111111;
+  --ink-active-hover: #2b2b2e;
+  --ink-secondary: #6e6e73;
+  --ink-disabled: #76767b;
+  --ink-inverse: #ffffff;
+
+  /* Lines */
+  --line-hairline: #e6e6e8;
+  --line-control: #d4d4d8;
+  /* Inputs, selects and checkboxes: 3.3:1 on white (WCAG 1.4.11). DESIGN.md §2.4 */
+  --line-input: #8e8e93;
+  --line-hover: #6e6e73;
+  --focus-ring: #1d5c9e;
+  --brand-mark: #1d5c9e;
+
+  /* Success / new (sync) */
+  --sync-bg: #e8f6ee;
+  --sync-ink: #146c3f;
+  --sync-border: #c5e8d4;
+  --sync-dot: #2f9e6a;
+
+  /* Drift / warning */
+  --drift-bg: #fff6ec;
+  --drift-ink: #94512c;
+  --drift-border: #f3dec6;
+  --drift-dot: #b87a3c;
+
+  /* Stale */
+  --stale-bg: #f5f5f5;
+  --stale-ink: #525257;
+  --stale-dot: #8c8c91;
+
+  /* Error */
+  --error-bg: #fef2f2;
+  --error-ink: #b91c1c;
+  --error-border: #f5c2c7;
+  --error-line: #dc2626;
+  --error-field-bg: #fffafa;
+
+  /* Status */
+  --status-draft-bg: #f0f7ff;
+  --status-draft-ink: #1f5c94;
+  --status-draft-dot: #2467a5;
+  --status-draft-border: #cde2f7;
+  --status-approved-bg: #f5f5f5;
+  --status-approved-ink: #525257;
+  --status-approved-dot: #8c8c91;
+  --status-archived-bg: #f7f6f5;
+  --status-archived-ink: #8f4f2d;
+  --status-archived-dot: #b87a3c;
+
+  /* Ownership */
+  --agent-bg: #f7f6f5;
+  --agent-ink: #85582b;
+  --agent-dot: #b87a3c;
+  --human-bg: #f5f5f5;
+  --human-ink: #525257;
+  --human-dot: #8c8c91;
+
+  /* Diff */
+  --diff-del-bg: #fef2f2;
+  --diff-del-ink: #991b1b;
+  --diff-del-gutter: #fde2e2;
+  --diff-add-bg: #ecfdf5;
+  --diff-add-ink: #146c3f;
+  --diff-add-gutter: #d1fae5;
+  /* The changed part of a changed line pair (docs/design/juice/c2-drift.html .diff-inline-*) */
+  --diff-del-emph: #fecaca;
+  --diff-add-emph: #bbf7d0;
+
+  /* Step keywords */
+  --step-given: #1f5c94;
+  --step-when: #85582b;
+  --step-then: #146c3f;
+
+  /* Type */
+  /* Latin glyphs from the bundled Inter / JetBrains Mono (latin subset only); Japanese from the OS (I-09). */
+  --font-sans:
+    'Inter Variable', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI',
+    Meiryo, 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
+  --font-mono:
+    'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Hiragino Sans', 'Yu Gothic UI', Meiryo,
+    'Noto Sans CJK JP', monospace;
+  --text-h1: 20px;
+  --leading-h1: 26px;
+  --text-h2: 15px;
+  --leading-h2: 22px;
+  --text-lead: 14px; /* emphasised one-liners: empty-state title, hub project name */
+  --leading-lead: 20px;
+  --text-body: 13px;
+  --leading-body: 18px;
+  --text-small: 12px;
+  --leading-small: 16px;
+  --text-micro: 11px;
+  --leading-micro: 14px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --page-pad: 16px;
+  --inset: 10px;
+  --page-max: 1408px;
+  --form-max: 720px;
+  --auth-max: 392px;
+
+  /* Controls */
+  --control-h: 30px;
+  --control-h-sm: 28px;
+  --input-h: 32px;
+  --row-h: 46px;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-card: 10px;
+  --radius-full: 9999px;
+
+  /* Elevation (menus and dialogs only) */
+  --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-dialog: 0 24px 48px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.06);
+
+  /* Layers */
+  --z-menu: 40;
+  --z-dialog: 100;
+  --z-skip: 200;
+
+  --duration: 140ms;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --page-pad: 10px;
+    --inset: 4px;
+  }
+}

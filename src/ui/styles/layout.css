@@ -1,0 +1,392 @@
+/* App chrome: global header, page heading block, project sub-navigation, breadcrumb, flash slot (DESIGN.md §5). */
+
+/* ================= Global header ================= */
+
+.app-header {
+  position: relative;
+  max-width: var(--page-max);
+  height: 56px;
+  margin: 0 auto;
+  padding: 0 var(--inset);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.app-header-left {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-width: 0;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  color: var(--ink-primary);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.32px;
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.brand-mark-frame {
+  stroke: var(--ink-primary);
+}
+
+.brand-mark-lens {
+  stroke: var(--brand-mark);
+}
+
+.brand-mark-node {
+  fill: var(--brand-mark);
+}
+
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.app-nav a {
+  position: relative;
+  padding: var(--space-1) 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-body);
+  line-height: var(--leading-small);
+  letter-spacing: -0.13px;
+  text-decoration: none;
+  transition: color var(--duration) ease;
+}
+
+.app-nav a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: var(--ink-primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 180ms ease;
+}
+
+.app-nav a:hover,
+.app-nav a[aria-current='page'],
+.app-nav a[data-void-active] {
+  color: var(--ink-primary);
+}
+
+.app-nav a[aria-current='page'],
+.app-nav a[data-void-active] {
+  font-weight: var(--weight-medium);
+}
+
+.app-nav a:hover::after,
+.app-nav a[aria-current='page']::after,
+.app-nav a[data-void-active]::after {
+  transform: scaleX(1);
+}
+
+.app-header-right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-shrink: 0;
+}
+
+/* User menu (<details>) */
+.user-menu {
+  position: relative;
+}
+
+.user-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 240px;
+  padding: 3px 6px 3px 3px;
+  border-radius: var(--radius-full);
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  list-style: none;
+  cursor: pointer;
+}
+
+.user-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.user-menu > summary:hover,
+.user-menu[open] > summary {
+  color: var(--ink-primary);
+  background: var(--bg-pill-hover);
+}
+
+.user-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-avatar);
+  color: var(--ink-primary);
+  font-size: var(--text-micro);
+  line-height: 1;
+  font-weight: var(--weight-medium);
+}
+
+.user-menu-nav {
+  display: none;
+}
+
+/* ================= Page heading block ================= */
+
+.page-head {
+  padding: 26px var(--inset) 0;
+}
+
+.page-head-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+}
+
+.page-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.page-title-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px var(--space-3);
+  min-width: 0;
+}
+
+.page-title-row h1 {
+  overflow-wrap: anywhere;
+}
+
+.page-title-meta {
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+a.page-title-meta {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+a.page-title-meta:hover {
+  color: var(--ink-primary);
+  text-decoration: underline;
+}
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+/* Project sub-navigation (テストケース / API トークン) */
+.subnav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin-top: 2px;
+}
+
+.subnav a {
+  position: relative;
+  padding-bottom: 6px;
+  color: var(--ink-secondary);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  text-decoration: none;
+  transition: color var(--duration) ease;
+}
+
+.subnav a:hover {
+  color: var(--ink-primary);
+}
+
+.subnav a[aria-current='page'],
+.subnav a[data-void-active] {
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+.subnav a[aria-current='page']::after,
+.subnav a[data-void-active]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: var(--ink-primary);
+}
+
+/* ================= Breadcrumb ================= */
+
+.breadcrumb {
+  padding: var(--space-4) var(--inset) 0;
+}
+
+.breadcrumb ol {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 6px; /* row gap keeps wrapped 24px link targets from overlapping (WCAG 2.5.8) */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--ink-secondary);
+}
+
+.breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.breadcrumb li + li::before {
+  content: '/';
+  color: var(--line-control);
+}
+
+.breadcrumb a {
+  color: var(--ink-secondary);
+  text-decoration: none;
+  transition: color var(--duration) ease;
+}
+
+.breadcrumb a:hover {
+  color: var(--ink-primary);
+  text-decoration: underline;
+}
+
+.breadcrumb [aria-current='page'] {
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+.breadcrumb + .page-head {
+  padding-top: var(--space-3);
+}
+
+/* Breadcrumb with a right-side slot (PageFrame `breadcrumbAside`, e.g. the review queue bar): one line on
+ * desktop, the slot on its own line under the breadcrumb on phones. The row carries the padding. */
+.breadcrumb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: 10px var(--inset) 0;
+}
+
+.breadcrumb-row > .breadcrumb {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.breadcrumb-row > :not(.breadcrumb) {
+  flex: none;
+}
+
+/* ================= Flash slot ================= */
+
+.flash-slot {
+  padding: 14px var(--inset) 0;
+}
+
+/* Narrow single-column content (forms, profile) */
+.page-narrow {
+  max-width: var(--form-max);
+}
+
+/* ================= Responsive ================= */
+
+@media (max-width: 760px) {
+  .app-nav {
+    display: none;
+  }
+
+  /* Visually hidden, not display:none: the name stays the start of the summary's accessible name. */
+  .user-menu-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .user-menu-nav {
+    display: block;
+    padding-bottom: var(--space-1);
+    margin-bottom: var(--space-1);
+    border-bottom: 1px solid var(--line-hairline);
+  }
+
+  .page-head {
+    padding-top: 18px;
+  }
+
+  .breadcrumb-row {
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: var(--space-4);
+  }
+}
+
+/* Small text links get a 24px-high hit area without moving the layout (WCAG 2.5.8). */
+.brand {
+  padding-block: 2px;
+  margin-block: -2px;
+}
+
+a.page-title-meta,
+.breadcrumb a {
+  padding-block: var(--space-1);
+  margin-block: -4px;
+}

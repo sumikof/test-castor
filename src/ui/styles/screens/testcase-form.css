@@ -1,0 +1,304 @@
+/* Screen layout: the test case forms. Arranges shared components only; see DESIGN.md §6 and §10.
+ * S-09 create (form + 記述ガイド, docs/design/juice/c4-create-b.html) and S-11 edit (form + reference pane). */
+
+.testcase-form-page .form-banner {
+  margin-bottom: var(--space-4);
+}
+
+/* ================= S-09: form left, 記述ガイド right (≥ 1101px) ================= */
+
+.create-head-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.create-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.create-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.create-main {
+  min-width: 0;
+}
+
+/* The guide is one <details> (I-44): a pane right of the form here, folded above it at ≤ 1100px. Where
+   ::details-content is supported the pane is always open and its fold handle is hidden (below); elsewhere
+   the handle stays and opens it. */
+.guide-pane {
+  position: sticky;
+  top: var(--space-4);
+  min-width: 0;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.guide-pane-head {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line-hairline);
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+}
+
+.guide-pane-note {
+  font-size: var(--text-micro);
+  font-weight: var(--weight-regular);
+}
+
+.guide-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
+}
+
+/* The overlap note: drift tone (something may already exist), not an error */
+.guide-card.is-notice {
+  border-color: var(--drift-border);
+  background: var(--drift-bg);
+}
+
+.guide-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+}
+
+.guide-card.is-notice .guide-card-title {
+  color: var(--drift-ink);
+}
+
+.guide-card.is-notice .dot {
+  background: var(--drift-dot);
+}
+
+.guide-text {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+}
+
+.guide-link {
+  align-self: flex-start;
+  color: var(--ink-primary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.guide-link:hover {
+  color: var(--ink-active-hover);
+}
+
+.guide-example {
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.guide-fold-summary {
+  padding: 9px 12px;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.guide-fold-count {
+  margin-left: var(--space-2);
+  color: var(--drift-ink);
+  font-weight: var(--weight-regular);
+}
+
+.guide-fold[open] > .guide-fold-summary {
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+@supports selector(::details-content) {
+  @media (min-width: 1101px) {
+    .guide-fold::details-content {
+      content-visibility: visible;
+      display: contents;
+    }
+
+    .guide-fold > .guide-fold-summary {
+      display: none;
+    }
+
+    .guide-pane-head {
+      display: flex;
+    }
+  }
+}
+
+/* ================= S-11: form and reference pane ================= */
+
+/* Side by side (I-15): the form, then the reference pane in the right column, in document order too, so
+   Tab follows the visual order (I-42). Stacked, the grid moves the pane above the form (below). */
+.edit-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.edit-workspace-main {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+}
+
+.ref-fold {
+  position: sticky;
+  top: var(--space-4);
+  grid-row: 1;
+  grid-column: 2;
+  min-width: 0;
+}
+
+.ref-fold > .ref-pane {
+  position: static;
+}
+
+/* Wide screens: the pane is always shown, so its fold handle is not, nor the skip link to it */
+.ref-fold-summary,
+.skip-to-ref {
+  display: none;
+}
+
+/* The pane's body scrolls on its own and takes focus (I-42): its ring inside the pane's clipped box */
+.ref-fold .ref-pane-body:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ================= Responsive ================= */
+
+@media (max-width: 1100px) {
+  .create-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  /* The guide above the form (it follows the form in the document), folded */
+  .guide-pane {
+    position: static;
+    order: -1;
+  }
+
+  /* Stacked: the reference pane above the form, foldable, and short enough that the form starts on the
+     first screen (c3-design #3). */
+  .edit-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .edit-workspace-main,
+  .ref-fold {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  /* The pane is after the form in the document (I-42) but shown above it */
+  .ref-fold {
+    order: -1;
+  }
+
+  /* The form's first Tab stop: 「参照ペインへ移動」, shown where it is focused */
+  .edit-workspace-main {
+    position: relative;
+  }
+
+  .skip-to-ref {
+    display: block;
+    top: 0;
+  }
+
+  .skip-to-ref:focus {
+    left: 0;
+  }
+
+  .ref-fold {
+    position: static;
+    border: 1px solid var(--line-hairline);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    overflow: hidden;
+  }
+
+  .ref-fold-summary {
+    display: list-item;
+    padding: 9px 12px;
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+  }
+
+  .ref-fold[open] > .ref-fold-summary {
+    border-bottom: 1px solid var(--line-hairline);
+  }
+
+  .ref-fold > .ref-pane {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .ref-fold .ref-pane-body {
+    max-height: 45vh;
+  }
+}
+
+@media (max-width: 760px) {
+  /* 390: キャンセル and a wide 作成 on their own row under the heading (c4-create-b) */
+  .page-actions:has(> .create-head-actions),
+  .create-head-actions {
+    width: 100%;
+  }
+
+  .create-head-actions > button {
+    flex: 1 1 auto;
+  }
+}
