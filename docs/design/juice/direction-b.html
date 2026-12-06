@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>payment-service — テストケース | TMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #f3f3f6;
+      --bg-surface: #ffffff;
+      --bg-dark: #000000;
+      --ink-primary: #111111;
+      --ink-muted: #5e5e66;
+      --ink-subtle: #6e6e77;
+      --border-hairline: #eeeeee;
+      --border-control: #dddddd;
+
+      /* Machine state: violet */
+      --violet-badge: #7050f5;
+      --violet-marker: #7250e8;
+      --violet-select: #7050e8;
+      --violet-action: #6a4ae0;
+      --violet-action-hover: #5a3bc9;
+      --violet-drift-bg: #d8cdf7;
+      --violet-stale-bg: #cbc0fa;
+
+      /* Human approval: green */
+      --green-marker: #3c8259;
+      --green-badge: #32744e;
+
+      /* Danger: red */
+      --red-danger: #d9383e;
+      --red-dot: #e5484d;
+
+      /* Typography */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'Roboto Mono', 'Noto Sans JP', monospace;
+
+      /* Radii */
+      --r-sm: 4px;
+      --r-md: 6px;
+      --r-lg: 8px;
+
+      /* Shadows */
+      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.07);
+      --shadow-bulk: 0 4px 12px rgba(0, 0, 0, 0.28);
+      --shadow-menu: 0 4px 10px rgba(0, 0, 0, 0.24);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    /* Accessible visible keyboard focus */
+    :focus-visible {
+      outline: 2px solid var(--violet-select);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ===========================
+       1. APP NAVIGATION (40px)
+       =========================== */
+    .app-bar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      min-height: 40px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .app-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: var(--r-sm);
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .app-nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      color: var(--ink-muted);
+      padding: 4px 0;
+      transition: color 120ms ease;
+    }
+
+    .app-nav-link:hover,
+    .app-nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+    }
+
+    /* User menu (<details> works without JS) */
+    .user-menu {
+      position: relative;
+    }
+
+    .user-menu summary {
+      list-style: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-dark);
+      color: #ffffff;
+      padding: 4px 10px;
+      height: 28px;
+      border-radius: var(--r-sm);
+      font-size: 11px;
+      font-weight: 500;
+      box-shadow: var(--shadow-menu);
+      transition: box-shadow 150ms ease, opacity 150ms ease;
+    }
+
+    .user-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .user-menu summary:hover {
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.34);
+    }
+
+    .user-dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      min-width: 156px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-control);
+      border-radius: var(--r-md);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+      padding: 4px;
+      z-index: 40;
+    }
+
+    .user-dropdown a {
+      display: block;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--ink-primary);
+      border-radius: var(--r-sm);
+      transition: background-color 120ms ease;
+    }
+
+    .user-dropdown a:hover {
+      background: var(--bg-canvas);
+    }
+
+    .user-dropdown .logout-link {
+      color: var(--red-danger);
+    }
+
+    /* ===========================
+       2. PROJECT NAVIGATION (44px)
+       =========================== */
+    .project-bar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      min-height: 44px;
+      padding: 6px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .project-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .project-identity {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .project-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f7b7c8 0%, #f6cfb6 100%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .project-name {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+    }
+
+    .project-tabs {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-left: 12px;
+      border-left: 1px solid var(--border-hairline);
+    }
+
+    .project-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      padding: 4px 2px;
+      border-bottom: 2px solid transparent;
+      transition: color 120ms ease, border-color 120ms ease;
+    }
+
+    .project-tab:hover {
+      color: var(--ink-primary);
+    }
+
+    .project-tab[aria-current="page"] {
+      color: var(--ink-primary);
+      border-bottom-color: var(--ink-primary);
+    }
+
+    .project-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-primary-create {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: var(--r-md);
+      background: var(--ink-primary);
+      color: #ffffff;
+      border: 1px solid var(--ink-primary);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 120ms ease, transform 100ms ease;
+    }
+
+    .btn-primary-create:hover {
+      background: #2b2b2b;
+    }
+
+    .btn-primary-create:active {
+      transform: translateY(1px);
+    }
+
+    /* ===========================
+       3. MAIN WORKSPACE FRAME
+       =========================== */
+    .workspace {
+      max-width: 1224px; /* 1176px content + 24px inset each side */
+      margin: 0 auto;
+      padding: 20px 24px 88px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Flash / Toast notification */
+    .flash-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #edf7f1;
+      border: 1px solid #b8dec7;
+      color: #1c5434;
+      padding: 9px 14px;
+      border-radius: var(--r-sm);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .flash-bar.is-visible {
+      display: flex;
+    }
+
+    .flash-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flash-close {
+      background: transparent;
+      border: none;
+      color: #1c5434;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: var(--r-sm);
+      font-size: 12px;
+    }
+
+    .flash-close:hover {
+      background: rgba(28, 84, 52, 0.08);
+    }
+
+    /* ===========================
+       4. SYNC SUMMARY CARD
+       =========================== */
+    .sync-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-sm);
+      padding: 14px 20px;
+    }
+
+    .sync-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .sync-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .sync-totals {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .sync-total-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot-new { background: var(--violet-badge); }
+    .dot-drift { background: var(--violet-marker); }
+    .dot-stale { background: var(--ink-muted); }
+
+    .sync-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 30px;
+    }
+
+    .sync-agent {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--ink-muted);
+    }
+
+    .sync-agent-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sync-agent-name {
+      color: var(--ink-primary);
+      font-weight: 500;
+      min-width: 132px;
+    }
+
+    .sync-metrics {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .metric-val-new { color: var(--violet-badge); font-weight: 500; }
+    .metric-val-drift { color: var(--ink-primary); font-weight: 500; }
+    .metric-val-stale { color: var(--ink-muted); }
+
+    .sync-time {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      color: var(--ink-subtle);
+    }
+
+    /* ===========================
+       5. FILTER PANEL (PLAIN HTML FORM)
+       =========================== */
+    .filter-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-sm);
+      padding: 14px 20px;
+    }
+
+    .filter-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      flex-wrap: wrap;
+    }
+
+    .filter-heading {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      min-width: 64px;
+    }
+
+    .filter-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .filter-label {
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .filter-select {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 168px;
+      height: 30px;
+      padding: 0 26px 0 9px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--r-md);
+      background-color: var(--bg-surface);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235e5e66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color 150ms ease;
+    }
+
+    .filter-select:focus {
+      border-color: var(--violet-select);
+    }
+
+    .filter-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-left: 86px;
+    }
+
+    .btn-apply {
+      height: 30px;
+      min-width: 74px;
+      padding: 0 14px;
+      border: none;
+      border-radius: var(--r-md);
+      background: var(--violet-action);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 120ms ease, transform 100ms ease;
+    }
+
+    .btn-apply:hover {
+      background: var(--violet-action-hover);
+    }
+
+    .btn-apply:active {
+      transform: translateY(1px);
+    }
+
+    .btn-clear {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      padding: 0 12px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--r-md);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+
+    .btn-clear:hover {
+      background: var(--bg-canvas);
+    }
+
+    .filter-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-left: 6px;
+    }
+
+    /* ===========================
+       6. TEST CASE TABLE CARD
+       =========================== */
+    .table-card {
+      position: relative;
+      background: var(--bg-surface);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tc-table {
+      width: 100%;
+      min-width: 880px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .tc-table thead tr {
+      height: 38px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .tc-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      padding: 0 12px;
+      white-space: nowrap;
+    }
+
+    .tc-table tbody tr {
+      height: 47px;
+      border-bottom: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      background-image: linear-gradient(var(--violet-select), var(--violet-select));
+      background-repeat: no-repeat;
+      background-size: 0% 100%;
+      transition: background-color 120ms ease, background-size 250ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms ease;
+    }
+
+    .tc-table tbody tr:hover {
+      background-color: var(--bg-canvas);
+    }
+
+    /* Selected row: signature left-to-right violet fill */
+    .tc-table tbody tr.is-selected {
+      background-size: 100% 100%;
+      color: #ffffff;
+    }
+
+    .tc-table tbody tr.is-selected:hover {
+      background-color: var(--violet-select);
+    }
+
+    .tc-table td {
+      padding: 0 12px;
+      vertical-align: middle;
+    }
+
+    /* Column widths */
+    .col-check { width: 40px; text-align: center; }
+    .col-marker { width: 32px; padding-left: 0 !important; padding-right: 4px !important; text-align: center; }
+    .col-title { width: auto; }
+    .col-target { width: 210px; }
+    .col-category { width: 120px; }
+    .col-status { width: 132px; }
+    .col-updated { width: 128px; }
+
+    /* Custom crisp checkbox */
+    .tc-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      border: 1px solid var(--border-control);
+      border-radius: 3px;
+      background: var(--bg-surface);
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      vertical-align: middle;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .tc-checkbox:checked {
+      background: var(--violet-select);
+      border-color: var(--violet-select);
+    }
+
+    .tc-checkbox:checked::after {
+      content: "";
+      width: 9px;
+      height: 9px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+      background-size: contain;
+      background-repeat: no-repeat;
+    }
+
+    tr.is-selected .tc-checkbox:checked {
+      background: #ffffff;
+      border-color: #ffffff;
+    }
+
+    tr.is-selected .tc-checkbox:checked::after {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237050e8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+    }
+
+    /* Row markers */
+    .marker-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+    }
+
+    .marker-machine { color: var(--violet-marker); }
+    .marker-human { color: var(--green-marker); }
+    .marker-stale { color: var(--ink-muted); }
+
+    tr.is-selected .marker-icon {
+      color: #ffffff !important;
+    }
+
+    /* Cell typography */
+    .cell-title {
+      display: block;
+      font-size: 13px;
+      font-weight: 400;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cell-target {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .cell-category {
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .cell-updated {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    tr.is-selected .cell-target,
+    tr.is-selected .cell-category,
+    tr.is-selected .cell-updated {
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    /* Badges */
+    .badge-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: var(--r-sm);
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+
+    .badge-draft {
+      background: var(--violet-badge);
+      color: #ffffff;
+    }
+
+    .badge-approved {
+      background: var(--green-badge);
+      color: #ffffff;
+    }
+
+    .badge-archived {
+      background: #e5e5ea;
+      color: #3a3a40;
+    }
+
+    .badge-drift {
+      background: var(--violet-drift-bg);
+      color: var(--ink-primary);
+    }
+
+    .badge-stale {
+      background: var(--violet-stale-bg);
+      color: var(--ink-primary);
+    }
+
+    tr.is-selected .badge-draft,
+    tr.is-selected .badge-approved,
+    tr.is-selected .badge-archived {
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+
+    tr.is-selected .badge-drift,
+    tr.is-selected .badge-stale {
+      background: #ffffff;
+      color: var(--ink-primary);
+    }
+
+    /* Empty states */
+    .empty-state {
+      display: none;
+      padding: 56px 24px;
+      text-align: center;
+    }
+
+    .empty-state.is-visible {
+      display: block;
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .empty-desc {
+      margin: 0 0 16px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* ===========================
+       7. PAGINATION FOOTER (60px)
+       =========================== */
+    .pagination-bar {
+      min-height: 60px;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: var(--bg-surface);
+    }
+
+    .pagination-info {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+    }
+
+    .pagination-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 8px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-md);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease, transform 100ms ease;
+    }
+
+    .page-btn:hover {
+      background: var(--bg-canvas);
+      border-color: var(--border-control);
+    }
+
+    .page-btn:active {
+      transform: translateY(1px);
+    }
+
+    .page-btn[aria-current="page"] {
+      background: var(--ink-primary);
+      color: #ffffff;
+      border-color: var(--ink-primary);
+    }
+
+    .page-btn-next {
+      font-family: var(--font-sans);
+      padding: 0 12px;
+      margin-left: 6px;
+    }
+
+    /* ===========================
+       8. FLOATING BULK ACTION BAR
+       =========================== */
+    .bulk-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translate(-50%, 16px);
+      opacity: 0;
+      pointer-events: none;
+      background: var(--violet-select);
+      color: #ffffff;
+      min-height: 44px;
+      padding: 6px 8px 6px 16px;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-bulk);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      z-index: 50;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+    }
+
+    .bulk-bar.is-visible {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .bulk-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .bulk-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bulk-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 12px;
+      border: none;
+      border-radius: var(--r-md);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 140ms ease, transform 100ms ease;
+    }
+
+    .bulk-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .bulk-btn:active {
+      transform: translateY(1px);
+    }
+
+    .bulk-btn-approve {
+      background: #ffffff;
+      color: var(--ink-primary);
+    }
+
+    .bulk-btn-restore {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+
+    .bulk-btn-archive {
+      background: #111111;
+      color: #ffffff;
+    }
+
+    .danger-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--red-dot);
+      display: inline-block;
+    }
+
+    /* ===========================
+       9. ENTRANCE MOTION
+       =========================== */
+    @keyframes riseIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .reveal-1 { animation: riseIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .reveal-2 { animation: riseIn 300ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both; }
+    .reveal-3 { animation: riseIn 300ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal-1, .reveal-2, .reveal-3 {
+        animation: none;
+      }
+      .tc-table tbody tr,
+      .bulk-bar,
+      .btn-apply,
+      .page-btn {
+        transition: none;
+      }
+    }
+
+    /* ===========================
+       10. RESPONSIVE (TABLET & PHONE)
+       =========================== */
+    @media (max-width: 760px) {
+      .app-bar {
+        padding: 8px 12px;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .app-bar-left,
+      .app-nav {
+        gap: 14px;
+      }
+
+      .project-bar {
+        padding: 10px 12px;
+      }
+
+      .project-tabs {
+        padding-left: 0;
+        border-left: none;
+      }
+
+      .workspace {
+        padding: 12px 12px 96px;
+      }
+
+      .sync-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .filter-row {
+        gap: 12px;
+      }
+
+      .filter-group {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .filter-select {
+        flex: 1;
+        max-width: 240px;
+      }
+
+      .filter-actions {
+        padding-left: 0;
+        flex-wrap: wrap;
+      }
+
+      .bulk-bar {
+        width: calc(100% - 24px);
+        justify-content: space-between;
+        padding: 8px 10px 8px 12px;
+        bottom: 12px;
+      }
+
+      .bulk-btn {
+        padding: 0 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. App Navigation -->
+  <header class="app-bar">
+    <div class="app-bar-left">
+      <a href="#projects" class="brand-link" aria-label="TMS ホーム">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="11" fill="#111111" />
+          <path d="M6 8.5H18M9 8.5V16M15 8.5V16M12 8.5V13.5" stroke="#ffffff" stroke-width="2" stroke-linecap="square" />
+        </svg>
+      </a>
+      <nav class="app-nav" aria-label="グローバルナビゲーション">
+        <a href="#projects" class="app-nav-link" aria-current="page">
+          プロジェクト
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="9" x2="20" y2="9" />
+            <line x1="4" y1="15" x2="20" y2="15" />
+          </svg>
+        </a>
+        <a href="#users" class="app-nav-link">ユーザー管理</a>
+      </nav>
+    </div>
+
+    <details class="user-menu">
+      <summary>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="9" cy="10" r="0.8" fill="currentColor" />
+          <circle cx="15" cy="10" r="0.8" fill="currentColor" />
+          <path d="M8.5 14.5C9.5 16 14.5 16 15.5 14.5" />
+        </svg>
+        <span>佐藤 健太</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </summary>
+      <div class="user-dropdown" role="menu">
+        <a href="#profile" role="menuitem">プロフィール</a>
+        <a href="#logout" role="menuitem" class="logout-link">ログアウト</a>
+      </div>
+    </details>
+  </header>
+
+  <!-- 2. Project Navigation -->
+  <div class="project-bar">
+    <div class="project-bar-left">
+      <div class="project-identity">
+        <span class="project-avatar" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="6" width="18" height="12" rx="2" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+        </span>
+        <h1 class="project-name">payment-service</h1>
+      </div>
+
+      <nav class="project-tabs" aria-label="プロジェクトナビゲーション">
+        <a href="#test-cases" class="project-tab" aria-current="page">テストケース</a>
+        <a href="#api-tokens" class="project-tab">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="15" r="4" />
+            <line x1="11" y1="12" x2="20" y2="3" />
+            <line x1="17" y1="6" x2="20" y2="9" />
+          </svg>
+          API トークン
+        </a>
+      </nav>
+    </div>
+
+    <div class="project-bar-right">
+      <button type="button" class="btn-primary-create" id="btn-new-case">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        新規テストケース
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. Main Workspace -->
+  <main class="workspace">
+
+    <!-- Success Flash / Toast Area -->
+    <div id="flash-bar" class="flash-bar" role="status" aria-live="polite">
+      <span class="flash-left">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        <span id="flash-message"></span>
+      </span>
+      <button type="button" class="flash-close" id="flash-close" aria-label="通知を閉じる">閉じる</button>
+    </div>
+
+    <!-- Agent Sync Summary -->
+    <section class="sync-card reveal-1" aria-label="エージェント同期サマリー">
+      <div class="sync-header">
+        <h2 class="sync-title">エージェント同期状況</h2>
+        <div class="sync-totals">
+          <span class="sync-total-pill"><span class="dot dot-new" aria-hidden="true"></span>新規 20</span>
+          <span class="sync-total-pill"><span class="dot dot-drift" aria-hidden="true"></span>drift 12</span>
+          <span class="sync-total-pill"><span class="dot dot-stale" aria-hidden="true"></span>stale 6</span>
+        </div>
+      </div>
+
+      <div class="sync-grid">
+        <div class="sync-agent">
+          <div class="sync-agent-row">
+            <span class="sync-agent-name">DISCOVERY AGENT</span>
+            <span class="sync-metrics">
+              <span>新規 <span class="metric-val-new">12</span></span>
+              <span>drift <span class="metric-val-drift">5</span></span>
+              <span>stale <span class="metric-val-stale">2</span></span>
+            </span>
+          </div>
+          <span class="sync-time">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            最終同期: 10分前
+          </span>
+        </div>
+
+        <div class="sync-agent">
+          <div class="sync-agent-row">
+            <span class="sync-agent-name">PAYLOAD AGENT</span>
+            <span class="sync-metrics">
+              <span>新規 <span class="metric-val-new">0</span></span>
+              <span>drift <span class="metric-val-drift">4</span></span>
+              <span>stale <span class="metric-val-stale">1</span></span>
+            </span>
+          </div>
+          <span class="sync-time">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            最終同期: 2時間前
+          </span>
+        </div>
+
+        <div class="sync-agent">
+          <div class="sync-agent-row">
+            <span class="sync-agent-name">EXPLORATION AGENT</span>
+            <span class="sync-metrics">
+              <span>新規 <span class="metric-val-new">8</span></span>
+              <span>drift <span class="metric-val-drift">3</span></span>
+              <span>stale <span class="metric-val-stale">3</span></span>
+            </span>
+          </div>
+          <span class="sync-time">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            最終同期: たった今
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Plain HTML Filter Form (works without JS) -->
+    <section class="filter-card reveal-2" aria-label="テストケースの絞り込み">
+      <form class="filter-form" id="filter-form" method="get" action="">
+        <div class="filter-row">
+          <span class="filter-heading">絞り込み</span>
+
+          <div class="filter-group">
+            <label for="filter-status" class="filter-label">ステータス</label>
+            <select id="filter-status" name="status" class="filter-select">
+              <option value="">すべて</option>
+              <option value="draft">draft (下書き)</option>
+              <option value="approved">approved (承認済み)</option>
+              <option value="archived">archived (アーカイブ)</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="filter-category" class="filter-label">カテゴリ</label>
+            <select id="filter-category" name="category" class="filter-select">
+              <option value="">すべて</option>
+              <option value="normal">normal (正常系)</option>
+              <option value="abnormal">abnormal (異常系)</option>
+              <option value="boundary">boundary (境界値)</option>
+              <option value="error_handling">error_handling</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="filter-target" class="filter-label">対象</label>
+            <select id="filter-target" name="target" class="filter-select">
+              <option value="">すべて</option>
+              <option value="POST /payments">POST /payments</option>
+              <option value="POST /refunds">POST /refunds</option>
+              <option value="POST /cards/validate">POST /cards/validate</option>
+              <option value="GET /payments/{id}">GET /payments/{id}</option>
+              <option value="Checkout Screen">Checkout Screen</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-actions">
+          <button type="submit" class="btn-apply">適用</button>
+          <a href="?" class="btn-clear" id="btn-clear-filters">クリア</a>
+          <span class="filter-count" id="filter-count">全 54 件</span>
+        </div>
+      </form>
+    </section>
+
+    <!-- Dense Test Case Table -->
+    <section class="table-card reveal-3" aria-label="テストケース一覧">
+      <div class="table-scroll">
+        <table class="tc-table" id="tc-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-check">
+                <input type="checkbox" class="tc-checkbox" id="select-all" aria-label="表示中のテストケースをすべて選択">
+              </th>
+              <th scope="col" class="col-marker"><span class="sr-only">種別マーカー</span></th>
+              <th scope="col" class="col-title">タイトル</th>
+              <th scope="col" class="col-target">対象</th>
+              <th scope="col" class="col-category">カテゴリ</th>
+              <th scope="col" class="col-status">ステータス</th>
+              <th scope="col" class="col-updated">更新日時</th>
+            </tr>
+          </thead>
+          <tbody id="tc-tbody">
+            <tr data-status="draft" data-category="normal" data-target="POST /cards/validate" data-owner="machine">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="有効なカード番号形式を受け入れるを選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-machine" title="エージェント生成">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">有効なカード番号形式を受け入れる</span></td>
+              <td class="col-target"><span class="cell-target">POST /cards/validate</span></td>
+              <td class="col-category"><span class="cell-category">normal</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-draft">新規</span></span></td>
+              <td class="col-updated"><span class="cell-updated">2分前</span></td>
+            </tr>
+
+            <tr data-status="draft" data-category="boundary" data-target="POST /cards/validate" data-owner="machine">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="CVV 3桁および4桁の境界値検証を選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-machine" title="エージェント生成">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">CVV 3桁および4桁の境界値検証</span></td>
+              <td class="col-target"><span class="cell-target">POST /cards/validate</span></td>
+              <td class="col-category"><span class="cell-category">boundary</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-draft">新規</span></span></td>
+              <td class="col-updated"><span class="cell-updated">2分前</span></td>
+            </tr>
+
+            <tr data-status="draft" data-category="boundary" data-target="POST /payments" data-owner="machine">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="決済金額が1円以上の正の整数であることを検証を選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-machine" title="エージェント生成">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">決済金額が1円以上の正の整数であることを検証</span></td>
+              <td class="col-target"><span class="cell-target">POST /payments</span></td>
+              <td class="col-category"><span class="cell-category">boundary</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-draft">新規</span></span></td>
+              <td class="col-updated"><span class="cell-updated">10分前</span></td>
+            </tr>
+
+            <tr class="is-selected" data-status="draft" data-category="abnormal" data-target="POST /payments" data-owner="machine" data-flag="drift">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" checked aria-label="重複する冪等性キーの決済リクエストを拒否するを選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-machine" title="drift: 対象コードに変更あり">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">重複する冪等性キーの決済リクエストを拒否する</span></td>
+              <td class="col-target"><span class="cell-target">POST /payments</span></td>
+              <td class="col-category"><span class="cell-category">abnormal</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-draft">draft</span><span class="badge badge-drift">drift</span></span></td>
+              <td class="col-updated"><span class="cell-updated">10分前</span></td>
+            </tr>
+
+            <tr data-status="approved" data-category="error_handling" data-target="POST /payments" data-owner="machine" data-flag="drift">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="必須パラメータ欠落時に400エラーを返却するを選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-machine" title="drift: 対象コードに変更あり">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">必須パラメータ欠落時に400エラーを返却する</span></td>
+              <td class="col-target"><span class="cell-target">POST /payments</span></td>
+              <td class="col-category"><span class="cell-category">error_handling</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-approved">承認済み</span><span class="badge badge-drift">drift</span></span></td>
+              <td class="col-updated"><span class="cell-updated">10分前</span></td>
+            </tr>
+
+            <tr data-status="draft" data-category="abnormal" data-target="POST /payments" data-owner="machine" data-flag="drift">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="有効期限切れカードでの決済を拒否するを選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-machine" title="drift: 対象コードに変更あり">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">有効期限切れカードでの決済を拒否する</span></td>
+              <td class="col-target"><span class="cell-target">POST /payments</span></td>
+              <td class="col-category"><span class="cell-category">abnormal</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-draft">draft</span><span class="badge badge-drift">drift</span></span></td>
+              <td class="col-updated"><span class="cell-updated">25分前</span></td>
+            </tr>
+
+            <tr data-status="approved" data-category="error_handling" data-target="Checkout Screen" data-owner="machine" data-flag="drift">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="決済処理中のタイムアウト時に安全にリトライできるを選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-machine" title="drift: 対象コードに変更あり">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">決済処理中のタイムアウト時に安全にリトライできる</span></td>
+              <td class="col-target"><span class="cell-target">Checkout Screen</span></td>
+              <td class="col-category"><span class="cell-category">error_handling</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-approved">承認済み</span><span class="badge badge-drift">drift</span></span></td>
+              <td class="col-updated"><span class="cell-updated">1時間前</span></td>
+            </tr>
+
+            <tr data-status="approved" data-category="normal" data-target="GET /payments/{id}" data-owner="machine" data-flag="stale">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="旧ゲートウェイ経由の決済ステータス参照を選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-stale" title="stale: エージェントから検出されなくなりました">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">旧ゲートウェイ経由の決済ステータス参照</span></td>
+              <td class="col-target"><span class="cell-target">GET /payments/{id}</span></td>
+              <td class="col-category"><span class="cell-category">normal</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-approved">承認済み</span><span class="badge badge-stale">stale</span></span></td>
+              <td class="col-updated"><span class="cell-updated">2時間前</span></td>
+            </tr>
+
+            <tr data-status="approved" data-category="abnormal" data-target="Checkout Screen" data-owner="machine" data-flag="stale">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="廃止された3Dセキュア旧フローのフォールバックを選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-stale" title="stale: エージェントから検出されなくなりました">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">廃止された3Dセキュア旧フローのフォールバック</span></td>
+              <td class="col-target"><span class="cell-target">Checkout Screen</span></td>
+              <td class="col-category"><span class="cell-category">abnormal</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-approved">承認済み</span><span class="badge badge-stale">stale</span></span></td>
+              <td class="col-updated"><span class="cell-updated">2時間前</span></td>
+            </tr>
+
+            <tr data-status="approved" data-category="normal" data-target="POST /payments" data-owner="human">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="クレジットカード決済の正常承認フローを選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-human" title="手動作成・承認済み">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">クレジットカード決済の正常承認フロー</span></td>
+              <td class="col-target"><span class="cell-target">POST /payments</span></td>
+              <td class="col-category"><span class="cell-category">normal</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-approved">承認済み</span></span></td>
+              <td class="col-updated"><span class="cell-updated">昨日 18:40</span></td>
+            </tr>
+
+            <tr data-status="approved" data-category="normal" data-target="POST /refunds" data-owner="human">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="全額返金リクエストが正常に完了するを選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-human" title="手動作成・承認済み">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">全額返金リクエストが正常に完了する</span></td>
+              <td class="col-target"><span class="cell-target">POST /refunds</span></td>
+              <td class="col-category"><span class="cell-category">normal</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-approved">承認済み</span></span></td>
+              <td class="col-updated"><span class="cell-updated">昨日 16:15</span></td>
+            </tr>
+
+            <tr data-status="approved" data-category="boundary" data-target="POST /refunds" data-owner="human">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="部分返金で元決済額と同額を指定した場合の境界値を選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-human" title="手動作成・承認済み">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">部分返金で元決済額と同額を指定した場合の境界値</span></td>
+              <td class="col-target"><span class="cell-target">POST /refunds</span></td>
+              <td class="col-category"><span class="cell-category">boundary</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-approved">承認済み</span></span></td>
+              <td class="col-updated"><span class="cell-updated">昨日 14:22</span></td>
+            </tr>
+
+            <tr data-status="archived" data-category="normal" data-target="Checkout Screen" data-owner="human">
+              <td class="col-check"><input type="checkbox" class="tc-checkbox row-check" aria-label="旧プロモーションコード入力欄の表示確認を選択"></td>
+              <td class="col-marker">
+                <span class="marker-icon marker-stale" title="アーカイブ済み">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" /></svg>
+                </span>
+              </td>
+              <td class="col-title"><span class="cell-title">旧プロモーションコード入力欄の表示確認</span></td>
+              <td class="col-target"><span class="cell-target">Checkout Screen</span></td>
+              <td class="col-category"><span class="cell-category">normal</span></td>
+              <td class="col-status"><span class="badge-group"><span class="badge badge-archived">アーカイブ</span></span></td>
+              <td class="col-updated"><span class="cell-updated">3日前</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State: Filters match nothing -->
+      <div class="empty-state" id="empty-filtered">
+        <p class="empty-title">条件に一致するテストケースがありません</p>
+        <p class="empty-desc">ステータスやカテゴリの絞り込み条件を変更するか、条件をクリアしてください。</p>
+        <button type="button" class="btn-clear" id="btn-empty-clear">絞り込みをクリア</button>
+      </div>
+
+      <!-- Empty State: Project has no test cases -->
+      <div class="empty-state" id="empty-project">
+        <p class="empty-title">テストケースがまだ登録されていません</p>
+        <p class="empty-desc">AIエージェントから同期するか、手動で最初のテストケースを作成してください。</p>
+        <button type="button" class="btn-primary-create">新規テストケース</button>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div class="pagination-bar" id="pagination-bar">
+        <span class="pagination-info" id="pagination-info">全 54 件（1–13 件を表示）</span>
+        <nav class="pagination-controls" aria-label="ページネーション">
+          <a href="?page=1" class="page-btn" aria-current="page">1</a>
+          <a href="?page=2" class="page-btn">2</a>
+          <a href="?page=3" class="page-btn">3</a>
+          <a href="?page=4" class="page-btn">4</a>
+          <a href="?page=5" class="page-btn">5</a>
+          <a href="?page=2" class="page-btn page-btn-next">次へ</a>
+        </nav>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating Violet Bulk Action Bar -->
+  <div class="bulk-bar is-visible" id="bulk-bar" role="region" aria-label="一括操作">
+    <span class="bulk-count" id="bulk-count">1 件選択中</span>
+    <div class="bulk-actions">
+      <button type="button" class="bulk-btn bulk-btn-approve" data-bulk="approved">承認</button>
+      <button type="button" class="bulk-btn bulk-btn-restore" data-bulk="restore">復帰</button>
+      <button type="button" class="bulk-btn bulk-btn-archive" data-bulk="archived">
+        アーカイブ
+        <span class="danger-dot" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tbody = document.getElementById('tc-tbody');
+      const selectAll = document.getElementById('select-all');
+      const bulkBar = document.getElementById('bulk-bar');
+      const bulkCount = document.getElementById('bulk-count');
+      const flashBar = document.getElementById('flash-bar');
+      const flashMessage = document.getElementById('flash-message');
+      const flashClose = document.getElementById('flash-close');
+      const filterForm = document.getElementById('filter-form');
+      const filterStatus = document.getElementById('filter-status');
+      const filterCategory = document.getElementById('filter-category');
+      const filterTarget = document.getElementById('filter-target');
+      const filterCount = document.getElementById('filter-count');
+      const emptyFiltered = document.getElementById('empty-filtered');
+      const paginationBar = document.getElementById('pagination-bar');
+      const paginationInfo = document.getElementById('pagination-info');
+
+      function getVisibleRows() {
+        return Array.from(tbody.querySelectorAll('tr')).filter((row) => row.style.display !== 'none');
+      }
+
+      function getCheckedRows() {
+        return getVisibleRows().filter((row) => {
+          const cb = row.querySelector('.row-check');
+          return cb && cb.checked;
+        });
+      }
+
+      function syncSelectionUI() {
+        const visible = getVisibleRows();
+        const checked = getCheckedRows();
+
+        visible.forEach((row) => {
+          const cb = row.querySelector('.row-check');
+          row.classList.toggle('is-selected', Boolean(cb && cb.checked));
+        });
+
+        selectAll.checked = visible.length > 0 && checked.length === visible.length;
+        selectAll.indeterminate = checked.length > 0 && checked.length < visible.length;
+
+        if (checked.length > 0) {
+          bulkCount.textContent = checked.length + ' 件選択中';
+          bulkBar.classList.add('is-visible');
+        } else {
+          bulkBar.classList.remove('is-visible');
+        }
+      }
+
+      function showFlash(msg) {
+        flashMessage.textContent = msg;
+        flashBar.classList.add('is-visible');
+      }
+
+      flashClose.addEventListener('click', () => {
+        flashBar.classList.remove('is-visible');
+      });
+
+      tbody.addEventListener('change', (e) => {
+        if (e.target.classList.contains('row-check')) {
+          syncSelectionUI();
+        }
+      });
+
+      selectAll.addEventListener('change', () => {
+        const visible = getVisibleRows();
+        visible.forEach((row) => {
+          const cb = row.querySelector('.row-check');
+          if (cb) cb.checked = selectAll.checked;
+        });
+        syncSelectionUI();
+      });
+
+      // Bulk actions
+      document.querySelectorAll('[data-bulk]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = btn.getAttribute('data-bulk');
+          const checked = getCheckedRows();
+          if (checked.length === 0) return;
+
+          checked.forEach((row) => {
+            const badgeGroup = row.querySelector('.badge-group');
+            const primaryBadge = badgeGroup.querySelector('.badge:first-child');
+            if (action === 'approved') {
+              row.dataset.status = 'approved';
+              primaryBadge.className = 'badge badge-approved';
+              primaryBadge.textContent = '承認済み';
+            } else if (action === 'archived') {
+              row.dataset.status = 'archived';
+              primaryBadge.className = 'badge badge-archived';
+              primaryBadge.textContent = 'アーカイブ';
+            } else if (action === 'restore') {
+              row.dataset.status = 'draft';
+              primaryBadge.className = 'badge badge-draft';
+              primaryBadge.textContent = 'draft';
+            }
+            const cb = row.querySelector('.row-check');
+            if (cb) cb.checked = false;
+          });
+
+          const labels = {
+            approved: '承認しました',
+            archived: 'アーカイブしました',
+            restore: '復帰しました'
+          };
+          syncSelectionUI();
+          showFlash(checked.length + ' 件のテストケースを' + labels[action]);
+        });
+      });
+
+      // Progressive enhancement for plain HTML filter form
+      function applyFilters() {
+        const s = filterStatus.value;
+        const c = filterCategory.value;
+        const t = filterTarget.value;
+        const allRows = Array.from(tbody.querySelectorAll('tr'));
+        let matchCount = 0;
+
+        allRows.forEach((row) => {
+          const ok =
+            (!s || row.dataset.status === s) &&
+            (!c || row.dataset.category === c) &&
+            (!t || row.dataset.target === t);
+          row.style.display = ok ? '' : 'none';
+          if (ok) matchCount++;
+        });
+
+        const isFiltered = Boolean(s || c || t);
+        if (matchCount === 0) {
+          emptyFiltered.classList.add('is-visible');
+          paginationBar.style.display = 'none';
+          filterCount.textContent = '0 件';
+        } else {
+          emptyFiltered.classList.remove('is-visible');
+          paginationBar.style.display = 'flex';
+          filterCount.textContent = isFiltered ? matchCount + ' 件表示' : '全 54 件';
+          paginationInfo.textContent = isFiltered
+            ? matchCount + ' 件（絞り込み中）'
+            : '全 54 件（1–' + matchCount + ' 件を表示）';
+        }
+        syncSelectionUI();
+      }
+
+      filterForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        applyFilters();
+      });
+
+      function clearFilters(e) {
+        e.preventDefault();
+        filterStatus.value = '';
+        filterCategory.value = '';
+        filterTarget.value = '';
+        applyFilters();
+      }
+
+      document.getElementById('btn-clear-filters').addEventListener('click', clearFilters);
+      document.getElementById('btn-empty-clear').addEventListener('click', clearFilters);
+
+      document.getElementById('btn-new-case').addEventListener('click', () => {
+        showFlash('新規テストケース作成画面を開きます');
+      });
+
+      syncSelectionUI();
+    })();
+  </script>
+</body>
+</html>

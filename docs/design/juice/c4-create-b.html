@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TMS — テストケース手動作成 / エラーページ（404・403）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+      --bg-code: #fafafa;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Sync & Health */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-dot: #2f9e6a;
+      --sync-border: #c5e8d4;
+
+      /* Status Pills */
+      --status-approved-bg: #f5f5f5;
+      --status-approved-ink: #525257;
+      --status-draft-bg: #f0f7ff;
+      --status-draft-ink: #1f5c94;
+      --status-draft-border: #cde2f7;
+
+      /* Ownership & Drift / Stale */
+      --agent-bg: #f7f6f5;
+      --agent-ink: #85582b;
+      --agent-dot: #b87a3c;
+      --human-bg: #f5f5f5;
+      --human-ink: #525257;
+      --human-dot: #8c8c91;
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+      --stale-bg: #f5f5f5;
+      --stale-ink: #525257;
+
+      /* Errors */
+      --error-bg: #fef2f2;
+      --error-ink: #b91c1c;
+      --error-border: #f5c2c7;
+      --error-line: #dc2626;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+
+      /* Shadows */
+      --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      min-height: 100dvh;
+      background-color: var(--bg-header-rule);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      overflow-x: hidden;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Two-screen side-by-side canvas (1440px) */
+    .showcase-grid {
+      max-width: 1408px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 440px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .screen-frame {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .screen-bar {
+      padding: 8px 14px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .screen-bar-title {
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    /* Shared App Header */
+    .app-header {
+      height: 52px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+      gap: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 15px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.3px;
+      flex-shrink: 0;
+    }
+
+    .brand-svg {
+      width: 20px;
+      height: 16px;
+      display: block;
+      color: var(--brand-mark);
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-link {
+      position: relative;
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      letter-spacing: -0.13px;
+      padding: 4px 0;
+    }
+
+    .nav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .nav-link[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1px;
+      background: var(--ink-primary);
+    }
+
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Breadcrumb Bar */
+    .topbar {
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-header-rule);
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    .breadcrumb a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+    }
+
+    .breadcrumb a:hover {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .breadcrumb-sep {
+      color: var(--line-control);
+      user-select: none;
+    }
+
+    .breadcrumb-current {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2b2b2e;
+    }
+
+    .btn-primary:active {
+      background: #000000;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-secondary.is-compact {
+      height: 28px;
+      padding: 4px 9px;
+    }
+
+    .btn-text {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-text:hover {
+      background: var(--bg-pill-hover);
+      color: var(--ink-primary);
+    }
+
+    /* Dots & Pills */
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-draft { background: #2467a5; }
+    .dot-drift { background: var(--agent-dot); }
+    .dot-ok { background: var(--sync-dot); }
+    .dot-human { background: var(--human-dot); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .pill-human {
+      background: var(--human-bg);
+      color: var(--human-ink);
+    }
+
+    .pill-draft {
+      background: var(--status-draft-bg);
+      color: var(--status-draft-ink);
+    }
+
+    .pill-drift {
+      background: var(--drift-bg);
+      color: var(--drift-ink);
+      border: 1px solid var(--drift-border);
+    }
+
+    .mono-cell {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 17px;
+    }
+
+    /* Flash Banner */
+    .flash-banner {
+      margin: 12px 16px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--sync-bg);
+      border: 1px solid var(--sync-border);
+      color: var(--sync-ink);
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-banner[hidden] {
+      display: none;
+    }
+
+    .flash-close {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--sync-ink);
+      cursor: pointer;
+      padding: 2px 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    /* =========================================================
+       SCREEN 1: MANUAL TEST CASE CREATION
+       ========================================================= */
+    .create-head {
+      padding: 16px 16px 14px;
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .create-h1 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      line-height: 24px;
+      font-weight: 500;
+      letter-spacing: -0.35px;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .create-sub {
+      margin: 0;
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-secondary);
+    }
+
+    .create-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Mobile collapsible guide (<details>) */
+    .guide-mobile-details {
+      display: none;
+      margin: 14px 16px 0;
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-header-rule);
+      overflow: hidden;
+    }
+
+    .guide-mobile-details summary {
+      padding: 9px 12px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      list-style: none;
+    }
+
+    .guide-mobile-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .guide-mobile-details[open] summary {
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .guide-mobile-body {
+      padding: 12px;
+      background: var(--bg-page);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Two-pane workspace: Form (primary) + Guide (understated) */
+    .create-workspace {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(270px, 0.85fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .create-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+      gap: 12px;
+    }
+
+    .field-group {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      overflow: hidden;
+    }
+
+    .field-head {
+      padding: 7px 12px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .req-mark {
+      color: var(--error-ink);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .field-body {
+      padding: 10px 12px;
+    }
+
+    .text-input,
+    .text-select,
+    .text-area {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-primary);
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      transition: border-color 140ms ease;
+    }
+
+    .text-input.is-mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .text-area {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 18px;
+      resize: vertical;
+      min-height: 68px;
+    }
+
+    .text-input:hover,
+    .text-select:hover,
+    .text-area:hover {
+      border-color: var(--line-hover);
+    }
+
+    .text-input:focus,
+    .text-select:focus,
+    .text-area:focus {
+      outline: none;
+      border-color: var(--line-focus);
+      box-shadow: 0 0 0 2px rgba(29, 92, 158, 0.14);
+    }
+
+    /* Parameters Table */
+    .param-edit-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .param-edit-table thead th {
+      text-align: left;
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-header-rule);
+    }
+
+    .param-edit-table tbody td {
+      padding: 8px;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .param-edit-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .param-input {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-xs);
+      padding: 5px 7px;
+    }
+
+    .param-input.is-mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      resize: vertical;
+      min-height: 46px;
+    }
+
+    .param-foot {
+      padding: 8px 12px;
+      background: var(--bg-header-rule);
+      border-top: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .form-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    /* Right Reference / Guide Pane (Understated) */
+    .guide-pane {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-header-rule);
+      overflow: hidden;
+      position: sticky;
+      top: 16px;
+    }
+
+    .guide-pane-head {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .guide-pane-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .guide-card {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .guide-card.is-notice {
+      background: var(--drift-bg);
+      border-color: var(--drift-border);
+    }
+
+    .guide-card-title {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .guide-card.is-notice .guide-card-title {
+      color: var(--drift-ink);
+    }
+
+    .guide-text {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    .guide-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--line-focus);
+      text-decoration: none;
+      margin-top: 2px;
+    }
+
+    .guide-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .guide-example {
+      margin: 0;
+      padding: 7px 9px;
+      background: var(--bg-code);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    /* =========================================================
+       SCREEN 2: 404 & 403 ERROR PAGES
+       ========================================================= */
+    .error-stack {
+      padding: 20px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .error-section {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      padding: 24px 20px;
+      background: var(--bg-page);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .error-code-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .error-code {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      line-height: 32px;
+      font-weight: 500;
+      letter-spacing: -0.8px;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .error-title {
+      margin: 0;
+      font-size: 17px;
+      line-height: 24px;
+      font-weight: 500;
+      letter-spacing: -0.3px;
+      color: var(--ink-primary);
+    }
+
+    .error-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 19px;
+      color: var(--ink-secondary);
+    }
+
+    .error-meta-box {
+      padding: 10px 12px;
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-sm);
+      font-size: 11.5px;
+      line-height: 17px;
+      color: var(--ink-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .error-meta-box strong {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .error-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    /* Responsive: Tablet / Stacked Showcase (<= 1120px) */
+    @media (max-width: 1120px) {
+      .showcase-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Responsive: Mobile 390px */
+    @media (max-width: 760px) {
+      body {
+        padding: 10px;
+      }
+
+      .app-nav {
+        display: none;
+      }
+
+      .guide-mobile-details {
+        display: block;
+      }
+
+      .guide-pane {
+        display: none;
+      }
+
+      .create-workspace {
+        grid-template-columns: 1fr;
+        padding: 14px;
+      }
+
+      .form-row-2 {
+        grid-template-columns: 1fr;
+      }
+
+      .create-actions {
+        width: 100%;
+      }
+
+      .create-actions .btn-primary {
+        flex: 1 1 auto;
+      }
+
+      .param-edit-table,
+      .param-edit-table tbody,
+      .param-edit-table tr,
+      .param-edit-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .param-edit-table thead {
+        display: none;
+      }
+
+      .param-edit-table tbody tr {
+        padding: 10px 8px;
+      }
+
+      .param-edit-table tbody td {
+        padding: 4px 0;
+        border-bottom: 0;
+      }
+
+      .param-edit-table tbody td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 11px;
+        line-height: 14px;
+        color: var(--ink-secondary);
+        margin-bottom: 3px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="showcase-grid">
+    <!-- =========================================================
+         SCREEN 1: MANUAL TEST CASE CREATION
+         ========================================================= -->
+    <section class="screen-frame" aria-label="画面 1: テストケースの手動作成">
+      <div class="screen-bar">
+        <span class="screen-bar-title">payment-service — 新規テストケース作成 | TMS</span>
+        <span>画面 1: 手動作成（フォーム + 記述ガイド）</span>
+      </div>
+
+      <header class="app-header">
+        <div class="header-left">
+          <a href="#projects" class="brand" aria-label="TMS ホーム">
+            <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="5 6 12 12 19 6"></polyline>
+              <polyline points="5 13 12 19 19 13"></polyline>
+            </svg>
+            <span>TMS</span>
+          </a>
+          <nav class="app-nav" aria-label="アプリケーションナビゲーション">
+            <a href="#projects" class="nav-link" aria-current="page">プロジェクト</a>
+            <a href="#users" class="nav-link">ユーザー管理</a>
+          </nav>
+        </div>
+        <span class="avatar" title="佐藤 美咲（QA 編集者）">佐</span>
+      </header>
+
+      <div class="topbar">
+        <nav aria-label="パンくずリスト">
+          <ol class="breadcrumb">
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">手動作成</li>
+          </ol>
+        </nav>
+      </div>
+
+      <div class="flash-banner" id="create-flash" role="status" hidden>
+        <span id="create-flash-text"></span>
+        <button type="button" class="flash-close" id="create-flash-close">閉じる</button>
+      </div>
+
+      <div class="create-head">
+        <div>
+          <h1 class="create-h1">
+            <span>テストケースを手動作成</span>
+            <span class="pill pill-human"><span class="dot dot-human" aria-hidden="true"></span>手動</span>
+            <span class="pill pill-draft"><span class="dot dot-draft" aria-hidden="true"></span>draft</span>
+          </h1>
+          <p class="create-sub">エージェントが観測していない仕様や境界条件を、手動でテストケースとして登録します。</p>
+        </div>
+        <div class="create-actions">
+          <button type="button" class="btn-secondary" id="btn-cancel-top">キャンセル</button>
+          <button type="button" class="btn-primary" id="btn-save-top">保存</button>
+        </div>
+      </div>
+
+      <!-- Mobile-only collapsible guide (390px) -->
+      <details class="guide-mobile-details">
+        <summary>
+          <span>記述ガイド（良い例・重複チェック）</span>
+          <span style="font-size:11px; color:var(--ink-secondary);">開く ▾</span>
+        </summary>
+        <div class="guide-mobile-body" id="guide-mobile-body"></div>
+      </details>
+
+      <div class="create-workspace">
+        <!-- Left: Primary Form -->
+        <form class="create-form" id="create-form" novalidate>
+          <div class="field-group">
+            <div class="field-head">
+              <label for="f-title" class="field-label">
+                <span>タイトル</span>
+                <span class="req-mark">必須</span>
+              </label>
+            </div>
+            <div class="field-body">
+              <input type="text" id="f-title" class="text-input" placeholder="例: 有効なカード番号で即時決済が承認されレシート ID が発行される" required>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field-group">
+              <div class="field-head">
+                <label for="f-target" class="field-label">
+                  <span>対象</span>
+                  <span class="req-mark">必須</span>
+                </label>
+              </div>
+              <div class="field-body">
+                <input type="text" id="f-target" class="text-input is-mono" value="POST /payments" placeholder="例: POST /payments" required>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-head">
+                <label for="f-category" class="field-label">カテゴリ</label>
+              </div>
+              <div class="field-body">
+                <select id="f-category" class="text-select">
+                  <option value="正常系">正常系</option>
+                  <option value="異常系">異常系</option>
+                  <option value="境界値">境界値</option>
+                  <option value="エラー処理">エラー処理</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="f-given" class="field-label">
+                <span class="mono-cell" style="color:#1f5c94;">Given</span>
+                <span>前提条件（1行1ステップ）</span>
+              </label>
+            </div>
+            <div class="field-body">
+              <textarea id="f-given" class="text-area" rows="3" placeholder="有効な決済手段トークン pm_card_visa_valid が用意されている&#10;マーチャントアカウント acct_jp_live_01 が有効である"></textarea>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="f-when" class="field-label">
+                <span class="mono-cell" style="color:#85582b;">When</span>
+                <span>操作・トリガー（1行1ステップ）</span>
+              </label>
+            </div>
+            <div class="field-body">
+              <textarea id="f-when" class="text-area" rows="2" placeholder="POST /payments に amount: 5000, currency: &quot;jpy&quot; を送信する"></textarea>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="f-then" class="field-label">
+                <span class="mono-cell" style="color:#146c3f;">Then</span>
+                <span>期待結果（1行1ステップ）</span>
+              </label>
+            </div>
+            <div class="field-body">
+              <textarea id="f-then" class="text-area" rows="3" placeholder="HTTP ステータス 201 Created が返却される&#10;レスポンスに receipt_id が含まれる"></textarea>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <span class="field-label">パラメータ表</span>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="param-edit-table">
+                <thead>
+                  <tr>
+                    <th style="width:130px;">名前</th>
+                    <th style="width:auto;">入力 (JSON)</th>
+                    <th style="width:170px;">期待値</th>
+                    <th style="width:46px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="param-tbody">
+                  <tr data-param-row>
+                    <td data-label="名前">
+                      <input type="text" class="param-input" value="標準決済 (JPY)">
+                    </td>
+                    <td data-label="入力 (JSON)">
+                      <textarea class="param-input is-mono" rows="2">{"amount": 5000, "currency": "jpy"}</textarea>
+                    </td>
+                    <td data-label="期待値">
+                      <textarea class="param-input is-mono" rows="2">201 / receipt_id 発行</textarea>
+                    </td>
+                    <td data-label="削除" style="text-align:right;">
+                      <button type="button" class="btn-text" data-remove-row>削除</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="param-foot">
+              <button type="button" class="btn-secondary is-compact" id="btn-add-row">+ 行を追加</button>
+              <span style="font-size:11px; color:var(--ink-secondary);">入力は有効な JSON 形式で記述</span>
+            </div>
+          </div>
+
+          <div class="form-footer-bar">
+            <button type="button" class="btn-secondary" id="btn-cancel-bottom">キャンセル</button>
+            <button type="submit" class="btn-primary">保存</button>
+          </div>
+        </form>
+
+        <!-- Right: Understated Writing Guide Pane -->
+        <aside class="guide-pane" aria-label="記述ガイド">
+          <div class="guide-pane-head">
+            <span>記述ガイド</span>
+            <span style="font-size:11px; font-weight:400;">参照用</span>
+          </div>
+          <div class="guide-pane-body" id="guide-desktop-body">
+            <div class="guide-card is-notice">
+              <h2 class="guide-card-title">
+                <span class="dot dot-drift" aria-hidden="true"></span>
+                <span>エージェント同期ケースとの重複に注意</span>
+              </h2>
+              <p class="guide-text">
+                <span class="mono-cell">discovery-e2e</span> 等が同じ対象をすでに観測している場合があります。作成前に既存ケースを確認してください。
+              </p>
+              <a href="#existing-cases" class="guide-link" id="existing-cases-link">
+                <span class="mono-cell" id="guide-target-name">POST /payments</span> の既存ケース（5 件）を確認 →
+              </a>
+            </div>
+
+            <div class="guide-card">
+              <h2 class="guide-card-title">良い Given / When / Then の例</h2>
+              <p class="guide-text">1行に1つの事実・操作・検証可能な結果を書き、曖昧な表現（「正しく動く」等）を避けます。</p>
+              <pre class="guide-example">Given: 決済 pay_jp_019283 が全額返金済みである
+When:  POST /payments/pay_jp_019283/refunds を送信
+Then:  409 Conflict と ALREADY_REFUNDED を返す</pre>
+            </div>
+
+            <div class="guide-card">
+              <h2 class="guide-card-title">パラメータ JSON の書式例</h2>
+              <p class="guide-text">キーはダブルクォートで囲み、期待値にはステータスコードと主要な検証項目を簡潔に書きます。</p>
+              <pre class="guide-example">入力: {"amount": 5000, "currency": "jpy"}
+期待値: 201 / receipt_id 発行</pre>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SCREEN 2: 404 & 403 ERROR PAGES
+         ========================================================= -->
+    <section class="screen-frame" aria-label="画面 2: 404 と 403 のエラーページ">
+      <div class="screen-bar">
+        <span class="screen-bar-title">エラーページ（404 / 403） | TMS</span>
+        <span>画面 2: Agentic QA の文脈</span>
+      </div>
+
+      <header class="app-header">
+        <div class="header-left">
+          <a href="#projects" class="brand" aria-label="TMS ホーム">
+            <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="5 6 12 12 19 6"></polyline>
+              <polyline points="5 13 12 19 19 13"></polyline>
+            </svg>
+            <span>TMS</span>
+          </a>
+        </div>
+        <span class="avatar" title="佐藤 美咲（QA 編集者）">佐</span>
+      </header>
+
+      <div class="error-stack">
+        <!-- 404 Not Found -->
+        <article class="error-section" aria-labelledby="err-404-title">
+          <div class="error-code-row">
+            <span class="error-code">404</span>
+            <span class="pill pill-drift"><span class="dot dot-drift" aria-hidden="true"></span>未観測</span>
+          </div>
+          <h1 id="err-404-title" class="error-title">このページは観測されていません</h1>
+          <p class="error-desc">
+            指定されたテストケースまたはプロジェクトは、リポジトリの観測対象に存在しないか、アーカイブ・削除された可能性があります。
+          </p>
+          <div class="error-meta-box">
+            <span><strong>リクエストパス:</strong> <span class="mono-cell">/projects/payment-service/cases/TC-999</span></span>
+            <span><strong>ヒント:</strong> エージェントによる最終同期後にテストファイルがリネームされた場合は、一覧から <span class="mono-cell">stale</span> 状態を確認してください。</span>
+          </div>
+          <div class="error-actions">
+            <a href="#projects" class="btn-primary" data-err-nav="プロジェクト一覧へ移動します">プロジェクト一覧へ</a>
+            <button type="button" class="btn-secondary" data-err-nav="前のページへ戻ります">前のページへ</button>
+          </div>
+        </article>
+
+        <!-- 403 Forbidden -->
+        <article class="error-section" aria-labelledby="err-403-title">
+          <div class="error-code-row">
+            <span class="error-code">403</span>
+            <span class="pill pill-human"><span class="dot dot-human" aria-hidden="true"></span>権限不足</span>
+          </div>
+          <h1 id="err-403-title" class="error-title">この領域を観測・編集する権限がありません</h1>
+          <p class="error-desc">
+            エージェントが同期したテストケースの承認や、API トークンの管理を行うためのロールが現在のアカウントに付与されていません。
+          </p>
+          <div class="error-meta-box">
+            <span><strong>現在のロール:</strong> 閲覧者 (viewer)</span>
+            <span><strong>必要なロール:</strong> <strong>QA 編集者</strong>（テストケースの作成・編集）または <strong>QA リード</strong>（承認・API トークン発行）</span>
+          </div>
+          <div class="error-actions">
+            <a href="#projects" class="btn-primary" data-err-nav="プロジェクト一覧へ移動します">プロジェクト一覧へ</a>
+            <button type="button" class="btn-secondary" data-err-nav="前のページへ戻ります">前のページへ</button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const targetInput = document.getElementById('f-target');
+      const guideTargetName = document.getElementById('guide-target-name');
+      const desktopGuideBody = document.getElementById('guide-desktop-body');
+      const mobileGuideBody = document.getElementById('guide-mobile-body');
+      const paramTbody = document.getElementById('param-tbody');
+      const flash = document.getElementById('create-flash');
+      const flashText = document.getElementById('create-flash-text');
+
+      // Mirror desktop guide into mobile <details>
+      mobileGuideBody.innerHTML = desktopGuideBody.innerHTML;
+
+      function showFlash(msg) {
+        flashText.textContent = msg;
+        flash.hidden = false;
+      }
+
+      document.getElementById('create-flash-close').addEventListener('click', () => {
+        flash.hidden = true;
+      });
+
+      targetInput.addEventListener('input', () => {
+        const val = targetInput.value.trim() || 'この対象';
+        document.querySelectorAll('#guide-target-name').forEach(el => {
+          el.textContent = val;
+        });
+      });
+
+      function bindRemoveButtons() {
+        paramTbody.querySelectorAll('[data-remove-row]').forEach(btn => {
+          btn.onclick = () => {
+            if (paramTbody.querySelectorAll('[data-param-row]').length > 1) {
+              btn.closest('tr').remove();
+            } else {
+              showFlash('パラメータは最低 1 行必要です');
+            }
+          };
+        });
+      }
+      bindRemoveButtons();
+
+      document.getElementById('btn-add-row').addEventListener('click', () => {
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-param-row', '');
+        tr.innerHTML = `
+          <td data-label="名前"><input type="text" class="param-input" placeholder="ケース名"></td>
+          <td data-label="入力 (JSON)"><textarea class="param-input is-mono" rows="2" placeholder="{}"></textarea></td>
+          <td data-label="期待値"><textarea class="param-input is-mono" rows="2" placeholder="200 / OK"></textarea></td>
+          <td data-label="削除" style="text-align:right;"><button type="button" class="btn-text" data-remove-row>削除</button></td>
+        `;
+        paramTbody.appendChild(tr);
+        bindRemoveButtons();
+      });
+
+      function handleSave(e) {
+        if (e) e.preventDefault();
+        const title = document.getElementById('f-title').value.trim();
+        const target = targetInput.value.trim();
+        if (!title || !target) {
+          showFlash('タイトルと対象を入力してください');
+          return;
+        }
+        showFlash(`「${title}」を下書き (draft) として保存しました`);
+      }
+
+      document.getElementById('create-form').addEventListener('submit', handleSave);
+      document.getElementById('btn-save-top').addEventListener('click', handleSave);
+
+      ['btn-cancel-top', 'btn-cancel-bottom'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          showFlash('作成をキャンセルし、テストケース一覧へ戻ります');
+        });
+      });
+
+      document.querySelectorAll('[data-err-nav]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          showFlash(el.dataset.errNav);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

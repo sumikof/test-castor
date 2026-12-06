@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TMS — ブランドマーク・グローバルヘッダー</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d5c9e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12C5 7.5 8.2 5.5 12 5.5C15.8 5.5 19 7.5 21.5 12C19 16.5 15.8 18.5 12 18.5C8.2 18.5 5 16.5 2.5 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Ccircle cx='12' cy='12' r='1.2' fill='%231d5c9e' stroke='none'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Sync & Health */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-dot: #2f9e6a;
+      --sync-border: #c5e8d4;
+
+      /* Status Pills */
+      --status-approved-bg: #f5f5f5;
+      --status-approved-ink: #525257;
+      --status-draft-bg: #f0f7ff;
+      --status-draft-ink: #1f5c94;
+      --status-draft-border: #cde2f7;
+      --status-archived-bg: #f7f6f5;
+      --status-archived-ink: #8f4f2d;
+
+      /* Ownership & Drift / Stale */
+      --agent-bg: #f7f6f5;
+      --agent-ink: #85582b;
+      --agent-dot: #b87a3c;
+      --human-bg: #f5f5f5;
+      --human-ink: #525257;
+      --human-dot: #8c8c91;
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+      --stale-bg: #f5f5f5;
+      --stale-ink: #525257;
+
+      /* Errors */
+      --error-bg: #fef2f2;
+      --error-ink: #b91c1c;
+      --error-border: #f5c2c7;
+      --error-line: #dc2626;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+
+      /* Shadows */
+      --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      min-height: 100dvh;
+      background-color: var(--bg-header-rule);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Showcase Layout */
+    .showcase-stack {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .showcase-pair {
+      display: grid;
+      grid-template-columns: 390px 440px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .screen-frame {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen-bar {
+      padding: 8px 14px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .screen-bar-title {
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    /* Shared Brand Mark */
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 15px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.3px;
+      flex-shrink: 0;
+    }
+
+    .brand-svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+      color: var(--brand-mark);
+      flex-shrink: 0;
+    }
+
+    /* Brand Specimen & Favicon Strip */
+    .specimen-body {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .specimen-group {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .specimen-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .specimen-label {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .favicon-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 30px;
+      padding: 0 12px 0 10px;
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      font-size: 11.5px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      max-width: 230px;
+    }
+
+    .favicon-svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+      color: var(--brand-mark);
+      flex-shrink: 0;
+    }
+
+    .favicon-tab-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .flow-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .flow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .flow-arrow {
+      color: var(--line-hover);
+      user-select: none;
+    }
+
+    /* Dots */
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-new { background: var(--sync-dot); }
+    .dot-drift { background: var(--agent-dot); }
+    .dot-stale { background: var(--human-dot); }
+    .dot-approved { background: var(--human-dot); }
+    .dot-draft { background: #2467a5; }
+    .dot-archived { background: var(--agent-dot); }
+
+    /* =========================================================
+       GLOBAL APP HEADER
+       ========================================================= */
+    .app-header {
+      height: 56px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+      gap: 16px;
+      background: var(--bg-page);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      min-width: 0;
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      position: relative;
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      letter-spacing: -0.13px;
+      padding: 4px 0;
+      transition: color 140ms ease;
+      white-space: nowrap;
+    }
+
+    .nav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1px;
+      background: var(--ink-primary);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 180ms ease;
+    }
+
+    .nav-link:hover::after,
+    .nav-link[aria-current="page"]::after {
+      transform: scaleX(1);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .user-menu {
+      position: relative;
+    }
+
+    .user-menu summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      border-radius: var(--radius-full);
+      padding: 2px;
+      color: var(--ink-secondary);
+    }
+
+    .user-menu summary:hover {
+      color: var(--ink-primary);
+    }
+
+    .user-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .menu-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 192px;
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-menu);
+      padding: 4px;
+      z-index: 50;
+    }
+
+    .menu-header {
+      padding: 6px 10px 8px;
+      border-bottom: 1px solid var(--line-hairline);
+      margin-bottom: 4px;
+    }
+
+    .menu-name {
+      display: block;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .menu-role {
+      display: block;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .menu-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      text-decoration: none;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+    }
+
+    .menu-item:hover {
+      background: var(--bg-pill-hover);
+    }
+
+    /* =========================================================
+       TEST CASE LIST (DESKTOP 1440)
+       ========================================================= */
+    .project-head {
+      padding: 18px 20px 0;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      margin-bottom: 8px;
+    }
+
+    .back-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .project-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .project-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .project-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .project-title {
+      margin: 0;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+    }
+
+    .project-code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .project-subnav {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      margin-top: 2px;
+    }
+
+    .subnav-link {
+      position: relative;
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+      padding-bottom: 9px;
+    }
+
+    .subnav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .subnav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .subnav-link[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 1.5px;
+      background: var(--ink-primary);
+    }
+
+    /* Buttons */
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2b2b2e;
+    }
+
+    .btn-primary.is-full {
+      width: 100%;
+      height: 36px;
+      font-size: 13px;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-secondary:disabled {
+      color: var(--ink-icon-muted);
+      border-color: var(--line-hairline);
+      background: var(--bg-header-rule);
+      cursor: not-allowed;
+    }
+
+    .btn-text {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-text:hover {
+      background: var(--bg-pill-hover);
+      color: var(--ink-primary);
+    }
+
+    /* Attention Summary Bar */
+    .sync-summary {
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .sync-metrics {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sync-stat-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .sync-stat-btn strong {
+      font-weight: 500;
+      font-size: 13px;
+    }
+
+    .sync-stat-sub {
+      font-size: 11px;
+      opacity: 0.85;
+    }
+
+    .sync-stat-btn.is-review {
+      background: var(--status-draft-bg);
+      border-color: var(--status-draft-border);
+      color: var(--status-draft-ink);
+    }
+
+    .sync-stat-btn.is-drift {
+      background: var(--drift-bg);
+      border-color: var(--drift-border);
+      color: var(--drift-ink);
+    }
+
+    .sync-stat-btn.is-stale {
+      background: var(--stale-bg);
+      border-color: var(--line-control);
+      color: var(--ink-primary);
+    }
+
+    .sync-origins {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sync-origin-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 260px;
+      max-width: 360px;
+      min-width: 180px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      color: var(--ink-icon-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 30px;
+      padding: 5px 10px 5px 30px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+    }
+
+    .select-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .filter-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      padding: 5px 26px 5px 10px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      height: 30px;
+    }
+
+    .select-caret {
+      position: absolute;
+      right: 8px;
+      width: 12px;
+      height: 12px;
+      color: var(--ink-secondary);
+      pointer-events: none;
+    }
+
+    .toggle-pill {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .toggle-pill[aria-pressed="true"] {
+      background: var(--ink-active);
+      border-color: var(--ink-active);
+      color: #ffffff;
+      font-weight: 500;
+    }
+
+    /* Bulk Bar */
+    .bulk-bar {
+      padding: 7px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-header-rule);
+    }
+
+    .bulk-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bulk-count {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Table */
+    .tc-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .tc-table thead th {
+      text-align: left;
+      font-size: 11.5px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 10px 10px 9px;
+      border-bottom: 1px solid var(--line-hairline);
+      white-space: nowrap;
+    }
+
+    .tc-table thead th.col-observed {
+      text-align: right;
+    }
+
+    .tc-table tbody tr {
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-page);
+    }
+
+    .tc-table tbody tr:hover {
+      background: var(--bg-row-hover);
+    }
+
+    .tc-table tbody tr.is-selected {
+      background: #f5f5f7;
+    }
+
+    .tc-table tbody td {
+      padding: 9px 10px;
+      vertical-align: middle;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-primary);
+    }
+
+    .col-select { width: 46px; padding-left: 20px !important; }
+    .col-title { width: auto; }
+    .col-status { width: 102px; }
+    .col-category { width: 92px; }
+    .col-owner { width: 94px; }
+    .col-origin { width: 126px; }
+    .col-observed { width: 108px; text-align: right; }
+    .col-flag { width: 88px; padding-right: 20px !important; }
+
+    .tc-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-xs);
+      background: var(--bg-page);
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      margin: 0;
+    }
+
+    .tc-checkbox:checked {
+      background: var(--ink-primary);
+      border-color: var(--ink-primary);
+    }
+
+    .tc-checkbox:checked::before {
+      content: "";
+      width: 8px;
+      height: 5px;
+      border-left: 1.75px solid #ffffff;
+      border-bottom: 1.75px solid #ffffff;
+      transform: rotate(-45deg) translate(0.5px, -0.5px);
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .case-title {
+      color: var(--ink-primary);
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      letter-spacing: -0.15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .title-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      font-size: 11.5px;
+      line-height: 15px;
+      color: var(--ink-secondary);
+    }
+
+    .case-id {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meta-target {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-primary);
+      background: var(--bg-avatar);
+      padding: 0 5px;
+      border-radius: var(--radius-xs);
+    }
+
+    .meta-reason {
+      font-size: 11px;
+      color: var(--drift-ink);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      line-height: 14px;
+      white-space: nowrap;
+    }
+
+    .pill-mono {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+
+    .pill-approved { background: var(--status-approved-bg); color: var(--status-approved-ink); }
+    .pill-draft { background: var(--status-draft-bg); color: var(--status-draft-ink); }
+    .pill-agent { background: var(--agent-bg); color: var(--agent-ink); }
+    .pill-human { background: var(--human-bg); color: var(--human-ink); }
+
+    .category-text {
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .origin-text {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+
+    .observed-stack {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 1px;
+    }
+
+    .observed-time {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .confidence-note {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .tag-drift {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      color: var(--drift-ink);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .tag-stale {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--stale-bg);
+      color: var(--stale-ink);
+      border: 1px solid var(--line-control);
+      font-size: 11px;
+      line-height: 14px;
+    }
+
+    .flag-none {
+      color: var(--ink-icon-muted);
+      font-size: 12px;
+    }
+
+    /* =========================================================
+       MOBILE 390 FRAME
+       ========================================================= */
+    .mobile-frame .app-header {
+      padding: 0 14px;
+    }
+
+    .mobile-frame .app-nav {
+      display: none;
+    }
+
+    .mobile-frame .project-head {
+      padding: 14px 14px 0;
+    }
+
+    .mobile-frame .sync-summary,
+    .mobile-frame .filter-bar {
+      padding: 10px 14px;
+    }
+
+    .mobile-cards {
+      padding: 12px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mobile-card {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-card);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--bg-page);
+    }
+
+    .mobile-card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .mobile-card-title {
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .mobile-card-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-left: 23px;
+    }
+
+    /* =========================================================
+       LOGIN CARD FRAME
+       ========================================================= */
+    .auth-header {
+      height: 56px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .auth-main {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .product-tagline {
+      margin: 0;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+    }
+
+    .product-tagline strong {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .auth-card {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-card);
+      padding: 22px;
+    }
+
+    .auth-card-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .auth-title {
+      margin: 0 0 4px;
+      font-size: 18px;
+      line-height: 24px;
+      font-weight: 500;
+      letter-spacing: -0.35px;
+      color: var(--ink-primary);
+    }
+
+    .auth-desc {
+      margin: 0 0 16px;
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-secondary);
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .field-input {
+      appearance: none;
+      width: 100%;
+      height: 36px;
+      padding: 6px 10px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 18px;
+    }
+
+    .auth-footer {
+      text-align: center;
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    @media (max-width: 900px) {
+      .showcase-pair {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="showcase-stack">
+    <!-- =========================================================
+         1. BRAND MARK & FAVICON SPECIMEN
+         ========================================================= -->
+    <section class="screen-frame" aria-label="ブランドマークとファビコン">
+      <div class="screen-bar">
+        <span class="screen-bar-title">TMS ブランドマーク（観測 / Observation）</span>
+        <span>SVG + ワードマーク / 16px ファビコン</span>
+      </div>
+      <div class="specimen-body">
+        <div class="specimen-group">
+          <div class="specimen-item">
+            <span class="brand" aria-label="TMS">
+              <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12C5 7.5 8.2 5.5 12 5.5C15.8 5.5 19 7.5 21.5 12C19 16.5 15.8 18.5 12 18.5C8.2 18.5 5 16.5 2.5 12Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+                <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
+              </svg>
+              <span>TMS</span>
+            </span>
+            <span class="specimen-label">ヘッダー標準 (20px)</span>
+          </div>
+
+          <div class="specimen-item">
+            <div class="favicon-tab" aria-label="ブラウザタブのファビコン表示例">
+              <svg class="favicon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12C5 7.5 8.2 5.5 12 5.5C15.8 5.5 19 7.5 21.5 12C19 16.5 15.8 18.5 12 18.5C8.2 18.5 5 16.5 2.5 12Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+                <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
+              </svg>
+              <span class="favicon-tab-title">payment-service — テストケース | TMS</span>
+            </div>
+            <span class="specimen-label">ファビコン (16px)</span>
+          </div>
+        </div>
+
+        <div class="flow-strip" aria-label="TMS のワークフロー">
+          <span class="flow-pill"><span class="dot dot-drift" aria-hidden="true"></span>観測</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-pill"><span class="dot dot-draft" aria-hidden="true"></span>レビュー</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-pill"><span class="dot dot-new" aria-hidden="true"></span>承認</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         2. DESKTOP 1440: TEST CASE LIST HEADER & SCREEN
+         ========================================================= -->
+    <section class="screen-frame" aria-label="デスクトップ 1440 テストケース一覧画面">
+      <div class="screen-bar">
+        <span class="screen-bar-title">payment-service — テストケース | TMS</span>
+        <span>Desktop 1440</span>
+      </div>
+
+      <header class="app-header">
+        <div class="header-left">
+          <a href="#projects" class="brand" aria-label="TMS ホーム">
+            <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 12C5 7.5 8.2 5.5 12 5.5C15.8 5.5 19 7.5 21.5 12C19 16.5 15.8 18.5 12 18.5C8.2 18.5 5 16.5 2.5 12Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+              <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
+            </svg>
+            <span>TMS</span>
+          </a>
+          <nav class="app-nav" aria-label="アプリケーションナビゲーション">
+            <a href="#projects" class="nav-link" aria-current="page">プロジェクト</a>
+            <a href="#users" class="nav-link">ユーザー管理</a>
+          </nav>
+        </div>
+
+        <div class="header-right">
+          <details class="user-menu">
+            <summary aria-label="ユーザーメニュー">
+              <span class="avatar" aria-hidden="true">木</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </summary>
+            <div class="menu-popover" role="menu">
+              <div class="menu-header">
+                <span class="menu-name">木村 健太</span>
+                <span class="menu-role">QA リード / 管理者</span>
+              </div>
+              <a href="#profile" class="menu-item" role="menuitem">プロフィール</a>
+              <button type="button" class="menu-item" role="menuitem">ログアウト</button>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <section class="project-head" aria-labelledby="project-title-desktop">
+        <a href="#projects" class="back-link">← プロジェクト一覧</a>
+        <div class="project-top">
+          <div class="project-title-group">
+            <div class="project-title-row">
+              <h1 id="project-title-desktop" class="project-title">payment-service</h1>
+              <span class="project-code">PAY-8F3K</span>
+            </div>
+            <nav class="project-subnav" aria-label="プロジェクトナビゲーション">
+              <a href="#test-cases" class="subnav-link" aria-current="page">テストケース</a>
+              <a href="#api-tokens" class="subnav-link">API トークン</a>
+            </nav>
+          </div>
+          <button type="button" class="btn-primary">＋ 新規テストケース</button>
+        </div>
+      </section>
+
+      <section class="sync-summary" aria-label="要対応サマリーとエージェント同期状況">
+        <div class="sync-metrics">
+          <button type="button" class="sync-stat-btn is-review" aria-pressed="false">
+            <span class="dot dot-draft" aria-hidden="true"></span>
+            <span>要レビュー</span>
+            <strong>22</strong>
+            <span class="sync-stat-sub">うち自動取り込み 18</span>
+          </button>
+          <button type="button" class="sync-stat-btn is-drift" aria-pressed="false">
+            <span class="dot dot-drift" aria-hidden="true"></span>
+            <span>drift</span>
+            <strong>2</strong>
+          </button>
+          <button type="button" class="sync-stat-btn is-stale" aria-pressed="false">
+            <span class="dot dot-stale" aria-hidden="true"></span>
+            <span>stale</span>
+            <strong>2</strong>
+          </button>
+        </div>
+
+        <div class="sync-origins">
+          <span class="sync-origin-item">
+            <span class="dot dot-new" aria-hidden="true"></span>
+            <span>discovery-e2e: 12分前</span>
+          </span>
+          <span class="sync-origin-item">
+            <span class="dot dot-new" aria-hidden="true"></span>
+            <span>api-crawler: 1時間前</span>
+          </span>
+        </div>
+      </section>
+
+      <section class="filter-bar" aria-label="テストケースの絞り込み">
+        <div class="filter-row">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" class="search-input" placeholder="タイトル・ID・対象（例: POST /payments）で検索" aria-label="テストケースを検索">
+          </div>
+
+          <div class="select-wrap">
+            <select class="filter-select" aria-label="ステータスで絞り込み">
+              <option selected>ステータス: archived を除く</option>
+              <option>ステータス: すべて</option>
+              <option>draft</option>
+              <option>approved</option>
+            </select>
+            <svg class="select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+
+          <button type="button" class="toggle-pill" aria-pressed="false">
+            <span class="dot dot-drift" aria-hidden="true"></span>
+            <span>drift</span>
+          </button>
+          <button type="button" class="toggle-pill" aria-pressed="false">
+            <span class="dot dot-stale" aria-hidden="true"></span>
+            <span>stale</span>
+          </button>
+          <button type="button" class="toggle-pill" aria-pressed="false">自動取り込み</button>
+        </div>
+      </section>
+
+      <div class="bulk-bar">
+        <div class="bulk-left">
+          <span class="bulk-count">2 件選択中</span>
+          <div class="select-wrap">
+            <select class="filter-select" style="height:28px;" aria-label="一括操作">
+              <option>承認 (approved)</option>
+              <option>アーカイブ (archived)</option>
+            </select>
+            <svg class="select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+          <button type="button" class="btn-secondary" style="height:28px;">実行</button>
+        </div>
+        <button type="button" class="btn-text">選択解除</button>
+      </div>
+
+      <table class="tc-table">
+        <thead>
+          <tr>
+            <th class="col-select"><input type="checkbox" class="tc-checkbox" aria-label="すべて選択"></th>
+            <th class="col-title">タイトル</th>
+            <th class="col-status">ステータス</th>
+            <th class="col-category">カテゴリ</th>
+            <th class="col-owner">所有</th>
+            <th class="col-origin">作成元</th>
+            <th class="col-observed">最終観測</th>
+            <th class="col-flag">印</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="is-selected">
+            <td class="col-select"><input type="checkbox" class="tc-checkbox" checked aria-label="TC-042 を選択"></td>
+            <td>
+              <div class="title-block">
+                <a href="#TC-042" class="case-title">返金済みの決済に再度返金を要求すると 409 を返す</a>
+                <div class="title-meta">
+                  <span class="case-id">TC-042</span>
+                  <span class="meta-target">POST /payments/{id}/refunds</span>
+                  <span class="meta-reason">then・パラメータに差分 (ALREADY_REFUNDED → PAYMENT_ALREADY_REFUNDED)</span>
+                </div>
+              </div>
+            </td>
+            <td><span class="pill pill-mono pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>approved</span></td>
+            <td><span class="category-text">エラー処理</span></td>
+            <td><span class="pill pill-mono pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span></td>
+            <td><span class="origin-text">discovery-e2e</span></td>
+            <td class="col-observed">
+              <div class="observed-stack">
+                <span class="observed-time">18分前</span>
+                <span class="confidence-note">信頼度 98%</span>
+              </div>
+            </td>
+            <td class="col-flag"><a href="#diff-TC-042" class="tag-drift"><span class="dot dot-drift" aria-hidden="true"></span>drift</a></td>
+          </tr>
+          <tr>
+            <td class="col-select"><input type="checkbox" class="tc-checkbox" aria-label="TC-061 を選択"></td>
+            <td>
+              <div class="title-block">
+                <a href="#TC-061" class="case-title">3D セキュア認証が必要なカードは認証画面へリダイレクトされる</a>
+                <div class="title-meta">
+                  <span class="case-id">TC-061</span>
+                  <span class="meta-target">POST /payments</span>
+                </div>
+              </div>
+            </td>
+            <td><span class="pill pill-mono pill-draft"><span class="dot dot-draft" aria-hidden="true"></span>draft</span></td>
+            <td><span class="category-text">正常系</span></td>
+            <td><span class="pill pill-mono pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>machine</span></td>
+            <td><span class="origin-text">discovery-e2e</span></td>
+            <td class="col-observed">
+              <div class="observed-stack">
+                <span class="observed-time">12分前</span>
+                <span class="confidence-note">信頼度 96%</span>
+              </div>
+            </td>
+            <td class="col-flag"><span class="flag-none">—</span></td>
+          </tr>
+          <tr>
+            <td class="col-select"><input type="checkbox" class="tc-checkbox" aria-label="TC-049 を選択"></td>
+            <td>
+              <div class="title-block">
+                <a href="#TC-049" class="case-title">旧 V1 決済エンドポイントが非推奨警告ヘッダを返す</a>
+                <div class="title-meta">
+                  <span class="case-id">TC-049</span>
+                  <span class="meta-target">POST /v1/payments</span>
+                  <span class="meta-reason" style="color:var(--ink-secondary);">3回連続で未観測 (ルート定義削除の可能性)</span>
+                </div>
+              </div>
+            </td>
+            <td><span class="pill pill-mono pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>approved</span></td>
+            <td><span class="category-text">異常系</span></td>
+            <td><span class="pill pill-mono pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span></td>
+            <td><span class="origin-text">api-crawler</span></td>
+            <td class="col-observed">
+              <div class="observed-stack">
+                <span class="observed-time">14日前</span>
+                <span class="confidence-note">信頼度 40%</span>
+              </div>
+            </td>
+            <td class="col-flag"><span class="tag-stale"><span class="dot dot-stale" aria-hidden="true"></span>stale</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- =========================================================
+         3. MOBILE 390 + LOGIN CARD
+         ========================================================= -->
+    <div class="showcase-pair">
+      <!-- MOBILE 390 -->
+      <section class="screen-frame mobile-frame" aria-label="モバイル 390 テストケース一覧画面">
+        <div class="screen-bar">
+          <span class="screen-bar-title">テストケース一覧 | TMS</span>
+          <span>Mobile 390</span>
+        </div>
+
+        <header class="app-header">
+          <div class="header-left">
+            <a href="#projects" class="brand" aria-label="TMS ホーム">
+              <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12C5 7.5 8.2 5.5 12 5.5C15.8 5.5 19 7.5 21.5 12C19 16.5 15.8 18.5 12 18.5C8.2 18.5 5 16.5 2.5 12Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+                <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
+              </svg>
+              <span>TMS</span>
+            </a>
+          </div>
+          <div class="header-right">
+            <span class="avatar" title="木村 健太">木</span>
+          </div>
+        </header>
+
+        <section class="project-head">
+          <a href="#projects" class="back-link">← プロジェクト一覧</a>
+          <div class="project-top">
+            <div class="project-title-group">
+              <div class="project-title-row">
+                <h2 class="project-title">payment-service</h2>
+                <span class="project-code">PAY-8F3K</span>
+              </div>
+              <nav class="project-subnav" aria-label="プロジェクトナビゲーション">
+                <a href="#test-cases" class="subnav-link" aria-current="page">テストケース</a>
+                <a href="#api-tokens" class="subnav-link">API トークン</a>
+              </nav>
+            </div>
+          </div>
+        </section>
+
+        <section class="sync-summary">
+          <div class="sync-metrics">
+            <button type="button" class="sync-stat-btn is-review"><span class="dot dot-draft" aria-hidden="true"></span>要レビュー <strong>22</strong></button>
+            <button type="button" class="sync-stat-btn is-drift"><span class="dot dot-drift" aria-hidden="true"></span>drift <strong>2</strong></button>
+          </div>
+        </section>
+
+        <div class="mobile-cards">
+          <article class="mobile-card">
+            <div class="mobile-card-top">
+              <input type="checkbox" class="tc-checkbox" checked aria-label="TC-042 を選択">
+              <span class="mobile-card-title">返金済みの決済に再度返金を要求すると 409 を返す</span>
+            </div>
+            <div class="mobile-card-meta">
+              <span class="case-id">TC-042</span>
+              <span class="pill pill-mono pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>approved</span>
+              <span class="tag-drift"><span class="dot dot-drift" aria-hidden="true"></span>drift</span>
+            </div>
+          </article>
+
+          <article class="mobile-card">
+            <div class="mobile-card-top">
+              <input type="checkbox" class="tc-checkbox" aria-label="TC-061 を選択">
+              <span class="mobile-card-title">3D セキュア認証が必要なカードは認証画面へリダイレクトされる</span>
+            </div>
+            <div class="mobile-card-meta">
+              <span class="case-id">TC-061</span>
+              <span class="pill pill-mono pill-draft"><span class="dot dot-draft" aria-hidden="true"></span>draft</span>
+              <span class="pill pill-mono pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>machine</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- LOGIN CARD -->
+      <section class="screen-frame" aria-label="ログイン画面">
+        <div class="screen-bar">
+          <span class="screen-bar-title">ログイン | TMS</span>
+          <span>単独カード</span>
+        </div>
+
+        <header class="auth-header">
+          <a href="#login" class="brand" aria-label="TMS">
+            <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 12C5 7.5 8.2 5.5 12 5.5C15.8 5.5 19 7.5 21.5 12C19 16.5 15.8 18.5 12 18.5C8.2 18.5 5 16.5 2.5 12Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+              <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
+            </svg>
+            <span>TMS</span>
+          </a>
+        </header>
+
+        <main class="auth-main">
+          <p class="product-tagline">
+            <strong>Agentic QA のハブ</strong> — AI エージェントがリポジトリのテストやコードを観測し、テストケースの下書きを自動で同期します。
+          </p>
+
+          <section class="auth-card" aria-labelledby="auth-title">
+            <div class="auth-card-brand">
+              <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12C5 7.5 8.2 5.5 12 5.5C15.8 5.5 19 7.5 21.5 12C19 16.5 15.8 18.5 12 18.5C8.2 18.5 5 16.5 2.5 12Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+                <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
+              </svg>
+              <span style="font-size:14px;font-weight:500;letter-spacing:-0.28px;">TMS</span>
+            </div>
+
+            <h1 id="auth-title" class="auth-title">ログイン</h1>
+            <p class="auth-desc">登録済みのアカウントでサインインしてください。</p>
+
+            <form class="auth-form" onsubmit="return false;">
+              <div class="field-group">
+                <label for="email" class="field-label">メールアドレス</label>
+                <input type="email" id="email" class="field-input" value="kimura@example.jp" autocomplete="username">
+              </div>
+
+              <div class="field-group">
+                <label for="password" class="field-label">パスワード</label>
+                <input type="password" id="password" class="field-input" value="••••••••••••" autocomplete="current-password">
+              </div>
+
+              <button type="submit" class="btn-primary is-full">ログイン</button>
+            </form>
+          </section>
+
+          <footer class="auth-footer">
+            <span>TMS — テストケース管理</span>
+          </footer>
+        </main>
+      </section>
+    </div>
+  </div>
+</body>
+</html>
