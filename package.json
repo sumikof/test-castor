@@ -22,7 +22,7 @@
   "dependencies": {
     "@void/react": "1.13.1",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.23",
+    "hono": "5.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "void": "1.13.1",
