@@ -20,12 +20,12 @@
     "preview:local": "scripts/preview-local.sh"
   },
   "dependencies": {
-    "@void/react": "1.13.1",
+    "@void/react": "1.14.0",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.23",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "void": "1.13.1",
+    "void": "1.14.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -33,13 +33,13 @@
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "knip": "6.51.1",
-    "miniflare": "5.20261127.1-beta",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
+    "knip": "6.55.0",
+    "miniflare": "5.20261207.1",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
     "tsrs": "7.1.0-beta.tsrs8",
     "typescript": "7.0.2",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vitest": "5.1.2"
   }
 }
