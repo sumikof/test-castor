@@ -15,21 +15,38 @@ export default function NewToken({ project, tokens, state }: Props) {
       {state.kind === 'result' ? (
         // Closable only by its button (S-17: no Escape / backdrop close while the plaintext shows).
         <Dialog testId="token-result-dialog" title="トークンが発行されました" titleTestId="token-result-title">
-          <div className="alert alert-warn" role="alert" data-testid="token-result-warning">
-            この画面を閉じると平文は二度と表示できません
+          <div className="banner banner-warn" role="alert" data-testid="token-result-warning">
+            <span className="banner-body">
+              <span className="dot" aria-hidden="true" />
+              <span>この画面を閉じると平文は二度と表示できません</span>
+            </span>
           </div>
-          <div className="token-plaintext-row">
-            <code id="token-result-plaintext" data-testid="token-result-plaintext">
-              {state.plaintext}
-            </code>
-            <CopyButton text={state.plaintext} testId="token-result-copy" />
+          <div className="token-plaintext">
+            <span className="field-label" id="token-result-plaintext-label">
+              トークン
+            </span>
+            <div className="token-plaintext-row">
+              <pre className="code-block" aria-labelledby="token-result-plaintext-label">
+                <code id="token-result-plaintext" data-testid="token-result-plaintext">
+                  {state.plaintext}
+                </code>
+              </pre>
+              <CopyButton text={state.plaintext} testId="token-result-copy" />
+            </div>
+            <p className="hint">衛星サービスの設定に保存し、Authorization: Bearer ヘッダで送ってください。</p>
           </div>
-          <p>
-            名前: <span data-testid="token-result-name">{state.name}</span>
-          </p>
-          <p>
-            プロジェクト: <span data-testid="token-result-project">{project.name}</span>
-          </p>
+          <div className="props">
+            <dl>
+              <div className="prop-row">
+                <dt>名前</dt>
+                <dd data-testid="token-result-name">{state.name}</dd>
+              </div>
+              <div className="prop-row">
+                <dt>プロジェクト</dt>
+                <dd data-testid="token-result-project">{project.name}</dd>
+              </div>
+            </dl>
+          </div>
           <DialogActions>
             {/* A full document load (not client navigation), so the plaintext leaves the page data too. */}
             <a href={`${urls.tokens}?flash=token_issued`} className="btn btn-primary" data-testid="token-result-close">
@@ -45,17 +62,19 @@ export default function NewToken({ project, tokens, state }: Props) {
           closeHref={urls.tokens}
           closeTestId="token-issue-dialog-close"
         >
-          <ValidatedForm action="?issue" testId="token-issue-form">
+          <ValidatedForm action="?issue" testId="token-issue-form" className="form-stack">
             <TextField
               id="token-issue-name-input"
               errorId="token-issue-name-error"
               name="name"
               label="トークン名"
+              placeholder="例: discovery-ci"
               defaultValue={state.name}
               required
               maxLength={LIMITS.name}
               error={errors.name}
               rules={{ required: TOKEN_MSG.nameRequired }}
+              hint={{ testId: 'token-issue-name-hint', text: '用途が分かる名前を付けてください。一覧に表示されます。' }}
             />
             <DialogActions>
               <CancelLink href={urls.tokens} testId="token-issue-cancel" />

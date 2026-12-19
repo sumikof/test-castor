@@ -21,6 +21,7 @@ export const loader = defineHandler(async (c) => {
           countParam(c.req.query('updated')),
           countParam(c.req.query('skipped')),
           countParam(c.req.query('errors')),
+          countParam(c.req.query('excluded')),
         )
       : fixedFlash(key),
   );

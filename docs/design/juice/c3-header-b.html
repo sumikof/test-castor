@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>テストケース詳細ヘッダー（レビューモード）状態別デザイン — TMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+      --bg-code: #fafafa;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Sync & Health */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-dot: #2f9e6a;
+      --sync-border: #c5e8d4;
+
+      /* Status Pills */
+      --status-approved-bg: #f5f5f5;
+      --status-approved-ink: #525257;
+      --status-draft-bg: #f0f7ff;
+      --status-draft-ink: #1f5c94;
+      --status-archived-bg: #f7f6f5;
+      --status-archived-ink: #8f4f2d;
+
+      /* Ownership & Drift / Stale */
+      --agent-bg: #f7f6f5;
+      --agent-ink: #85582b;
+      --agent-dot: #b87a3c;
+      --human-bg: #f5f5f5;
+      --human-ink: #525257;
+      --human-dot: #8c8c91;
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+      --stale-bg: #f5f5f5;
+      --stale-ink: #525257;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      overflow-x: hidden;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sheet {
+      max-width: 1408px;
+      margin: 0 auto;
+      background: var(--bg-page);
+    }
+
+    /* App Header */
+    .app-header {
+      height: 56px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+      gap: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.32px;
+      flex-shrink: 0;
+    }
+
+    .brand-svg {
+      width: 22px;
+      height: 18px;
+      display: block;
+      color: var(--brand-mark);
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      position: relative;
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      letter-spacing: -0.13px;
+      padding: 4px 0;
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .nav-link[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1px;
+      background: var(--ink-primary);
+    }
+
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Spec Page Intro */
+    .spec-intro {
+      padding: 20px 10px 16px;
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+    }
+
+    .spec-title {
+      margin: 0;
+      font-size: 16px;
+      line-height: 22px;
+      font-weight: 500;
+      letter-spacing: -0.25px;
+      color: var(--ink-primary);
+    }
+
+    .spec-desc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-secondary);
+    }
+
+    /* State Showcase Stack */
+    .states-stack {
+      padding: 20px 10px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .state-block {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-lg);
+      background: var(--bg-page);
+      overflow: hidden;
+    }
+
+    .state-label-bar {
+      padding: 8px 14px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .state-name {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .state-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-xs);
+      padding: 1px 6px;
+    }
+
+    .state-primary-note {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    /* Review Navigation Bar (Breadcrumb + Queue Pager) */
+    .review-topbar {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 20px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-page);
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      min-width: 0;
+    }
+
+    .breadcrumb a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+    }
+
+    .breadcrumb a:hover {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .breadcrumb-sep {
+      color: var(--line-control);
+      user-select: none;
+    }
+
+    .breadcrumb-current {
+      color: var(--ink-primary);
+      font-weight: 500;
+      max-width: 340px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .review-pager {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .review-filter-note {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      white-space: nowrap;
+    }
+
+    .review-position {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .pager-buttons {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Case Detail Header */
+    .case-head {
+      padding: 18px 14px 18px;
+    }
+
+    .case-head-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px 28px;
+      flex-wrap: wrap;
+    }
+
+    .case-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 520px;
+    }
+
+    .case-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .case-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .case-h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    /* Labeled Attributes Row */
+    .attr-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+
+    .attr-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .attr-label {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    /* Redesigned Actions Panel:
+       1 Primary Action + Subordinate Secondary/State-Change Group */
+    .case-actions-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .actions-primary-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .actions-state-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 4px 6px;
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .state-group-label {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      padding: 0 4px 0 2px;
+      white-space: nowrap;
+    }
+
+    .status-form {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+    }
+
+    .group-divider {
+      width: 1px;
+      height: 16px;
+      background: var(--line-hairline);
+      margin: 0 2px;
+    }
+
+    /* Buttons & Native Select */
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 13px;
+      height: 32px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2b2b2e;
+    }
+
+    .btn-primary:active {
+      background: #000000;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      height: 32px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-secondary.is-compact {
+      height: 26px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+    }
+
+    .btn-warning-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--drift-bg);
+      color: var(--drift-ink);
+      border: 1px solid var(--drift-border);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      height: 32px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-warning-secondary:hover {
+      border-color: var(--drift-ink);
+      background: #fff1e0;
+    }
+
+    .btn-archive-subtle {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: var(--bg-page);
+      color: var(--ink-secondary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-sm);
+      padding: 3px 9px;
+      height: 26px;
+      font-family: inherit;
+      font-size: 11.5px;
+      line-height: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-archive-subtle:hover:not(:disabled) {
+      border-color: var(--line-hover);
+      color: var(--ink-primary);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-archive-subtle:disabled {
+      color: var(--ink-icon-muted);
+      border-color: var(--line-hairline);
+      background: var(--bg-header-rule);
+      cursor: not-allowed;
+    }
+
+    .native-select {
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 11.5px;
+      line-height: 15px;
+      padding: 3px 6px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-sm);
+      height: 26px;
+      cursor: pointer;
+    }
+
+    .native-select:hover {
+      border-color: var(--line-hover);
+    }
+
+    .readonly-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: var(--radius-md);
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-secondary);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    /* Dots, Pills & Tags */
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-new { background: var(--sync-dot); }
+    .dot-drift { background: var(--agent-dot); }
+    .dot-stale { background: var(--human-dot); }
+    .dot-approved { background: var(--human-dot); }
+    .dot-draft { background: #2467a5; }
+    .dot-archived { background: var(--agent-dot); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .pill-approved {
+      background: var(--status-approved-bg);
+      color: var(--status-approved-ink);
+    }
+
+    .pill-draft {
+      background: var(--status-draft-bg);
+      color: var(--status-draft-ink);
+    }
+
+    .pill-archived {
+      background: var(--status-archived-bg);
+      color: var(--status-archived-ink);
+    }
+
+    .pill-agent {
+      background: var(--agent-bg);
+      color: var(--agent-ink);
+    }
+
+    .pill-human {
+      background: var(--human-bg);
+      color: var(--human-ink);
+    }
+
+    .tag-drift {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      color: var(--drift-ink);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .tag-stale {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--stale-bg);
+      color: var(--stale-ink);
+      border: 1px solid var(--line-control);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      flex-shrink: 0;
+    }
+
+    .tag-confidence {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--sync-bg);
+      border: 1px solid var(--sync-border);
+      color: var(--sync-ink);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    /* Responsive: Mobile (<= 760px / 390px) */
+    @media (max-width: 760px) {
+      body {
+        padding: 10px;
+      }
+
+      .app-header {
+        padding: 0 4px;
+      }
+
+      .app-nav {
+        display: none;
+      }
+
+      .spec-intro,
+      .states-stack {
+        padding-left: 2px;
+        padding-right: 2px;
+      }
+
+      .review-topbar {
+        padding: 10px 12px;
+      }
+
+      .breadcrumb-current {
+        max-width: 210px;
+      }
+
+      .review-pager {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .case-head {
+        padding: 14px 12px 16px;
+      }
+
+      .case-actions-panel {
+        width: 100%;
+        align-items: stretch;
+      }
+
+      .actions-primary-row {
+        justify-content: flex-start;
+      }
+
+      .actions-primary-row .btn-primary {
+        flex: 1 1 auto;
+      }
+
+      .actions-state-group {
+        justify-content: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <!-- App Navigation -->
+    <header class="app-header">
+      <div class="header-left">
+        <a href="#projects" class="brand" aria-label="TMS ホーム">
+          <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="5 6 12 12 19 6"></polyline>
+            <polyline points="5 13 12 19 19 13"></polyline>
+          </svg>
+          <span>TMS</span>
+        </a>
+        <nav class="app-nav" aria-label="アプリケーションナビゲーション">
+          <a href="#projects" class="nav-link" aria-current="page">プロジェクト</a>
+          <a href="#users" class="nav-link">ユーザー管理</a>
+        </nav>
+      </div>
+      <div class="header-right">
+        <span class="avatar" aria-label="佐藤 美咲">佐</span>
+      </div>
+    </header>
+
+    <div class="spec-intro">
+      <h1 class="spec-title">テストケース詳細ヘッダー（レビューモード）— 状態別レイアウト</h1>
+      <p class="spec-desc">主操作を 1 つに絞り、ネイティブ select（+ 変更）と「アーカイブ」は状態変更グループとして常に表示しています。</p>
+    </div>
+
+    <main class="states-stack">
+
+      <!-- ============================================================
+           STATE 1: draft（自動取り込み、信頼度 0.82）
+           ============================================================ -->
+      <section class="state-block" aria-labelledby="state-1-label">
+        <div class="state-label-bar">
+          <span class="state-name" id="state-1-label">
+            <span class="state-num">1</span>
+            <span>draft（自動取り込み・信頼度 0.82）</span>
+          </span>
+          <span class="state-primary-note">主操作: 承認して次へ</span>
+        </div>
+
+        <div class="review-topbar">
+          <nav aria-label="パンくずリスト">
+            <ol class="breadcrumb">
+              <li><a href="#projects">プロジェクト</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#payment-service">payment-service</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#test-cases">テストケース</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li class="breadcrumb-current" aria-current="page">部分返金の合計が元決済額を超えると 422 を返す</li>
+            </ol>
+          </nav>
+
+          <div class="review-pager">
+            <span class="review-filter-note">絞り込み: draft</span>
+            <span class="review-position">残り 12 件</span>
+            <div class="pager-buttons">
+              <a href="#prev-1" class="btn-secondary is-compact">前へ</a>
+              <a href="#next-1" class="btn-secondary is-compact">次へ</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-head">
+          <div class="case-head-top">
+            <div class="case-title-group">
+              <div class="case-title-row">
+                <span class="case-code">TC-043</span>
+                <h2 class="case-h1">部分返金の合計が元決済額を超えると 422 を返す</h2>
+              </div>
+              <div class="attr-strip">
+                <span class="attr-item">
+                  <span class="attr-label">ステータス</span>
+                  <span class="pill pill-draft"><span class="dot dot-draft" aria-hidden="true"></span>下書き (draft)</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">作成元</span>
+                  <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">所有</span>
+                  <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>machine</span>
+                </span>
+                <span class="tag-confidence">信頼度 0.82</span>
+              </div>
+            </div>
+
+            <div class="case-actions-panel">
+              <div class="actions-primary-row">
+                <form method="post" action="#approve-next-1" style="margin:0;">
+                  <button type="submit" class="btn-primary">承認して次へ</button>
+                </form>
+                <form method="post" action="#approve-1" style="margin:0;">
+                  <button type="submit" class="btn-secondary">承認</button>
+                </form>
+                <a href="#edit-1" class="btn-secondary">編集</a>
+              </div>
+
+              <div class="actions-state-group" aria-label="状態変更">
+                <span class="state-group-label">状態</span>
+                <form method="post" action="#status-1" class="status-form">
+                  <select name="status" class="native-select" aria-label="ステータスを選択">
+                    <option value="draft" selected>下書き (draft)</option>
+                    <option value="approved">承認済 (approved)</option>
+                    <option value="archived">アーカイブ</option>
+                  </select>
+                  <button type="submit" class="btn-secondary is-compact">変更</button>
+                </form>
+                <span class="group-divider" aria-hidden="true"></span>
+                <form method="post" action="#archive-1" style="margin:0;">
+                  <button type="submit" class="btn-archive-subtle">アーカイブ</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           STATE 2: draft だが drift あり
+           ============================================================ -->
+      <section class="state-block" aria-labelledby="state-2-label">
+        <div class="state-label-bar">
+          <span class="state-name" id="state-2-label">
+            <span class="state-num">2</span>
+            <span>draft だが drift あり</span>
+          </span>
+          <span class="state-primary-note">主操作: 差分を確認（承認は警告付き）</span>
+        </div>
+
+        <div class="review-topbar">
+          <nav aria-label="パンくずリスト">
+            <ol class="breadcrumb">
+              <li><a href="#projects">プロジェクト</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#payment-service">payment-service</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#test-cases">テストケース</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li class="breadcrumb-current" aria-current="page">返金済みの決済に再度返金を要求すると 409 を返す</li>
+            </ol>
+          </nav>
+
+          <div class="review-pager">
+            <span class="review-filter-note">絞り込み: draft</span>
+            <span class="review-position">残り 12 件</span>
+            <div class="pager-buttons">
+              <a href="#prev-2" class="btn-secondary is-compact">前へ</a>
+              <a href="#next-2" class="btn-secondary is-compact">次へ</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-head">
+          <div class="case-head-top">
+            <div class="case-title-group">
+              <div class="case-title-row">
+                <span class="case-code">TC-042</span>
+                <h2 class="case-h1">返金済みの決済に再度返金を要求すると 409 を返す</h2>
+              </div>
+              <div class="attr-strip">
+                <span class="attr-item">
+                  <span class="attr-label">ステータス</span>
+                  <span class="pill pill-draft"><span class="dot dot-draft" aria-hidden="true"></span>下書き (draft)</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">作成元</span>
+                  <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">所有</span>
+                  <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>machine</span>
+                </span>
+                <span class="tag-drift"><span class="dot dot-drift" aria-hidden="true"></span>drift</span>
+              </div>
+            </div>
+
+            <div class="case-actions-panel">
+              <div class="actions-primary-row">
+                <a href="#diff-2" class="btn-primary">差分を確認</a>
+                <form method="post" action="#approve-warn-2" style="margin:0;">
+                  <button type="submit" class="btn-warning-secondary" title="drift が未解消です">承認（drift あり）</button>
+                </form>
+                <a href="#edit-2" class="btn-secondary">編集</a>
+              </div>
+
+              <div class="actions-state-group" aria-label="状態変更">
+                <span class="state-group-label">状態</span>
+                <form method="post" action="#status-2" class="status-form">
+                  <select name="status" class="native-select" aria-label="ステータスを選択">
+                    <option value="draft" selected>下書き (draft)</option>
+                    <option value="approved">承認済 (approved)</option>
+                    <option value="archived">アーカイブ</option>
+                  </select>
+                  <button type="submit" class="btn-secondary is-compact">変更</button>
+                </form>
+                <span class="group-divider" aria-hidden="true"></span>
+                <form method="post" action="#archive-2" style="margin:0;">
+                  <button type="submit" class="btn-archive-subtle">アーカイブ</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           STATE 3: approved + drift
+           ============================================================ -->
+      <section class="state-block" aria-labelledby="state-3-label">
+        <div class="state-label-bar">
+          <span class="state-name" id="state-3-label">
+            <span class="state-num">3</span>
+            <span>approved + drift</span>
+          </span>
+          <span class="state-primary-note">主操作: 差分を確認</span>
+        </div>
+
+        <div class="review-topbar">
+          <nav aria-label="パンくずリスト">
+            <ol class="breadcrumb">
+              <li><a href="#projects">プロジェクト</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#payment-service">payment-service</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#test-cases">テストケース</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li class="breadcrumb-current" aria-current="page">AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す</li>
+            </ol>
+          </nav>
+
+          <div class="review-pager">
+            <span class="review-filter-note">絞り込み: draft</span>
+            <span class="review-position">残り 12 件</span>
+            <div class="pager-buttons">
+              <a href="#prev-3" class="btn-secondary is-compact">前へ</a>
+              <a href="#next-3" class="btn-secondary is-compact">次へ</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-head">
+          <div class="case-head-top">
+            <div class="case-title-group">
+              <div class="case-title-row">
+                <span class="case-code">TC-029</span>
+                <h2 class="case-h1">AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す</h2>
+              </div>
+              <div class="attr-strip">
+                <span class="attr-item">
+                  <span class="attr-label">ステータス</span>
+                  <span class="pill pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>承認済 (approved)</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">作成元</span>
+                  <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">所有</span>
+                  <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span>
+                </span>
+                <span class="tag-drift"><span class="dot dot-drift" aria-hidden="true"></span>drift</span>
+              </div>
+            </div>
+
+            <div class="case-actions-panel">
+              <div class="actions-primary-row">
+                <a href="#diff-3" class="btn-primary">差分を確認</a>
+                <a href="#edit-3" class="btn-secondary">編集</a>
+              </div>
+
+              <div class="actions-state-group" aria-label="状態変更">
+                <span class="state-group-label">状態</span>
+                <form method="post" action="#status-3" class="status-form">
+                  <select name="status" class="native-select" aria-label="ステータスを選択">
+                    <option value="draft">下書き (draft)</option>
+                    <option value="approved" selected>承認済 (approved)</option>
+                    <option value="archived">アーカイブ</option>
+                  </select>
+                  <button type="submit" class="btn-secondary is-compact">変更</button>
+                </form>
+                <span class="group-divider" aria-hidden="true"></span>
+                <form method="post" action="#archive-3" style="margin:0;">
+                  <button type="submit" class="btn-archive-subtle">アーカイブ</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           STATE 4: approved + stale（観測されなくなった）
+           ============================================================ -->
+      <section class="state-block" aria-labelledby="state-4-label">
+        <div class="state-label-bar">
+          <span class="state-name" id="state-4-label">
+            <span class="state-num">4</span>
+            <span>approved + stale（観測されなくなった）</span>
+          </span>
+          <span class="state-primary-note">主操作: アーカイブ</span>
+        </div>
+
+        <div class="review-topbar">
+          <nav aria-label="パンくずリスト">
+            <ol class="breadcrumb">
+              <li><a href="#projects">プロジェクト</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#payment-service">payment-service</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#test-cases">テストケース</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li class="breadcrumb-current" aria-current="page">旧 V1 返金エンドポイントが非推奨警告ヘッダを返す</li>
+            </ol>
+          </nav>
+
+          <div class="review-pager">
+            <span class="review-filter-note">絞り込み: draft</span>
+            <span class="review-position">残り 12 件</span>
+            <div class="pager-buttons">
+              <a href="#prev-4" class="btn-secondary is-compact">前へ</a>
+              <a href="#next-4" class="btn-secondary is-compact">次へ</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-head">
+          <div class="case-head-top">
+            <div class="case-title-group">
+              <div class="case-title-row">
+                <span class="case-code">TC-049</span>
+                <h2 class="case-h1">旧 V1 返金エンドポイントが非推奨警告ヘッダを返す</h2>
+              </div>
+              <div class="attr-strip">
+                <span class="attr-item">
+                  <span class="attr-label">ステータス</span>
+                  <span class="pill pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>承認済 (approved)</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">作成元</span>
+                  <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">所有</span>
+                  <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span>
+                </span>
+                <span class="tag-stale"><span class="dot dot-stale" aria-hidden="true"></span>stale</span>
+              </div>
+            </div>
+
+            <div class="case-actions-panel">
+              <div class="actions-primary-row">
+                <form method="post" action="#archive-4" style="margin:0;">
+                  <button type="submit" class="btn-primary">アーカイブ</button>
+                </form>
+                <a href="#edit-4" class="btn-secondary">編集</a>
+              </div>
+
+              <div class="actions-state-group" aria-label="状態変更">
+                <span class="state-group-label">状態</span>
+                <form method="post" action="#status-4" class="status-form">
+                  <select name="status" class="native-select" aria-label="ステータスを選択">
+                    <option value="draft">下書き (draft)</option>
+                    <option value="approved" selected>承認済 (approved)</option>
+                    <option value="archived">アーカイブ</option>
+                  </select>
+                  <button type="submit" class="btn-secondary is-compact">変更</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           STATE 5: archived
+           ============================================================ -->
+      <section class="state-block" aria-labelledby="state-5-label">
+        <div class="state-label-bar">
+          <span class="state-name" id="state-5-label">
+            <span class="state-num">5</span>
+            <span>archived</span>
+          </span>
+          <span class="state-primary-note">主操作: 復帰</span>
+        </div>
+
+        <div class="review-topbar">
+          <nav aria-label="パンくずリスト">
+            <ol class="breadcrumb">
+              <li><a href="#projects">プロジェクト</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#payment-service">payment-service</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#test-cases">テストケース</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li class="breadcrumb-current" aria-current="page">旧カードブランド判定（JCB プレフィックス）のフォールバック</li>
+            </ol>
+          </nav>
+
+          <div class="review-pager">
+            <span class="review-filter-note">絞り込み: draft</span>
+            <span class="review-position">残り 12 件</span>
+            <div class="pager-buttons">
+              <a href="#prev-5" class="btn-secondary is-compact">前へ</a>
+              <a href="#next-5" class="btn-secondary is-compact">次へ</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-head">
+          <div class="case-head-top">
+            <div class="case-title-group">
+              <div class="case-title-row">
+                <span class="case-code">TC-011</span>
+                <h2 class="case-h1">旧カードブランド判定（JCB プレフィックス）のフォールバック</h2>
+              </div>
+              <div class="attr-strip">
+                <span class="attr-item">
+                  <span class="attr-label">ステータス</span>
+                  <span class="pill pill-archived"><span class="dot dot-archived" aria-hidden="true"></span>アーカイブ (archived)</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">作成元</span>
+                  <span class="pill pill-human"><span class="dot dot-approved" aria-hidden="true"></span>手動</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">所有</span>
+                  <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span>
+                </span>
+                <span class="tag-stale"><span class="dot dot-stale" aria-hidden="true"></span>stale</span>
+              </div>
+            </div>
+
+            <div class="case-actions-panel">
+              <div class="actions-primary-row">
+                <form method="post" action="#restore-5" style="margin:0;">
+                  <button type="submit" class="btn-primary">復帰</button>
+                </form>
+                <a href="#edit-5" class="btn-secondary">編集</a>
+              </div>
+
+              <div class="actions-state-group" aria-label="状態変更">
+                <span class="state-group-label">状態</span>
+                <form method="post" action="#status-5" class="status-form">
+                  <select name="status" class="native-select" aria-label="ステータスを選択">
+                    <option value="draft">下書き (draft)</option>
+                    <option value="approved">承認済 (approved)</option>
+                    <option value="archived" selected>アーカイブ</option>
+                  </select>
+                  <button type="submit" class="btn-secondary is-compact">変更</button>
+                </form>
+                <span class="group-divider" aria-hidden="true"></span>
+                <button type="button" class="btn-archive-subtle" disabled>アーカイブ済</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           STATE 6: viewer（閲覧のみ）
+           ============================================================ -->
+      <section class="state-block" aria-labelledby="state-6-label">
+        <div class="state-label-bar">
+          <span class="state-name" id="state-6-label">
+            <span class="state-num">6</span>
+            <span>viewer（閲覧のみ）</span>
+          </span>
+          <span class="state-primary-note">操作ボタンなし（閲覧専用バッジ）</span>
+        </div>
+
+        <div class="review-topbar">
+          <nav aria-label="パンくずリスト">
+            <ol class="breadcrumb">
+              <li><a href="#projects">プロジェクト</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#payment-service">payment-service</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li><a href="#test-cases">テストケース</a></li>
+              <li class="breadcrumb-sep" aria-hidden="true">/</li>
+              <li class="breadcrumb-current" aria-current="page">有効な決済に対する全額返金が 201 で完了する</li>
+            </ol>
+          </nav>
+
+          <div class="review-pager">
+            <span class="review-filter-note">絞り込み: draft</span>
+            <span class="review-position">残り 12 件</span>
+            <div class="pager-buttons">
+              <a href="#prev-6" class="btn-secondary is-compact">前へ</a>
+              <a href="#next-6" class="btn-secondary is-compact">次へ</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="case-head">
+          <div class="case-head-top">
+            <div class="case-title-group">
+              <div class="case-title-row">
+                <span class="case-code">TC-044</span>
+                <h2 class="case-h1">有効な決済に対する全額返金が 201 で完了する</h2>
+              </div>
+              <div class="attr-strip">
+                <span class="attr-item">
+                  <span class="attr-label">ステータス</span>
+                  <span class="pill pill-approved"><span class="dot dot-approved" aria-hidden="true"></span>承認済 (approved)</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">作成元</span>
+                  <span class="pill pill-human"><span class="dot dot-approved" aria-hidden="true"></span>手動</span>
+                </span>
+                <span class="attr-item">
+                  <span class="attr-label">所有</span>
+                  <span class="pill pill-human"><span class="dot dot-stale" aria-hidden="true"></span>human</span>
+                </span>
+              </div>
+            </div>
+
+            <div class="case-actions-panel">
+              <span class="readonly-badge" role="status">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <span>閲覧のみ</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>payment-service — テストケース | TMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-top: #ffffff;
+      --bg-paper: #f7f6f2;
+      --bg-card: #fafaf7;
+      --bg-surface: #fdfdfb;
+
+      /* Ink (WCAG 2.2 AA tuned on warm paper) */
+      --ink-primary: #171716;
+      --ink-brand: #0f0e0c;
+      --ink-nav: #595750;
+      --ink-muted: #66645d;
+      --ink-faint: #8a877e;
+
+      /* Rules & Borders */
+      --rule-top: #e5e3dc;
+      --rule-row: #e6e4df;
+      --rule-bar: #e4e2db;
+      --border-card: #ddd9d0;
+      --border-control: #dcd8ce;
+      --border-checkbox: #bdb8ad;
+
+      /* Controls */
+      --ctrl-bg: #efede7;
+      --ctrl-user: #efeeea;
+      --ctrl-apply: #f4f3ef;
+      --ctrl-hover: #eae7df;
+
+      /* Status */
+      --status-approved-ink: #18643e;
+      --status-approved-bg: #e6f4ec;
+      --status-draft-ink: #825610;
+      --status-draft-bg: #faf0dc;
+      --status-archived-ink: #57554f;
+      --status-archived-bg: #efede7;
+
+      /* Markers & Selection */
+      --marker-drift: #b45338;
+      --marker-drift-bg: #fdf1ed;
+      --marker-drift-border: #ecc8bc;
+      --marker-stale: #5f5d56;
+      --row-selected-bg: #faf3e2;
+      --row-selected-edge: #b98c45;
+
+      /* Hatching */
+      --hatch-line: #b8b5ab;
+
+      /* Type */
+      --font-sans: 'Arimo', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+
+      /* Layout */
+      --gutter: 40px;
+      --max-w: 1360px;
+      --radius-card: 10px;
+      --radius-ctrl: 6px;
+      --radius-check: 4px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Accessible Focus Ring */
+    :focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: calc(var(--max-w) + var(--gutter) * 2);
+      margin: 0 auto;
+      padding-left: var(--gutter);
+      padding-right: var(--gutter);
+    }
+
+    /* ================= TOP BAR ================= */
+    .topbar {
+      background: var(--bg-top);
+      border-bottom: 1px solid var(--rule-top);
+    }
+
+    .topbar-inner {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      flex-shrink: 0;
+    }
+
+    .brand-wordmark {
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 700;
+      letter-spacing: 0.52px;
+      text-transform: uppercase;
+    }
+
+    .nav-primary {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      margin-right: auto;
+      margin-left: 36px;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 44px;
+      text-decoration: none;
+      color: var(--ink-nav);
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      transition: color 120ms ease;
+      position: relative;
+    }
+
+    .nav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 700;
+    }
+
+    .nav-link[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -10px;
+      height: 2px;
+      background: var(--ink-primary);
+    }
+
+    .nav-divider {
+      width: 1px;
+      height: 16px;
+      background: var(--rule-top);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    /* User Menu */
+    .user-menu-wrap {
+      position: relative;
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 12px;
+      background: var(--ctrl-user);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-card);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 16px;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+
+    .user-chip:hover {
+      background: var(--ctrl-hover);
+    }
+
+    .user-avatar {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--ink-primary);
+      color: var(--bg-top);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .caret-icon {
+      width: 14px;
+      height: 14px;
+      color: var(--ink-nav);
+      transition: transform 160ms ease;
+    }
+
+    .user-chip[aria-expanded="true"] .caret-icon {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      min-width: 180px;
+      background: var(--bg-top);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-ctrl);
+      padding: 6px;
+      z-index: 50;
+      display: none;
+    }
+
+    .dropdown-menu.is-open {
+      display: block;
+    }
+
+    .dropdown-header {
+      padding: 6px 10px 8px;
+      border-bottom: 1px solid var(--rule-row);
+      margin-bottom: 4px;
+    }
+
+    .dropdown-role {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      text-align: left;
+      text-decoration: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+
+    .dropdown-item:hover {
+      background: var(--ctrl-hover);
+    }
+
+    /* Mobile Menu Button */
+    .menu-toggle {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-ctrl);
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+
+    .mobile-nav-panel {
+      display: none;
+      background: var(--bg-top);
+      border-bottom: 1px solid var(--rule-top);
+      padding: 12px 20px 16px;
+    }
+
+    .mobile-nav-panel.is-open {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* ================= FLASH / TOAST ================= */
+    .flash-region {
+      margin-top: 20px;
+    }
+
+    .flash-region:empty {
+      display: none;
+    }
+
+    .flash-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--status-approved-bg);
+      border: 1px solid #c2e2cf;
+      border-radius: var(--radius-ctrl);
+      color: var(--status-approved-ink);
+      font-size: 13px;
+      line-height: 18px;
+    }
+
+    .flash-content {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flash-dismiss {
+      background: transparent;
+      border: 0;
+      color: var(--status-approved-ink);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .flash-dismiss:hover {
+      background: rgba(24, 100, 62, 0.1);
+    }
+
+    /* ================= PROJECT HEADER ================= */
+    .project-header {
+      padding-top: 28px;
+      padding-bottom: 20px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .project-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .project-breadcrumb {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-muted);
+    }
+
+    .project-title {
+      margin: 0;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 16px;
+      background: var(--ink-primary);
+      color: var(--bg-top);
+      border: 1px solid var(--ink-primary);
+      border-radius: var(--radius-ctrl);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 16px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 120ms ease, transform 100ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2e2e2b;
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    /* ================= SYNC SUMMARY BAND ================= */
+    .sync-band {
+      padding-bottom: 24px;
+    }
+
+    .sync-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1.85fr;
+      gap: 16px;
+    }
+
+    .sync-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-card);
+      padding: 16px 20px;
+    }
+
+    .panel-label {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Attention Counters */
+    .attention-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .metric-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-ctrl);
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .metric-btn:hover {
+      background: var(--ctrl-hover);
+      border-color: var(--border-checkbox);
+    }
+
+    .metric-btn.is-active {
+      background: var(--row-selected-bg);
+      border-color: var(--row-selected-edge);
+    }
+
+    .metric-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-muted);
+    }
+
+    .metric-name--drift {
+      color: var(--marker-drift);
+      font-weight: 700;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      line-height: 24px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    /* Agent Origins List */
+    .agent-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .agent-item {
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-ctrl);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .agent-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .agent-square {
+      width: 8px;
+      height: 8px;
+      background: var(--ink-primary);
+      flex-shrink: 0;
+    }
+
+    .agent-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 16px;
+      color: var(--ink-muted);
+    }
+
+    /* ================= WORKSPACE LEDGER ================= */
+    .ledger-frame {
+      background: var(--bg-surface);
+      border-top: 1px solid var(--rule-bar);
+      border-bottom: 1px solid var(--rule-bar);
+    }
+
+    /* Filter Form */
+    .filter-form {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--rule-bar);
+      flex-wrap: wrap;
+    }
+
+    .filter-controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .filter-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-label {
+      font-size: 13px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+
+    .filter-select {
+      height: 36px;
+      min-width: 156px;
+      padding: 0 32px 0 12px;
+      background-color: var(--ctrl-bg);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23595750' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-ctrl);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 16px;
+      appearance: none;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+
+    .filter-select--mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      min-width: 196px;
+    }
+
+    .filter-select:hover {
+      background-color: var(--ctrl-hover);
+    }
+
+    .filter-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-control {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 16px;
+      background: var(--ctrl-bg);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-ctrl);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 16px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 120ms ease, transform 100ms ease;
+    }
+
+    .btn-control:hover:not(:disabled) {
+      background: var(--ctrl-hover);
+    }
+
+    .btn-control:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-control:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-control--apply {
+      background: var(--ctrl-apply);
+      font-weight: 700;
+    }
+
+    .btn-control--ghost {
+      background: var(--bg-surface);
+    }
+
+    /* Bulk Action Bar */
+    .bulk-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 0;
+      flex-wrap: wrap;
+    }
+
+    .bulk-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bulk-status {
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-muted);
+      transition: opacity 150ms ease;
+    }
+
+    .bulk-status.has-selection {
+      font-family: var(--font-mono);
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .bulk-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ================= HATCHING BANDS ================= */
+    .hatching-band {
+      height: 44px;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg-paper);
+    }
+
+    .hatching-pattern {
+      position: absolute;
+      inset: -24px 0;
+      background-image: repeating-linear-gradient(
+        135deg,
+        transparent,
+        transparent 7px,
+        var(--hatch-line) 7px,
+        var(--hatch-line) 8px
+      );
+      opacity: 0.35;
+      will-change: transform;
+    }
+
+    .hatching-band--top::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, var(--bg-paper) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .hatching-band--bottom::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, var(--bg-paper) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    /* ================= TEST CASE TABLE ================= */
+    .table-section {
+      background: var(--bg-surface);
+      border-top: 1px solid var(--rule-bar);
+      border-bottom: 1px solid var(--rule-bar);
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .case-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      min-width: 920px;
+    }
+
+    .case-table th {
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--rule-bar);
+      background: var(--bg-surface);
+    }
+
+    .case-table th.col-check,
+    .case-table td.col-check {
+      width: 48px;
+      padding: 0 8px 0 4px;
+      text-align: center;
+    }
+
+    .case-table th.col-target { width: 220px; }
+    .case-table th.col-category { width: 156px; }
+    .case-table th.col-status { width: 124px; }
+    .case-table th.col-updated { width: 108px; text-align: right; }
+
+    .case-row {
+      border-bottom: 1px solid var(--rule-row);
+      background: var(--bg-surface);
+      transition: background-color 120ms ease;
+      position: relative;
+    }
+
+    .case-row:last-child {
+      border-bottom: 0;
+    }
+
+    .case-row:hover {
+      background: var(--ctrl-hover);
+    }
+
+    .case-row.is-selected {
+      background: var(--row-selected-bg);
+    }
+
+    .case-row.is-selected td:first-child {
+      box-shadow: inset 3px 0 0 var(--row-selected-edge);
+    }
+
+    .case-table td {
+      padding: 12px 14px;
+      vertical-align: middle;
+      height: 56px;
+    }
+
+    /* Custom Checkbox inside 40px hit area */
+    .check-hit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      cursor: pointer;
+    }
+
+    .checkbox-input {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border: 1.5px solid var(--border-checkbox);
+      border-radius: var(--radius-check);
+      background: var(--bg-top);
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      transition: background-color 120ms ease, border-color 120ms ease;
+      margin: 0;
+    }
+
+    .checkbox-input::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      transform: scale(0);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2 6.5 4.8 9.2 10 3'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      transition: transform 100ms ease;
+    }
+
+    .checkbox-input:checked {
+      background: var(--ink-primary);
+      border-color: var(--ink-primary);
+    }
+
+    .checkbox-input:checked::before {
+      transform: scale(1);
+    }
+
+    .checkbox-input:indeterminate {
+      background: var(--ink-primary);
+      border-color: var(--ink-primary);
+    }
+
+    .checkbox-input:indeterminate::before {
+      transform: scale(1);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='2.5' y1='6' x2='9.5' y2='6'/%3E%3C/svg%3E");
+    }
+
+    /* Title & Markers */
+    .title-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .case-title-link {
+      font-size: 13.5px;
+      line-height: 19px;
+      color: var(--ink-primary);
+      text-decoration: none;
+      font-weight: 400;
+    }
+
+    .case-title-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .marker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: var(--radius-ctrl);
+      font-size: 11.5px;
+      line-height: 15px;
+      background: var(--ctrl-bg);
+      border: 1px solid var(--border-control);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .marker-badge--drift {
+      background: var(--marker-drift-bg);
+      border-color: var(--marker-drift-border);
+      color: var(--marker-drift);
+      font-weight: 700;
+    }
+
+    .marker-badge--stale {
+      color: var(--marker-stale);
+    }
+
+    .cell-target {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cell-category {
+      font-size: 12.5px;
+      line-height: 18px;
+      color: var(--ink-nav);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border-radius: var(--radius-ctrl);
+      font-size: 12px;
+      line-height: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .status-chip--approved {
+      background: var(--status-approved-bg);
+      color: var(--status-approved-ink);
+    }
+
+    .status-chip--draft {
+      background: var(--status-draft-bg);
+      color: var(--status-draft-ink);
+    }
+
+    .status-chip--archived {
+      background: var(--status-archived-bg);
+      color: var(--status-archived-ink);
+    }
+
+    .cell-updated {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-muted);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* ================= EMPTY STATES ================= */
+    .empty-state {
+      padding: 56px 24px;
+      text-align: center;
+      display: none;
+    }
+
+    .empty-state.is-visible {
+      display: block;
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .empty-desc {
+      margin: 0 0 18px;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-muted);
+    }
+
+    /* ================= PAGINATION ================= */
+    .table-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      gap: 16px;
+    }
+
+    .total-count {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 16px;
+      color: var(--ink-muted);
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ================= FOOTER ================= */
+    .app-footer {
+      margin-top: auto;
+      padding: 28px 0 36px;
+      background: var(--bg-paper);
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-muted);
+    }
+
+    .footer-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* ================= RESPONSIVE ================= */
+    @media (max-width: 1180px) {
+      .sync-grid {
+        grid-template-columns: 1fr;
+      }
+      .case-table th.col-target { width: 185px; }
+      .case-table th.col-category { width: 136px; }
+    }
+
+    @media (max-width: 960px) {
+      :root {
+        --gutter: 20px;
+      }
+      .nav-primary {
+        display: none;
+      }
+      .menu-toggle {
+        display: inline-flex;
+      }
+      .user-name {
+        display: none;
+      }
+      .user-chip {
+        padding: 0 8px;
+      }
+      .agent-list {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .attention-metrics {
+        grid-template-columns: 1fr;
+      }
+      .agent-list {
+        grid-template-columns: 1fr;
+      }
+      .filter-field {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .filter-select {
+        flex: 1;
+        min-width: 0;
+      }
+      .case-table {
+        min-width: 0;
+      }
+      .case-table th.col-target,
+      .case-table td.cell-target,
+      .case-table th.col-updated,
+      .case-table td.cell-updated {
+        display: none;
+      }
+      .hatching-band {
+        height: 28px;
+      }
+      .footer-inner {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= APP NAVIGATION ================= -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#projects" class="brand" aria-label="TMS ホーム">
+        <!-- 18px solid nested diamond brand mark -->
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <rect x="9" y="1" width="11.31" height="11.31" transform="rotate(45 9 1)" fill="#0f0e0c"/>
+          <rect x="9" y="6.2" width="3.96" height="3.96" transform="rotate(45 9 6.2)" fill="#ffffff"/>
+        </svg>
+        <span class="brand-wordmark">TMS</span>
+      </a>
+
+      <nav class="nav-primary" aria-label="メインナビゲーション">
+        <a href="#projects" class="nav-link">プロジェクト</a>
+        <a href="#users" class="nav-link">ユーザー管理</a>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a href="#cases" class="nav-link" aria-current="page">テストケース</a>
+        <a href="#tokens" class="nav-link">API トークン</a>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="user-menu-wrap">
+          <button type="button" class="user-chip" id="userMenuBtn" aria-expanded="false" aria-haspopup="menu" aria-controls="userDropdown">
+            <span class="user-avatar" aria-hidden="true">YT</span>
+            <span class="user-name">Yuki Tanaka</span>
+            <svg class="caret-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="dropdown-menu" id="userDropdown" role="menu">
+            <div class="dropdown-header">
+              <div style="font-weight:700;font-size:13px;">Yuki Tanaka</div>
+              <div class="dropdown-role">admin / editor</div>
+            </div>
+            <a href="#profile" class="dropdown-item" role="menuitem">プロフィール</a>
+            <button type="button" class="dropdown-item" role="menuitem" id="logoutBtn">ログアウト</button>
+          </div>
+        </div>
+
+        <button type="button" class="menu-toggle" id="mobileMenuBtn" aria-expanded="false" aria-controls="mobileNav" aria-label="メニューを開く">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="mobile-nav-panel" id="mobileNav" aria-label="モバイルナビゲーション">
+      <a href="#projects" class="nav-link">プロジェクト</a>
+      <a href="#users" class="nav-link">ユーザー管理</a>
+      <a href="#cases" class="nav-link" aria-current="page">テストケース</a>
+      <a href="#tokens" class="nav-link">API トークン</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ================= FLASH / TOAST AREA ================= -->
+    <div class="container flash-region" id="flashRegion" role="status" aria-live="polite"></div>
+
+    <!-- ================= PROJECT HEADER ================= -->
+    <section class="container project-header" aria-labelledby="projectTitle">
+      <div class="project-meta">
+        <div class="project-breadcrumb">プロジェクト / テストケース</div>
+        <h1 class="project-title" id="projectTitle">payment-service</h1>
+      </div>
+      <button type="button" class="btn-primary" id="newCaseBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        <span>新規テストケース</span>
+      </button>
+    </section>
+
+    <!-- ================= AGENT SYNC SUMMARY ================= -->
+    <section class="container sync-band" aria-label="エージェント同期サマリー">
+      <div class="sync-grid">
+        <!-- Attention counts -->
+        <div class="sync-panel">
+          <div class="panel-label">
+            <span>要レビュー</span>
+            <span style="font-family:var(--font-mono);font-size:11.5px;">クリックで絞り込み</span>
+          </div>
+          <div class="attention-metrics">
+            <button type="button" class="metric-btn" data-quick-filter="draft" aria-pressed="false">
+              <span class="metric-name">新規（下書き）</span>
+              <span class="metric-value" id="countNew">5</span>
+            </button>
+            <button type="button" class="metric-btn" data-quick-filter="drift" aria-pressed="false">
+              <span class="metric-name metric-name--drift">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                drift
+              </span>
+              <span class="metric-value" id="countDrift">2</span>
+            </button>
+            <button type="button" class="metric-btn" data-quick-filter="stale" aria-pressed="false">
+              <span class="metric-name">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                stale
+              </span>
+              <span class="metric-value" id="countStale">1</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Last sync per agent origin -->
+        <div class="sync-panel">
+          <div class="panel-label">
+            <span>エージェント最終同期</span>
+          </div>
+          <div class="agent-list">
+            <div class="agent-item">
+              <div class="agent-name-row">
+                <span class="agent-square" aria-hidden="true"></span>
+                <span>Discovery agent</span>
+              </div>
+              <div class="agent-meta">
+                <span>最終同期</span>
+                <time datetime="2025-05-12T10:42">10:42</time>
+              </div>
+            </div>
+            <div class="agent-item">
+              <div class="agent-name-row">
+                <span class="agent-square" aria-hidden="true"></span>
+                <span>API agent</span>
+              </div>
+              <div class="agent-meta">
+                <span>最終同期</span>
+                <time datetime="2025-05-12T10:41">10:41</time>
+              </div>
+            </div>
+            <div class="agent-item">
+              <div class="agent-name-row">
+                <span class="agent-square" aria-hidden="true"></span>
+                <span>Regression agent</span>
+              </div>
+              <div class="agent-meta">
+                <span>最終同期</span>
+                <time datetime="2025-05-12T09:55">09:55</time>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= FILTERS & BULK BAR ================= -->
+    <section class="ledger-frame" aria-label="絞り込みと一括操作">
+      <div class="container">
+        <!-- Plain HTML form (works without JS) -->
+        <form class="filter-form" id="filterForm" method="get" action="">
+          <div class="filter-controls">
+            <div class="filter-field">
+              <label class="filter-label" for="filterStatus">ステータス</label>
+              <select class="filter-select" id="filterStatus" name="status">
+                <option value="">すべて</option>
+                <option value="draft">下書き</option>
+                <option value="approved">承認済み</option>
+                <option value="archived">アーカイブ</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label class="filter-label" for="filterCategory">カテゴリ</label>
+              <select class="filter-select" id="filterCategory" name="category">
+                <option value="">すべて</option>
+                <option value="normal">normal</option>
+                <option value="abnormal">abnormal</option>
+                <option value="boundary">boundary</option>
+                <option value="error_handling">error_handling</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label class="filter-label" for="filterTarget">対象</label>
+              <select class="filter-select filter-select--mono" id="filterTarget" name="target">
+                <option value="">すべて</option>
+                <option value="POST /payments">POST /payments</option>
+                <option value="POST /payments/3ds">POST /payments/3ds</option>
+                <option value="POST /refunds">POST /refunds</option>
+                <option value="GET /payments">GET /payments</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-actions">
+            <button type="submit" class="btn-control btn-control--apply">適用</button>
+            <a href="?" class="btn-control btn-control--ghost" id="clearFilterBtn">クリア</a>
+          </div>
+        </form>
+
+        <!-- Bulk Action Bar -->
+        <div class="bulk-bar" aria-label="選択行の一括操作">
+          <div class="bulk-left">
+            <label class="check-hit" aria-label="表示中のテストケースをすべて選択">
+              <input type="checkbox" class="checkbox-input" id="masterCheckbox">
+            </label>
+            <span class="bulk-status" id="bulkStatus">テストケースを選択</span>
+          </div>
+
+          <div class="bulk-actions">
+            <button type="button" class="btn-control" id="bulkApproveBtn" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>承認</span>
+            </button>
+            <button type="button" class="btn-control" id="bulkArchiveBtn" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="4" rx="1"/>
+                <path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/>
+                <line x1="10" y1="13" x2="14" y2="13"/>
+              </svg>
+              <span>アーカイブ</span>
+            </button>
+            <button type="button" class="btn-control" id="bulkRestoreBtn" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="1 4 1 10 7 10"/>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+              </svg>
+              <span>復帰</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Upper Hatching -->
+    <div class="hatching-band hatching-band--top" aria-hidden="true">
+      <div class="hatching-pattern" data-parallax="hatch"></div>
+    </div>
+
+    <!-- ================= TEST CASE TABLE ================= -->
+    <section class="table-section" aria-label="テストケース一覧">
+      <div class="container">
+        <div class="table-scroll">
+          <table class="case-table" id="caseTable">
+            <thead>
+              <tr>
+                <th class="col-check"><span class="sr-only">選択</span></th>
+                <th class="col-title">タイトル</th>
+                <th class="col-target">対象</th>
+                <th class="col-category">カテゴリ</th>
+                <th class="col-status">ステータス</th>
+                <th class="col-updated">更新日</th>
+              </tr>
+            </thead>
+            <tbody id="caseTableBody">
+              <!-- Initial server-rendered rows (works without JS) -->
+              <tr class="case-row" data-id="tc-01" data-status="approved" data-category="normal" data-target="POST /payments" data-owner="agent" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="正常に決済が実行される を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-01" class="case-title-link">正常に決済が実行される</a>
+                  </div>
+                </td>
+                <td class="cell-target">POST /payments</td>
+                <td class="cell-category">normal</td>
+                <td><span class="status-chip status-chip--approved">承認済み</span></td>
+                <td class="cell-updated">10:42</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-02" data-status="approved" data-category="error_handling" data-target="POST /payments" data-owner="agent" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="不正なカード番号で決済が失敗する を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-02" class="case-title-link">不正なカード番号で決済が失敗する</a>
+                  </div>
+                </td>
+                <td class="cell-target">POST /payments</td>
+                <td class="cell-category">error_handling</td>
+                <td><span class="status-chip status-chip--approved">承認済み</span></td>
+                <td class="cell-updated">10:42</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-03" data-status="draft" data-category="boundary" data-target="POST /payments" data-owner="agent" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="決済 Amount <= 0 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-03" class="case-title-link">決済 Amount &lt;= 0</a>
+                  </div>
+                </td>
+                <td class="cell-target">POST /payments</td>
+                <td class="cell-category">boundary</td>
+                <td><span class="status-chip status-chip--draft">下書き</span></td>
+                <td class="cell-updated">10:41</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-04" data-status="draft" data-category="error_handling" data-target="POST /payments" data-owner="agent" data-marker="drift">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="利用可能額を超えた決済 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-04" class="case-title-link">利用可能額を超えた決済</a>
+                    <span class="marker-badge marker-badge--drift">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <line x1="12" y1="8" x2="12" y2="12"/>
+                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                      </svg>
+                      drift
+                    </span>
+                  </div>
+                </td>
+                <td class="cell-target">POST /payments</td>
+                <td class="cell-category">error_handling</td>
+                <td><span class="status-chip status-chip--draft">下書き</span></td>
+                <td class="cell-updated">10:41</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-05" data-status="approved" data-category="normal" data-target="POST /payments/3ds" data-owner="agent" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="3DS認証を必要とする高額決済 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-05" class="case-title-link">3DS認証を必要とする高額決済</a>
+                  </div>
+                </td>
+                <td class="cell-target">POST /payments/3ds</td>
+                <td class="cell-category">normal</td>
+                <td><span class="status-chip status-chip--approved">承認済み</span></td>
+                <td class="cell-updated">10:38</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-06" data-status="draft" data-category="error_handling" data-target="POST /payments/3ds" data-owner="agent" data-marker="drift">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="3DS認証に失敗した際の処理 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-06" class="case-title-link">3DS認証に失敗した際の処理</a>
+                    <span class="marker-badge marker-badge--drift">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <line x1="12" y1="8" x2="12" y2="12"/>
+                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                      </svg>
+                      drift
+                    </span>
+                  </div>
+                </td>
+                <td class="cell-target">POST /payments/3ds</td>
+                <td class="cell-category">error_handling</td>
+                <td><span class="status-chip status-chip--draft">下書き</span></td>
+                <td class="cell-updated">10:38</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-07" data-status="draft" data-category="error_handling" data-target="POST /payments/3ds" data-owner="manual" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="3DS認証のタイムアウト を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-07" class="case-title-link">3DS認証のタイムアウト</a>
+                    <span class="marker-badge">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4"/>
+                        <path d="M5 20a7 7 0 0 1 14 0"/>
+                      </svg>
+                      manual
+                    </span>
+                  </div>
+                </td>
+                <td class="cell-target">POST /payments/3ds</td>
+                <td class="cell-category">error_handling</td>
+                <td><span class="status-chip status-chip--draft">下書き</span></td>
+                <td class="cell-updated">10:38</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-08" data-status="approved" data-category="normal" data-target="POST /refunds" data-owner="agent" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="決済の返金処理 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-08" class="case-title-link">決済の返金処理</a>
+                  </div>
+                </td>
+                <td class="cell-target">POST /refunds</td>
+                <td class="cell-category">normal</td>
+                <td><span class="status-chip status-chip--approved">承認済み</span></td>
+                <td class="cell-updated">10:38</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-09" data-status="approved" data-category="boundary" data-target="POST /refunds" data-owner="agent" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="全額返金と一部返金 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-09" class="case-title-link">全額返金と一部返金</a>
+                  </div>
+                </td>
+                <td class="cell-target">POST /refunds</td>
+                <td class="cell-category">boundary</td>
+                <td><span class="status-chip status-chip--approved">承認済み</span></td>
+                <td class="cell-updated">10:38</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-10" data-status="draft" data-category="error_handling" data-target="POST /refunds" data-owner="agent" data-marker="stale">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="存在しない決済IDの返金 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-10" class="case-title-link">存在しない決済IDの返金</a>
+                    <span class="marker-badge marker-badge--stale">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                      stale
+                    </span>
+                  </div>
+                </td>
+                <td class="cell-target">POST /refunds</td>
+                <td class="cell-category">error_handling</td>
+                <td><span class="status-chip status-chip--draft">下書き</span></td>
+                <td class="cell-updated">10:38</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-11" data-status="approved" data-category="normal" data-target="POST /payments" data-owner="agent" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="二重決済の防止 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-11" class="case-title-link">二重決済の防止</a>
+                  </div>
+                </td>
+                <td class="cell-target">POST /payments</td>
+                <td class="cell-category">normal</td>
+                <td><span class="status-chip status-chip--approved">承認済み</span></td>
+                <td class="cell-updated">10:42</td>
+              </tr>
+
+              <tr class="case-row" data-id="tc-12" data-status="archived" data-category="normal" data-target="GET /payments" data-owner="agent" data-marker="">
+                <td class="col-check">
+                  <label class="check-hit"><input type="checkbox" class="checkbox-input row-checkbox" aria-label="決済履歴の検索 を選択"></label>
+                </td>
+                <td>
+                  <div class="title-cell">
+                    <a href="#tc-12" class="case-title-link">決済履歴の検索</a>
+                  </div>
+                </td>
+                <td class="cell-target">GET /payments</td>
+                <td class="cell-category">normal</td>
+                <td><span class="status-chip status-chip--archived">アーカイブ</span></td>
+                <td class="cell-updated">09:55</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State: Filters match nothing -->
+        <div class="empty-state" id="emptyFiltered">
+          <p class="empty-title">条件に一致するテストケースがありません</p>
+          <p class="empty-desc">フィルター条件を変更するか、クリアして一覧を表示してください。</p>
+          <button type="button" class="btn-control" id="emptyClearBtn">フィルターをクリア</button>
+        </div>
+
+        <!-- Empty State: Project has no test cases -->
+        <div class="empty-state" id="emptyProject">
+          <p class="empty-title">テストケースがまだ登録されていません</p>
+          <p class="empty-desc">エージェントから同期するか、新規テストケースを作成してください。</p>
+          <button type="button" class="btn-primary" id="emptyCreateBtn">新規テストケースを作成</button>
+        </div>
+
+        <!-- Pagination -->
+        <div class="table-footer" id="tableFooter">
+          <div class="total-count" id="totalCount">350件中 1–12件を表示</div>
+          <nav class="pagination" aria-label="ページネーション">
+            <a href="?page=2" class="btn-control" id="nextPageBtn">
+              <span>次へ</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 6 15 12 9 18"/>
+              </svg>
+            </a>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lower Hatching -->
+    <div class="hatching-band hatching-band--bottom" aria-hidden="true">
+      <div class="hatching-pattern" data-parallax="hatch"></div>
+    </div>
+  </main>
+
+  <!-- ================= QUIET APP FOOTER ================= -->
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <rect x="9" y="1" width="11.31" height="11.31" transform="rotate(45 9 1)" fill="#171716"/>
+          <rect x="9" y="6.2" width="3.96" height="3.96" transform="rotate(45 9 6.2)" fill="#f7f6f2"/>
+        </svg>
+        <span>TMS — Agentic QA Test Management</span>
+      </div>
+      <div style="font-family:var(--font-mono);">payment-service</div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const userMenuBtn = document.getElementById('userMenuBtn');
+      const userDropdown = document.getElementById('userDropdown');
+      const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+      const mobileNav = document.getElementById('mobileNav');
+      const flashRegion = document.getElementById('flashRegion');
+
+      const filterForm = document.getElementById('filterForm');
+      const filterStatus = document.getElementById('filterStatus');
+      const filterCategory = document.getElementById('filterCategory');
+      const filterTarget = document.getElementById('filterTarget');
+      const clearFilterBtn = document.getElementById('clearFilterBtn');
+      const emptyClearBtn = document.getElementById('emptyClearBtn');
+
+      const masterCheckbox = document.getElementById('masterCheckbox');
+      const bulkStatus = document.getElementById('bulkStatus');
+      const bulkApproveBtn = document.getElementById('bulkApproveBtn');
+      const bulkArchiveBtn = document.getElementById('bulkArchiveBtn');
+      const bulkRestoreBtn = document.getElementById('bulkRestoreBtn');
+
+      const tableBody = document.getElementById('caseTableBody');
+      const emptyFiltered = document.getElementById('emptyFiltered');
+      const emptyProject = document.getElementById('emptyProject');
+      const tableFooter = document.getElementById('tableFooter');
+      const totalCount = document.getElementById('totalCount');
+
+      const countNewEl = document.getElementById('countNew');
+      const countDriftEl = document.getElementById('countDrift');
+      const countStaleEl = document.getElementById('countStale');
+      const quickFilterBtns = document.querySelectorAll('[data-quick-filter]');
+
+      let activeQuickMarker = '';
+
+      // User dropdown toggle
+      userMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = userDropdown.classList.toggle('is-open');
+        userMenuBtn.setAttribute('aria-expanded', String(open));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!userDropdown.contains(e.target) && e.target !== userMenuBtn) {
+          userDropdown.classList.remove('is-open');
+          userMenuBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      // Mobile nav toggle
+      mobileMenuBtn.addEventListener('click', () => {
+        const open = mobileNav.classList.toggle('is-open');
+        mobileMenuBtn.setAttribute('aria-expanded', String(open));
+      });
+
+      // Flash message helper
+      function showFlash(message) {
+        flashRegion.innerHTML = `
+          <div class="flash-banner">
+            <div class="flash-content">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>${message}</span>
+            </div>
+            <button type="button" class="flash-dismiss" aria-label="閉じる">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+        `;
+        flashRegion.querySelector('.flash-dismiss').addEventListener('click', () => {
+          flashRegion.innerHTML = '';
+        });
+      }
+
+      function getAllRows() {
+        return Array.from(tableBody.querySelectorAll('.case-row'));
+      }
+
+      function getVisibleRows() {
+        return getAllRows().filter((row) => row.style.display !== 'none');
+      }
+
+      function updateSummaryCounts() {
+        const rows = getAllRows();
+        countNewEl.textContent = rows.filter((r) => r.dataset.status === 'draft').length;
+        countDriftEl.textContent = rows.filter((r) => r.dataset.marker === 'drift').length;
+        countStaleEl.textContent = rows.filter((r) => r.dataset.marker === 'stale').length;
+      }
+
+      function updateSelectionUI() {
+        const visibleRows = getVisibleRows();
+        const checkedRows = visibleRows.filter((r) => r.querySelector('.row-checkbox').checked);
+        const count = checkedRows.length;
+
+        visibleRows.forEach((r) => {
+          const checked = r.querySelector('.row-checkbox').checked;
+          r.classList.toggle('is-selected', checked);
+        });
+
+        if (count === 0) {
+          bulkStatus.textContent = 'テストケースを選択';
+          bulkStatus.classList.remove('has-selection');
+          masterCheckbox.checked = false;
+          masterCheckbox.indeterminate = false;
+        } else {
+          bulkStatus.textContent = `${count}件選択`;
+          bulkStatus.classList.add('has-selection');
+          masterCheckbox.checked = count === visibleRows.length && visibleRows.length > 0;
+          masterCheckbox.indeterminate = count > 0 && count < visibleRows.length;
+        }
+
+        const disabled = count === 0;
+        bulkApproveBtn.disabled = disabled;
+        bulkArchiveBtn.disabled = disabled;
+        bulkRestoreBtn.disabled = disabled;
+      }
+
+      function applyFilters() {
+        const status = filterStatus.value;
+        const category = filterCategory.value;
+        const target = filterTarget.value;
+        const rows = getAllRows();
+
+        let visibleCount = 0;
+        rows.forEach((row) => {
+          const matchStatus = !status || row.dataset.status === status;
+          const matchCategory = !category || row.dataset.category === category;
+          const matchTarget = !target || row.dataset.target === target;
+          const matchMarker = !activeQuickMarker || row.dataset.marker === activeQuickMarker;
+
+          const show = matchStatus && matchCategory && matchTarget && matchMarker;
+          row.style.display = show ? '' : 'none';
+          if (!show) {
+            row.querySelector('.row-checkbox').checked = false;
+          } else {
+            visibleCount++;
+          }
+        });
+
+        emptyProject.classList.toggle('is-visible', rows.length === 0);
+        emptyFiltered.classList.toggle('is-visible', rows.length > 0 && visibleCount === 0);
+        tableFooter.style.display = visibleCount === 0 ? 'none' : 'flex';
+
+        if (!status && !category && !target && !activeQuickMarker) {
+          totalCount.textContent = `350件中 1–${visibleCount}件を表示`;
+        } else {
+          totalCount.textContent = `絞り込み結果: ${visibleCount}件`;
+        }
+
+        updateSelectionUI();
+      }
+
+      // Filter form submit (progressive enhancement)
+      filterForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        applyFilters();
+      });
+
+      function clearAllFilters(e) {
+        if (e) e.preventDefault();
+        filterStatus.value = '';
+        filterCategory.value = '';
+        filterTarget.value = '';
+        activeQuickMarker = '';
+        quickFilterBtns.forEach((b) => {
+          b.classList.remove('is-active');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        applyFilters();
+      }
+
+      clearFilterBtn.addEventListener('click', clearAllFilters);
+      emptyClearBtn.addEventListener('click', clearAllFilters);
+
+      // Quick filter buttons in Sync Summary
+      quickFilterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.quickFilter;
+          const wasActive = btn.classList.contains('is-active');
+
+          quickFilterBtns.forEach((b) => {
+            b.classList.remove('is-active');
+            b.setAttribute('aria-pressed', 'false');
+          });
+          filterStatus.value = '';
+          activeQuickMarker = '';
+
+          if (!wasActive) {
+            btn.classList.add('is-active');
+            btn.setAttribute('aria-pressed', 'true');
+            if (type === 'draft') {
+              filterStatus.value = 'draft';
+            } else {
+              activeQuickMarker = type;
+            }
+          }
+          applyFilters();
+        });
+      });
+
+      // Master checkbox
+      masterCheckbox.addEventListener('change', () => {
+        const checked = masterCheckbox.checked;
+        getVisibleRows().forEach((row) => {
+          row.querySelector('.row-checkbox').checked = checked;
+        });
+        updateSelectionUI();
+      });
+
+      // Row checkboxes
+      tableBody.addEventListener('change', (e) => {
+        if (e.target.classList.contains('row-checkbox')) {
+          updateSelectionUI();
+        }
+      });
+
+      // Bulk actions
+      function runBulkStatusChange(newStatus, labelText, chipClass, actionVerb) {
+        const selected = getVisibleRows().filter((r) => r.querySelector('.row-checkbox').checked);
+        if (selected.length === 0) return;
+
+        selected.forEach((row) => {
+          row.dataset.status = newStatus;
+          const chip = row.querySelector('.status-chip');
+          chip.className = `status-chip ${chipClass}`;
+          chip.textContent = labelText;
+          row.querySelector('.row-checkbox').checked = false;
+        });
+
+        updateSummaryCounts();
+        applyFilters();
+        showFlash(`${selected.length}件のテストケースを${actionVerb}しました。`);
+      }
+
+      bulkApproveBtn.addEventListener('click', () => {
+        runBulkStatusChange('approved', '承認済み', 'status-chip--approved', '承認');
+      });
+
+      bulkArchiveBtn.addEventListener('click', () => {
+        runBulkStatusChange('archived', 'アーカイブ', 'status-chip--archived', 'アーカイブ');
+      });
+
+      bulkRestoreBtn.addEventListener('click', () => {
+        runBulkStatusChange('draft', '下書き', 'status-chip--draft', '下書きに復帰');
+      });
+
+      // New test case demo action
+      document.getElementById('newCaseBtn').addEventListener('click', () => {
+        showFlash('新規テストケース作成画面を開きます。');
+      });
+
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        userDropdown.classList.remove('is-open');
+        userMenuBtn.setAttribute('aria-expanded', 'false');
+        showFlash('ログアウトしました。');
+      });
+
+      // Subtle hatching parallax on scroll
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduceMotion) {
+        const hatches = document.querySelectorAll('[data-parallax="hatch"]');
+        window.addEventListener('scroll', () => {
+          const offset = Math.min(24, window.scrollY * 0.15);
+          hatches.forEach((el) => {
+            el.style.transform = `translate3d(${offset}px, 0, 0)`;
+          });
+        }, { passive: true });
+      }
+
+      updateSummaryCounts();
+      updateSelectionUI();
+    })();
+  </script>
+</body>
+</html>

@@ -228,7 +228,7 @@ Void 1.13.1 / @void/react 1.13.1 で `vite dev` と `vite build && vite preview`
 export const actions = {
   create: defineHandler(async (c) => {
     // …検証・作成…
-    return c.redirect('/projects?flash=project_created', 303);
+    return c.redirect(`/projects?flash=project_created#project-${project.id}`, 303);
   }),
 };
 ```

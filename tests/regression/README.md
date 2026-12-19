@@ -134,7 +134,7 @@ The first version of the suite asserted the actual pre-migration behavior where 
 - Cross-organization isolation: setup is one-shot and there is no API to create a second
   organization, so only cross-project isolation is tested.
 - Expiry timing (sync session 10 min, session TTL), Idempotency-Key memoization, setup-API field
-  validation beyond the UI form, `user-disable-button` (rendered disabled, unimplemented).
+  validation beyond the UI form, `user-disable-button` (unimplemented; no longer rendered since the 2026-12 redesign).
 
 ## Why API test files run sequentially
 

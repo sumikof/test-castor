@@ -42,7 +42,7 @@
 
 | 要素名 | 種別 | data-testid | 説明 |
 |---|---|---|---|
-| セクションタイトル | テキスト（h1） | `profile-title` | 「プロフィール」固定 |
+| セクションタイトル | テキスト（h1） | `profile-title` | 「プロフィール」固定。他の画面と同じく見出しの下に全幅の罫線を引かない（C3）。「アカウント」と「パスワード変更」の間の区切り線は本文の列（720px）の幅だけ（C4、c3-design #7） |
 | 表示名 | テキスト | `profile-display-name` | 現在のユーザーの `display_name` |
 | メールアドレス | テキスト | `profile-email` | 現在のユーザーの `email` |
 | ロール | テキスト（バッジ） | `profile-role` | 現在のユーザーの `role`（admin/editor/viewer） |

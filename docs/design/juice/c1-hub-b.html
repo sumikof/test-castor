@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>プロジェクト | TMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Sync & Health */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-count: #146c3f;
+      --sync-dot: #2f9e6a;
+      --sync-border: #c5e8d4;
+
+      /* Status Pills */
+      --status-approved-bg: #f5f5f5;
+      --status-approved-ink: #525257;
+      --status-draft-bg: #f0f7ff;
+      --status-draft-ink: #1f5c94;
+      --status-draft-border: #cde2f7;
+      --status-archived-bg: #f7f6f5;
+      --status-archived-ink: #8f4f2d;
+
+      /* Ownership & Drift / Stale */
+      --agent-bg: #f7f6f5;
+      --agent-ink: #85582b;
+      --agent-dot: #b87a3c;
+      --human-bg: #f5f5f5;
+      --human-ink: #525257;
+      --human-dot: #8c8c91;
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+      --stale-bg: #f5f5f5;
+      --stale-ink: #525257;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+
+      /* Shadows (only menus and focus) */
+      --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+    }
+
+    /* Skip link */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--ink-active);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      text-decoration: none;
+      z-index: 100;
+    }
+    .skip-link:focus {
+      left: 16px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sheet {
+      max-width: 1408px;
+      margin: 0 auto;
+      background: var(--bg-page);
+    }
+
+    /* Header / App Navigation */
+    .app-header {
+      height: 56px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+      gap: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.32px;
+      flex-shrink: 0;
+    }
+
+    .brand-svg {
+      width: 22px;
+      height: 18px;
+      display: block;
+      color: var(--brand-mark);
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      position: relative;
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      letter-spacing: -0.13px;
+      padding: 4px 0;
+      transition: color 140ms ease;
+    }
+
+    .nav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1px;
+      background: var(--ink-primary);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 180ms ease;
+    }
+
+    .nav-link:hover::after,
+    .nav-link[aria-current="page"]::after {
+      transform: scaleX(1);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-shrink: 0;
+    }
+
+    /* User Menu */
+    .user-menu {
+      position: relative;
+    }
+
+    .user-menu summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      border-radius: var(--radius-full);
+      padding: 2px;
+      color: var(--ink-secondary);
+    }
+
+    .user-menu summary:hover {
+      color: var(--ink-primary);
+    }
+
+    .user-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .menu-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 180px;
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-menu);
+      padding: 4px;
+      z-index: 40;
+    }
+
+    .menu-header {
+      padding: 6px 10px 8px;
+      border-bottom: 1px solid var(--line-hairline);
+      margin-bottom: 4px;
+    }
+
+    .menu-name {
+      display: block;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .menu-role {
+      display: block;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .menu-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      text-decoration: none;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+    }
+
+    .menu-item:hover {
+      background: var(--bg-pill-hover);
+    }
+
+    /* Page Heading */
+    .page-head {
+      padding: 26px 10px 0;
+    }
+
+    .page-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .page-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+    }
+
+    .page-meta {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2b2b2e;
+    }
+
+    .btn-primary:active {
+      background: #000000;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      padding: 5px 11px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-secondary:active:not(:disabled) {
+      background: var(--bg-pressed);
+    }
+
+    .btn-secondary.subtle {
+      font-weight: 400;
+      color: var(--ink-secondary);
+    }
+
+    .btn-secondary.subtle:hover {
+      color: var(--ink-primary);
+    }
+
+    /* Flash / Toast Message */
+    .flash-area {
+      padding: 14px 10px 0;
+    }
+
+    .flash-area:empty {
+      display: none;
+    }
+
+    .flash-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--sync-bg);
+      border: 1px solid var(--sync-border);
+      color: var(--sync-ink);
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-banner[hidden] {
+      display: none;
+    }
+
+    .flash-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flash-close {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--sync-ink);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-close:hover {
+      background: rgba(20, 108, 63, 0.12);
+    }
+
+    /* Global Attention Summary */
+    .sync-summary {
+      padding: 14px 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .sync-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+
+    .sync-metrics {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sync-stat-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-md);
+      text-decoration: none;
+      font-size: 12px;
+      line-height: 16px;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid transparent;
+      cursor: pointer;
+      background: transparent;
+      font-family: inherit;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .sync-stat-link strong {
+      font-weight: 500;
+      font-size: 13px;
+    }
+
+    .sync-stat-link.is-review {
+      background: var(--status-draft-bg);
+      border-color: var(--status-draft-border);
+      color: var(--status-draft-ink);
+    }
+
+    .sync-stat-link.is-review:hover,
+    .sync-stat-link.is-review[aria-pressed="true"] {
+      border-color: var(--status-draft-ink);
+    }
+
+    .sync-stat-link.is-drift {
+      background: var(--drift-bg);
+      border-color: var(--drift-border);
+      color: var(--drift-ink);
+    }
+
+    .sync-stat-link.is-drift:hover,
+    .sync-stat-link.is-drift[aria-pressed="true"] {
+      border-color: var(--drift-ink);
+    }
+
+    .sync-stat-link.is-stale {
+      background: var(--stale-bg);
+      border-color: var(--line-control);
+      color: var(--ink-primary);
+    }
+
+    .sync-stat-link.is-stale:hover,
+    .sync-stat-link.is-stale[aria-pressed="true"] {
+      border-color: var(--ink-primary);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-draft { background: #2467a5; }
+    .dot-drift { background: var(--agent-dot); }
+    .dot-stale { background: var(--human-dot); }
+    .dot-ok { background: var(--sync-dot); }
+
+    .sync-sep {
+      color: var(--line-control);
+      user-select: none;
+    }
+
+    .sync-note {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Filter / Scope controls on right of summary */
+    .scope-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .scope-btn {
+      appearance: none;
+      background: var(--bg-page);
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 4px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .scope-btn:hover {
+      color: var(--ink-primary);
+      background: var(--bg-pill-hover);
+    }
+
+    .scope-btn[aria-pressed="true"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+      background: var(--bg-page);
+      border-color: var(--line-control);
+    }
+
+    /* Projects Table */
+    .table-wrap {
+      width: 100%;
+    }
+
+    .proj-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .proj-table thead th {
+      text-align: left;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      letter-spacing: -0.12px;
+      color: var(--ink-secondary);
+      padding: 12px 12px 10px;
+      border-bottom: 1px solid var(--line-hairline);
+      vertical-align: middle;
+    }
+
+    .proj-table thead th.col-project {
+      font-size: 13px;
+    }
+
+    .proj-table thead th.col-num {
+      text-align: right;
+    }
+
+    .proj-table thead th.col-sync {
+      text-align: right;
+    }
+
+    .proj-table tbody tr {
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-page);
+      transition: background-color 120ms ease;
+    }
+
+    .proj-table tbody tr:hover {
+      background: var(--bg-row-hover);
+    }
+
+    .proj-table tbody tr.is-quiet {
+      background: var(--bg-page);
+    }
+
+    .proj-table tbody tr.is-quiet:hover {
+      background: var(--bg-row-hover);
+    }
+
+    .proj-table tbody td {
+      padding: 12px;
+      vertical-align: middle;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-primary);
+    }
+
+    /* Column Widths */
+    .col-project { width: auto; }
+    .col-total { width: 112px; text-align: right; }
+    .col-review { width: 128px; text-align: right; }
+    .col-drift { width: 108px; text-align: right; }
+    .col-stale { width: 108px; text-align: right; }
+    .col-sync { width: 224px; text-align: right; }
+
+    /* Project Cell */
+    .project-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .project-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .project-link {
+      color: var(--ink-primary);
+      text-decoration: none;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .project-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .is-quiet .project-link {
+      font-weight: 400;
+    }
+
+    .repo-url {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .repo-url:hover {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Inline 3-step guide for 0-case / unsynced project */
+    .inline-onboarding {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    .onboarding-label {
+      font-weight: 500;
+      color: var(--ink-primary);
+      margin-right: 2px;
+    }
+
+    .onboarding-steps {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .onboarding-steps li {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--radius-full);
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      color: var(--ink-primary);
+      font-size: 10px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .step-arrow {
+      color: var(--line-hover);
+      user-select: none;
+    }
+
+    .step-action-link {
+      color: var(--status-draft-ink);
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .step-action-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Metric Links in Table */
+    .num-cell {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .total-link {
+      color: var(--ink-primary);
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      padding: 3px 6px;
+      border-radius: var(--radius-xs);
+      display: inline-block;
+      transition: background-color 120ms ease;
+    }
+
+    .total-link:hover {
+      background: var(--bg-pill-hover);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .is-quiet .total-link {
+      color: var(--ink-secondary);
+    }
+
+    .metric-pill-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: border-color 140ms ease, background-color 140ms ease;
+      white-space: nowrap;
+    }
+
+    .metric-pill-link.is-review {
+      background: var(--status-draft-bg);
+      color: var(--status-draft-ink);
+      border-color: var(--status-draft-border);
+    }
+
+    .metric-pill-link.is-review:hover {
+      border-color: var(--status-draft-ink);
+    }
+
+    .metric-pill-link.is-drift {
+      background: var(--drift-bg);
+      color: var(--drift-ink);
+      border-color: var(--drift-border);
+    }
+
+    .metric-pill-link.is-drift:hover {
+      border-color: var(--drift-ink);
+    }
+
+    .metric-pill-link.is-stale {
+      background: var(--stale-bg);
+      color: var(--stale-ink);
+      border-color: var(--line-control);
+    }
+
+    .metric-pill-link.is-stale:hover {
+      border-color: var(--ink-primary);
+      color: var(--ink-primary);
+    }
+
+    .zero-muted {
+      color: var(--ink-icon-muted);
+      font-size: 12px;
+      line-height: 16px;
+      font-variant-numeric: tabular-nums;
+      padding: 0 6px;
+    }
+
+    /* Last Sync Cell */
+    .sync-cell {
+      text-align: right;
+    }
+
+    .sync-stack {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    .sync-time {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .is-quiet .sync-time,
+    .sync-time.is-unsynced {
+      color: var(--ink-secondary);
+    }
+
+    .pill-agent {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--agent-bg);
+      color: var(--agent-ink);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .is-quiet .pill-agent {
+      background: var(--human-bg);
+      color: var(--human-ink);
+    }
+
+    .is-quiet .pill-agent .dot-drift {
+      background: var(--human-dot);
+    }
+
+    .status-quiet-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+    }
+
+    /* Empty States (0 projects or no filter match) */
+    .empty-state {
+      padding: 72px 16px;
+      text-align: center;
+    }
+
+    .empty-state[hidden] {
+      display: none;
+    }
+
+    .empty-title {
+      margin: 0 0 8px;
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .empty-desc {
+      margin: 0 auto 24px;
+      max-width: 440px;
+      font-size: 13px;
+      line-height: 19px;
+      color: var(--ink-secondary);
+    }
+
+    .onboarding-card {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      padding: 18px 20px;
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-card);
+      text-align: left;
+    }
+
+    .onboarding-card-title {
+      margin: 0 0 12px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .onboarding-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .onboarding-grid li {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .onboarding-step-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .onboarding-step-desc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-secondary);
+    }
+
+    /* Table Foot */
+    .table-foot {
+      padding: 16px 12px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Dialog (New Project Modal) */
+    dialog.tms-dialog {
+      padding: 0;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-menu);
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      width: min(440px, calc(100vw - 32px));
+    }
+
+    dialog.tms-dialog::backdrop {
+      background: rgba(17, 17, 17, 0.28);
+    }
+
+    .dialog-head {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 15px;
+      line-height: 20px;
+      font-weight: 500;
+    }
+
+    .dialog-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .field input {
+      height: 34px;
+      padding: 6px 10px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--ink-primary);
+      background: var(--bg-page);
+    }
+
+    .field input:focus {
+      border-color: var(--line-focus);
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(29, 92, 158, 0.16);
+    }
+
+    .dialog-foot {
+      padding: 12px 18px 16px;
+      border-top: 1px solid var(--line-hairline);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Responsive: Tablet (<= 1100px) */
+    @media (max-width: 1100px) {
+      .col-total { width: 92px; }
+      .col-review { width: 108px; }
+      .col-drift { width: 92px; }
+      .col-stale { width: 92px; }
+      .col-sync { width: 184px; }
+    }
+
+    /* Responsive: Mobile (<= 760px) */
+    @media (max-width: 760px) {
+      body {
+        padding: 10px;
+      }
+
+      .app-header {
+        padding: 0 4px;
+      }
+
+      .app-nav {
+        gap: 16px;
+      }
+
+      .page-head,
+      .sync-summary,
+      .flash-area {
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+
+      .sync-summary {
+        align-items: flex-start;
+      }
+
+      .scope-controls {
+        width: 100%;
+      }
+
+      /* Card list transformation */
+      .proj-table,
+      .proj-table tbody,
+      .proj-table tr,
+      .proj-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .proj-table thead {
+        display: none;
+      }
+
+      .proj-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding-top: 12px;
+      }
+
+      .proj-table tbody tr {
+        border: 1px solid var(--line-hairline);
+        border-radius: var(--radius-card);
+        padding: 14px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px 12px;
+      }
+
+      .proj-table tbody td {
+        padding: 0;
+        text-align: left;
+      }
+
+      .td-project {
+        grid-column: 1 / 3;
+      }
+
+      .td-total,
+      .td-review,
+      .td-drift,
+      .td-stale {
+        text-align: left;
+      }
+
+      .td-sync {
+        grid-column: 1 / 3;
+        padding-top: 8px !important;
+        border-top: 1px solid var(--line-hairline);
+        text-align: left;
+      }
+
+      .sync-stack {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+      }
+
+      .proj-table tbody td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 11px;
+        line-height: 14px;
+        color: var(--ink-secondary);
+        margin-bottom: 3px;
+      }
+
+      .total-link {
+        padding-left: 0;
+      }
+
+      .zero-muted {
+        padding-left: 0;
+      }
+
+      .onboarding-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">メインコンテンツへ移動</a>
+
+  <div class="sheet">
+    <!-- App Navigation -->
+    <header class="app-header">
+      <div class="header-left">
+        <a href="#projects" class="brand" aria-label="TMS ホーム">
+          <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="5 6 12 12 19 6"></polyline>
+            <polyline points="5 13 12 19 19 13"></polyline>
+          </svg>
+          <span>TMS</span>
+        </a>
+        <nav class="app-nav" aria-label="アプリケーションナビゲーション">
+          <a href="#projects" class="nav-link" aria-current="page">プロジェクト</a>
+          <a href="#users" class="nav-link" id="nav-users">ユーザー管理</a>
+        </nav>
+      </div>
+
+      <div class="header-right">
+        <details class="user-menu">
+          <summary aria-label="ユーザーメニュー">
+            <span class="avatar" aria-hidden="true">木</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+          <div class="menu-popover" role="menu">
+            <div class="menu-header">
+              <span class="menu-name">木村 健太</span>
+              <span class="menu-role">QA リード / 管理者</span>
+            </div>
+            <a href="#profile" class="menu-item" role="menuitem">プロフィール</a>
+            <button type="button" class="menu-item" role="menuitem" id="btn-logout">ログアウト</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Page Heading -->
+      <section class="page-head" aria-labelledby="page-title">
+        <div class="page-top">
+          <div class="page-title-row">
+            <h1 id="page-title" class="page-title">プロジェクト</h1>
+            <span class="page-meta" id="page-meta">全 4 プロジェクト・要対応 2 件</span>
+          </div>
+
+          <button type="button" class="btn-primary" id="btn-new-project">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>新規プロジェクト</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Flash / Status Message Area -->
+      <div class="flash-area" aria-live="polite" aria-atomic="true">
+        <div class="flash-banner" id="flash-banner" role="status" hidden>
+          <div class="flash-left">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span id="flash-text"></span>
+          </div>
+          <button type="button" class="flash-close" id="flash-close" aria-label="通知を閉じる">閉じる</button>
+        </div>
+      </div>
+
+      <!-- Global Attention Summary -->
+      <section class="sync-summary" id="summary-bar" aria-label="全体の要対応サマリー">
+        <div class="sync-left">
+          <div class="sync-metrics">
+            <button type="button" class="sync-stat-link is-review" data-filter-metric="review" aria-pressed="false">
+              <span class="dot dot-draft" aria-hidden="true"></span>
+              <span>要レビュー</span>
+              <strong id="sum-review">22</strong>
+            </button>
+            <button type="button" class="sync-stat-link is-drift" data-filter-metric="drift" aria-pressed="false">
+              <span class="dot dot-drift" aria-hidden="true"></span>
+              <span>drift</span>
+              <strong id="sum-drift">3</strong>
+            </button>
+            <button type="button" class="sync-stat-link is-stale" data-filter-metric="stale" aria-pressed="false">
+              <span class="dot dot-stale" aria-hidden="true"></span>
+              <span>stale</span>
+              <strong id="sum-stale">9</strong>
+            </button>
+          </div>
+          <span class="sync-sep" aria-hidden="true">|</span>
+          <span class="sync-note" id="sum-cases">テストケース合計 391 件</span>
+        </div>
+
+        <div class="scope-controls" role="group" aria-label="表示の絞り込み">
+          <button type="button" class="scope-btn" data-scope="all" aria-pressed="true">すべて</button>
+          <button type="button" class="scope-btn" data-scope="attention" aria-pressed="false">要対応のみ</button>
+        </div>
+      </section>
+
+      <!-- Projects Table -->
+      <div class="table-wrap" id="table-wrap">
+        <table class="proj-table">
+          <thead>
+            <tr>
+              <th class="col-project">プロジェクト</th>
+              <th class="col-total col-num">テストケース</th>
+              <th class="col-review col-num">要レビュー</th>
+              <th class="col-drift col-num">drift</th>
+              <th class="col-stale col-num">stale</th>
+              <th class="col-sync">最終同期</th>
+            </tr>
+          </thead>
+          <tbody id="proj-tbody">
+            <!-- Project 1: payment-service (high attention) -->
+            <tr data-project="payment-service" data-total="124" data-review="18" data-drift="3" data-stale="2">
+              <td class="td-project">
+                <div class="project-block">
+                  <div class="project-name-row">
+                    <a href="#/projects/payment-service/test-cases" class="project-link" data-nav="payment-service のテストケース一覧を開きます">payment-service</a>
+                  </div>
+                  <a href="https://github.com/acme/payment-service" class="repo-url" target="_blank" rel="noopener noreferrer">github.com/acme/payment-service</a>
+                </div>
+              </td>
+              <td class="td-total num-cell" data-label="テストケース">
+                <a href="#/projects/payment-service/test-cases" class="total-link" data-nav="payment-service の全テストケース（124 件）を開きます">124 件</a>
+              </td>
+              <td class="td-review num-cell" data-label="要レビュー">
+                <a href="#/projects/payment-service/test-cases?status=draft" class="metric-pill-link is-review" data-nav="payment-service の要レビュー（18 件）を開きます">
+                  <span class="dot dot-draft" aria-hidden="true"></span>
+                  <span>18</span>
+                </a>
+              </td>
+              <td class="td-drift num-cell" data-label="drift">
+                <a href="#/projects/payment-service/test-cases?flag=drift" class="metric-pill-link is-drift" data-nav="payment-service の drift（3 件）を開きます">
+                  <span class="dot dot-drift" aria-hidden="true"></span>
+                  <span>3</span>
+                </a>
+              </td>
+              <td class="td-stale num-cell" data-label="stale">
+                <a href="#/projects/payment-service/test-cases?flag=stale" class="metric-pill-link is-stale" data-nav="payment-service の stale（2 件）を開きます">
+                  <span class="dot dot-stale" aria-hidden="true"></span>
+                  <span>2</span>
+                </a>
+              </td>
+              <td class="td-sync sync-cell" data-label="最終同期">
+                <div class="sync-stack">
+                  <span class="sync-time">3時間前</span>
+                  <span class="pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Project 2: admin-console (attention needed) -->
+            <tr data-project="admin-console" data-total="211" data-review="4" data-drift="0" data-stale="7">
+              <td class="td-project">
+                <div class="project-block">
+                  <div class="project-name-row">
+                    <a href="#/projects/admin-console/test-cases" class="project-link" data-nav="admin-console のテストケース一覧を開きます">admin-console</a>
+                  </div>
+                  <a href="https://github.com/acme/admin-console" class="repo-url" target="_blank" rel="noopener noreferrer">github.com/acme/admin-console</a>
+                </div>
+              </td>
+              <td class="td-total num-cell" data-label="テストケース">
+                <a href="#/projects/admin-console/test-cases" class="total-link" data-nav="admin-console の全テストケース（211 件）を開きます">211 件</a>
+              </td>
+              <td class="td-review num-cell" data-label="要レビュー">
+                <a href="#/projects/admin-console/test-cases?status=draft" class="metric-pill-link is-review" data-nav="admin-console の要レビュー（4 件）を開きます">
+                  <span class="dot dot-draft" aria-hidden="true"></span>
+                  <span>4</span>
+                </a>
+              </td>
+              <td class="td-drift num-cell" data-label="drift">
+                <span class="zero-muted" aria-label="drift 0 件">—</span>
+              </td>
+              <td class="td-stale num-cell" data-label="stale">
+                <a href="#/projects/admin-console/test-cases?flag=stale" class="metric-pill-link is-stale" data-nav="admin-console の stale（7 件）を開きます">
+                  <span class="dot dot-stale" aria-hidden="true"></span>
+                  <span>7</span>
+                </a>
+              </td>
+              <td class="td-sync sync-cell" data-label="最終同期">
+                <div class="sync-stack">
+                  <span class="sync-time">2日前</span>
+                  <span class="pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>api-crawler</span>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Project 3: checkout-web (quiet / no attention needed) -->
+            <tr class="is-quiet" data-project="checkout-web" data-total="56" data-review="0" data-drift="0" data-stale="0">
+              <td class="td-project">
+                <div class="project-block">
+                  <div class="project-name-row">
+                    <a href="#/projects/checkout-web/test-cases" class="project-link" data-nav="checkout-web のテストケース一覧を開きます">checkout-web</a>
+                    <span class="status-quiet-badge"><span class="dot dot-ok" aria-hidden="true"></span>要対応なし</span>
+                  </div>
+                  <a href="https://github.com/acme/checkout-web" class="repo-url" target="_blank" rel="noopener noreferrer">github.com/acme/checkout-web</a>
+                </div>
+              </td>
+              <td class="td-total num-cell" data-label="テストケース">
+                <a href="#/projects/checkout-web/test-cases" class="total-link" data-nav="checkout-web の全テストケース（56 件）を開きます">56 件</a>
+              </td>
+              <td class="td-review num-cell" data-label="要レビュー">
+                <span class="zero-muted" aria-label="要レビュー 0 件">—</span>
+              </td>
+              <td class="td-drift num-cell" data-label="drift">
+                <span class="zero-muted" aria-label="drift 0 件">—</span>
+              </td>
+              <td class="td-stale num-cell" data-label="stale">
+                <span class="zero-muted" aria-label="stale 0 件">—</span>
+              </td>
+              <td class="td-sync sync-cell" data-label="最終同期">
+                <div class="sync-stack">
+                  <span class="sync-time">昨日</span>
+                  <span class="pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>discovery-e2e</span>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Project 4: notification-worker (0 cases / unsynced + inline 3-step guide) -->
+            <tr class="is-quiet" data-project="notification-worker" data-total="0" data-review="0" data-drift="0" data-stale="0">
+              <td class="td-project">
+                <div class="project-block">
+                  <div class="project-name-row">
+                    <a href="#/projects/notification-worker/test-cases" class="project-link" data-nav="notification-worker を開きます">notification-worker</a>
+                  </div>
+                  <a href="https://github.com/acme/notification-worker" class="repo-url" target="_blank" rel="noopener noreferrer">github.com/acme/notification-worker</a>
+                  <div class="inline-onboarding" aria-label="はじめかた">
+                    <span class="onboarding-label">はじめかた</span>
+                    <ol class="onboarding-steps">
+                      <li><span class="step-num">1</span><a href="#/projects/notification-worker/tokens" class="step-action-link" data-nav="notification-worker の API トークン発行画面を開きます">API トークンを発行</a></li>
+                      <li class="step-arrow" aria-hidden="true">→</li>
+                      <li><span class="step-num">2</span><span>エージェントで同期</span></li>
+                      <li class="step-arrow" aria-hidden="true">→</li>
+                      <li><span class="step-num">3</span><span>下書きをレビュー</span></li>
+                    </ol>
+                  </div>
+                </div>
+              </td>
+              <td class="td-total num-cell" data-label="テストケース">
+                <a href="#/projects/notification-worker/test-cases" class="total-link" data-nav="notification-worker のテストケース一覧を開きます">0 件</a>
+              </td>
+              <td class="td-review num-cell" data-label="要レビュー">
+                <span class="zero-muted" aria-label="要レビュー 0 件">—</span>
+              </td>
+              <td class="td-drift num-cell" data-label="drift">
+                <span class="zero-muted" aria-label="drift 0 件">—</span>
+              </td>
+              <td class="td-stale num-cell" data-label="stale">
+                <span class="zero-muted" aria-label="stale 0 件">—</span>
+              </td>
+              <td class="td-sync sync-cell" data-label="最終同期">
+                <div class="sync-stack">
+                  <span class="sync-time is-unsynced">未同期</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State: 0 Projects (with 3-step onboarding) -->
+      <section class="empty-state" id="empty-zero" hidden>
+        <h2 class="empty-title">プロジェクトがまだありません</h2>
+        <p class="empty-desc">最初のプロジェクトを作成し、テストエージェントからテストケースを同期してレビューを始めましょう。</p>
+        <div class="onboarding-card">
+          <p class="onboarding-card-title">はじめかた（3 ステップ）</p>
+          <ol class="onboarding-grid">
+            <li>
+              <div class="onboarding-step-head"><span class="step-num">1</span><span>API トークンを発行</span></div>
+              <p class="onboarding-step-desc">プロジェクト作成後、「API トークン」タブからエージェント用のトークンを発行します。</p>
+            </li>
+            <li>
+              <div class="onboarding-step-head"><span class="step-num">2</span><span>エージェントで同期</span></div>
+              <p class="onboarding-step-desc">CI やローカルからエージェントを実行し、観測したテストケースを下書きとして同期します。</p>
+            </li>
+            <li>
+              <div class="onboarding-step-head"><span class="step-num">3</span><span>下書きをレビュー</span></div>
+              <p class="onboarding-step-desc">要レビュー・drift・stale を一覧から確認し、承認またはアーカイブします。</p>
+            </li>
+          </ol>
+        </div>
+        <button type="button" class="btn-primary" id="btn-empty-new">＋ 新規プロジェクトを作成</button>
+      </section>
+
+      <!-- Empty State: Filter No Match -->
+      <section class="empty-state" id="empty-filter" hidden>
+        <h2 class="empty-title">条件に一致するプロジェクトがありません</h2>
+        <p class="empty-desc">選択した絞り込み条件に該当するプロジェクトは現在ありません。</p>
+        <button type="button" class="btn-secondary" id="btn-clear-filter">絞り込みを解除</button>
+      </section>
+
+      <!-- Table Foot -->
+      <footer class="table-foot" id="table-foot">
+        <span id="foot-count">4 プロジェクトを表示中</span>
+        <span>要対応のあるプロジェクトを優先表示しています</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- New Project Modal -->
+  <dialog class="tms-dialog" id="new-project-dialog" aria-labelledby="dialog-title">
+    <form method="dialog" id="new-project-form">
+      <div class="dialog-head">
+        <h2 class="dialog-title" id="dialog-title">新規プロジェクト</h2>
+        <button type="button" class="flash-close" id="btn-dialog-close" style="color: var(--ink-secondary);">閉じる</button>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="input-proj-name">プロジェクト名</label>
+          <input type="text" id="input-proj-name" name="name" placeholder="例: billing-api" required>
+        </div>
+        <div class="field">
+          <label for="input-proj-repo">リポジトリ URL</label>
+          <input type="text" id="input-proj-repo" name="repo" placeholder="例: github.com/acme/billing-api" required>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn-secondary subtle" id="btn-dialog-cancel">キャンセル</button>
+        <button type="submit" class="btn-primary">作成する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    (function () {
+      const tbody = document.getElementById('proj-tbody');
+      const flashBanner = document.getElementById('flash-banner');
+      const flashText = document.getElementById('flash-text');
+      const flashClose = document.getElementById('flash-close');
+      const tableWrap = document.getElementById('table-wrap');
+      const tableFoot = document.getElementById('table-foot');
+      const footCount = document.getElementById('foot-count');
+      const pageMeta = document.getElementById('page-meta');
+      const emptyFilter = document.getElementById('empty-filter');
+      const metricBtns = Array.from(document.querySelectorAll('[data-filter-metric]'));
+      const scopeBtns = Array.from(document.querySelectorAll('[data-scope]'));
+      const dialog = document.getElementById('new-project-dialog');
+      const newProjectForm = document.getElementById('new-project-form');
+
+      let activeMetric = '';
+      let activeScope = 'all';
+
+      function showFlash(msg) {
+        flashText.textContent = msg;
+        flashBanner.hidden = false;
+      }
+
+      flashClose.addEventListener('click', () => {
+        flashBanner.hidden = true;
+      });
+
+      function getRows() {
+        return Array.from(tbody.querySelectorAll('tr'));
+      }
+
+      function updateSummary() {
+        const rows = getRows();
+        let totalCases = 0, sumReview = 0, sumDrift = 0, sumStale = 0, attentionProjects = 0;
+        rows.forEach(r => {
+          const t = Number(r.dataset.total || 0);
+          const rev = Number(r.dataset.review || 0);
+          const dr = Number(r.dataset.drift || 0);
+          const st = Number(r.dataset.stale || 0);
+          totalCases += t;
+          sumReview += rev;
+          sumDrift += dr;
+          sumStale += st;
+          if (rev + dr + st > 0) attentionProjects++;
+        });
+        document.getElementById('sum-review').textContent = sumReview;
+        document.getElementById('sum-drift').textContent = sumDrift;
+        document.getElementById('sum-stale').textContent = sumStale;
+        document.getElementById('sum-cases').textContent = `テストケース合計 ${totalCases} 件`;
+        pageMeta.textContent = `全 ${rows.length} プロジェクト・要対応 ${attentionProjects} 件`;
+      }
+
+      function applyFilters() {
+        const rows = getRows();
+        let visible = 0;
+        rows.forEach(r => {
+          const rev = Number(r.dataset.review || 0);
+          const dr = Number(r.dataset.drift || 0);
+          const st = Number(r.dataset.stale || 0);
+          const hasAttention = (rev + dr + st) > 0;
+
+          const matchScope = activeScope === 'all' || hasAttention;
+          const matchMetric =
+            !activeMetric ||
+            (activeMetric === 'review' && rev > 0) ||
+            (activeMetric === 'drift' && dr > 0) ||
+            (activeMetric === 'stale' && st > 0);
+
+          const show = matchScope && matchMetric;
+          r.hidden = !show;
+          if (show) visible++;
+        });
+
+        metricBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filterMetric === activeMetric)));
+        scopeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === activeScope)));
+
+        if (visible === 0) {
+          tableWrap.hidden = true;
+          tableFoot.hidden = true;
+          emptyFilter.hidden = false;
+        } else {
+          tableWrap.hidden = false;
+          tableFoot.hidden = false;
+          emptyFilter.hidden = true;
+          footCount.textContent = `${visible} プロジェクトを表示中`;
+        }
+      }
+
+      metricBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.filterMetric;
+          activeMetric = activeMetric === key ? '' : key;
+          applyFilters();
+        });
+      });
+
+      scopeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeScope = btn.dataset.scope;
+          applyFilters();
+        });
+      });
+
+      document.getElementById('btn-clear-filter').addEventListener('click', () => {
+        activeMetric = '';
+        activeScope = 'all';
+        applyFilters();
+      });
+
+      // Simulated navigation feedback for links
+      document.addEventListener('click', (e) => {
+        const link = e.target.closest('[data-nav]');
+        if (link) {
+          e.preventDefault();
+          showFlash(link.dataset.nav);
+        }
+      });
+
+      // New Project Modal
+      function openDialog() {
+        newProjectForm.reset();
+        dialog.showModal();
+      }
+
+      document.getElementById('btn-new-project').addEventListener('click', openDialog);
+      document.getElementById('btn-empty-new').addEventListener('click', openDialog);
+      document.getElementById('btn-dialog-close').addEventListener('click', () => dialog.close());
+      document.getElementById('btn-dialog-cancel').addEventListener('click', () => dialog.close());
+
+      newProjectForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('input-proj-name').value.trim();
+        const repo = document.getElementById('input-proj-repo').value.trim().replace(/^https?:\/\//, '');
+        if (!name || !repo) return;
+
+        const tr = document.createElement('tr');
+        tr.className = 'is-quiet';
+        tr.dataset.project = name;
+        tr.dataset.total = '0';
+        tr.dataset.review = '0';
+        tr.dataset.drift = '0';
+        tr.dataset.stale = '0';
+        tr.innerHTML = `
+          <td class="td-project">
+            <div class="project-block">
+              <div class="project-name-row">
+                <a href="#/projects/${encodeURIComponent(name)}/test-cases" class="project-link" data-nav="${name} を開きます">${name}</a>
+              </div>
+              <a href="https://${repo}" class="repo-url" target="_blank" rel="noopener noreferrer">${repo}</a>
+              <div class="inline-onboarding" aria-label="はじめかた">
+                <span class="onboarding-label">はじめかた</span>
+                <ol class="onboarding-steps">
+                  <li><span class="step-num">1</span><a href="#/projects/${encodeURIComponent(name)}/tokens" class="step-action-link" data-nav="${name} の API トークン発行画面を開きます">API トークンを発行</a></li>
+                  <li class="step-arrow" aria-hidden="true">→</li>
+                  <li><span class="step-num">2</span><span>エージェントで同期</span></li>
+                  <li class="step-arrow" aria-hidden="true">→</li>
+                  <li><span class="step-num">3</span><span>下書きをレビュー</span></li>
+                </ol>
+              </div>
+            </div>
+          </td>
+          <td class="td-total num-cell" data-label="テストケース"><a href="#/projects/${encodeURIComponent(name)}/test-cases" class="total-link" data-nav="${name} のテストケース一覧を開きます">0 件</a></td>
+          <td class="td-review num-cell" data-label="要レビュー"><span class="zero-muted" aria-label="要レビュー 0 件">—</span></td>
+          <td class="td-drift num-cell" data-label="drift"><span class="zero-muted" aria-label="drift 0 件">—</span></td>
+          <td class="td-stale num-cell" data-label="stale"><span class="zero-muted" aria-label="stale 0 件">—</span></td>
+          <td class="td-sync sync-cell" data-label="最終同期"><div class="sync-stack"><span class="sync-time is-unsynced">未同期</span></div></td>
+        `;
+        tbody.appendChild(tr);
+        dialog.close();
+        updateSummary();
+        applyFilters();
+        showFlash(`プロジェクト「${name}」を作成しました`);
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        showFlash('ログアウトしました');
+      });
+
+      updateSummary();
+      applyFilters();
+    })();
+  </script>
+</body>
+</html>

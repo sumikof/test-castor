@@ -82,8 +82,12 @@ function latestOfTestCase(session: SyncSessionRow, expr: SQL): SQL {
   )`;
 }
 
-/** Step 7 rollup (domain `computeCanonicalIsStale`): all live identities stale, and at least one live. */
-function rollupIsStale(at: number, identityTtlMs: number): SQL {
+/**
+ * Step 7 rollup (domain `computeCanonicalIsStale`): all live identities stale, and at least one live.
+ * Correlated on `test_cases.id`. Also read by the list for approved cases, which the rollup itself
+ * never writes (the page-only 観測なし filter, I-30).
+ */
+export function rollupIsStale(at: number, identityTtlMs: number): SQL {
   const cutoff = at - identityTtlMs;
   return sql`(
     NOT EXISTS (

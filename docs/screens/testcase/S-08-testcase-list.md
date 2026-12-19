@@ -21,22 +21,20 @@
 ┌──────────────────────────────────────────────────────────────────┐
 │ ← payment-service   テストケース (135)       [+ 新規作成]       │
 │                                                                  │
-│ フィルタ:                                                        │
-│ [ステータス ▼] [カテゴリ ▼] [所有権 ▼] [drift ▼] [stale ▼]     │
-│ [target: _______________] [検索: _______________]                │
+│ 要レビュー 5 うち自動取り込み 3  drift 2  stale 1  観測なし 1   │
+│                              e2e: 12分前  api-crawler: 1時間前 │
+│ [🔍 タイトル・ID・対象で検索] [ステータス: すべて ▼]            │
+│ [drift] [stale] [自動取り込み] [カテゴリ ▼][所有 ▼][対象 ____]  │
+│   （1440 では 1 行。≤1100 はカテゴリ・所有・対象を [詳細 ▾] に）│
+│ [drift ×] [archived を除く ×]  すべて解除   ← 条件があるとき    │
 │                                                                  │
-│ ┌ 同期サマリー (最終同期: 2026-06-28 13:15) ─────────────────┐  │
-│ │ 新規: 3件  drift: 2件  stale: 1件                          │  │
-│ └────────────────────────────────────────────────────────────┘  │
-│                                                                  │
-│ [☐ 全選択]  選択中: 0件  [承認 ▼]                               │
+│ 0 件選択中  [一括操作 ▾]  Shift + クリックで範囲を選択           │
 │ ┌──────────────────────────────────────────────────────────────┐│
-│ │☐ タイトル                    target          cat.  status    ││
-│ │☐ 有効カードで決済成功        Payment#charge  正常  approved  ││
-│ │☐ 期限切れカードでエラー      Payment#charge  異常  draft  ⚡ ││
-│ │☐ 金額0円で決済               Payment#charge  境界  draft     ││
-│ │☐ DB接続失敗時リトライ        Payment#charge  ｴﾗ-  approved 🔺││
-│ │☐ 削除済みユーザーで決済      Payment#charge  異常  draft  👻 ││
+│ │☐ タイトル ID·対象       status  cat. 所有  最終観測 更新  印  ││
+│ │☐ 返金済みの決済に…      approved 異常 human  18分前  3日前 drift││
+│ │  3de3f3a9 POST /refunds Then に差分        信頼度 98%         ││
+│ │☐ 旧 V1 エンドポイント…  approved 正常 human  14日前  …  観測なし││
+│ │  ce9bdcc7 GET /v1/…  14日前から観測なし    信頼度 87%         ││
 │ └──────────────────────────────────────────────────────────────┘│
 │                                                                  │
 │                       [先頭に戻る] [次へ >]                      │
@@ -53,27 +51,39 @@
 
 | 要素名 | 種別 | data-testid | 必須/任意 | 備考 |
 |---|---|---|---|---|
-| プロジェクト名 | テキスト表示 | `project-name` | — | 現在のプロジェクト名。クリックで S-06 に戻る |
+| プロジェクト名 | テキスト表示 | `project-name` | — | 現在のプロジェクト名（プロジェクト見出しブロックの h1 内） |
 | テストケース件数 | テキスト表示 | `testcase-count` | — | フィルタ適用後の該当件数を括弧表示 |
 | 新規作成ボタン | ボタン | `btn-create-testcase` | — | editor+ のみ表示。クリックで S-09 に遷移 |
-| 戻るリンク | リンク | `link-back-to-project` | — | `← プロジェクト名` 形式。S-06 に遷移 |
+| 戻るリンク | リンク | `link-back-to-project` | — | 見出しブロック上の「プロジェクト一覧」（`project-context-back` の文字）。S-06 に遷移 |
 
 ### フィルタパネル
 
 | 要素名 | 種別 | data-testid | 選択肢 | 既定値 | 備考 |
 |---|---|---|---|---|---|
-| ステータス | ドロップダウン | `filter-status` | `all` / `draft` / `approved` / `archived` | `all` | API: `status` パラメータ |
-| カテゴリ | ドロップダウン | `filter-category` | `all` / `normal` / `abnormal` / `boundary` / `error_handling` | `all` | API: `category` パラメータ |
-| 所有権 | ドロップダウン | `filter-ownership` | `all` / `machine` / `human` | `all` | API: `ownership` パラメータ |
-| drift | ドロップダウン | `filter-drift` | `all` / `true` / `false` | `all` | API: `drift` パラメータ（boolean） |
-| stale | ドロップダウン | `filter-stale` | `all` / `true` / `false` | `all` | API: `is_stale` パラメータ（boolean） |
-| target | テキスト入力 | `filter-target` | — | 空 | 部分一致検索。API: `target` パラメータ |
-| フリーテキスト検索 | テキスト入力 | `filter-search` | — | 空 | `[※]` 未実装（描画しない）。タイトル・Given/When/Then の全文検索 |
-| フィルタ適用ボタン | ボタン | `btn-apply-filters` | — | — | フィルタフォーム（`filter-form`、GET）の送信。JS 無しでのフィルタ適用に使う |
-| フィルタクリアボタン | リンク | `btn-clear-filters` | — | — | 全フィルタを既定値にリセット（クエリ無しの一覧へ遷移） |
+C3（I-31、`docs/design/juice/c3-list-b.html`）で 1 行のフィルタバーにした: 検索 · ステータス · トグル 3 つ · 「詳細 ▾」、2 行目に適用中の条件のチップ。
+
+| 要素名 | 種別 | data-testid | 選択肢 | 既定値 | 備考 |
+|---|---|---|---|---|---|
+| 検索 | テキスト入力 | `filter-q` | — | 空 | クエリ `q`。タイトル・対象の部分一致（LIKE、メタ文字はエスケープ）と ID の前方一致（行に出す 8 桁で探せる。C3）。画面専用（REST API の一覧には無い）。フィルタの先頭、虫眼鏡付き、ラベルは視覚的に隠す（「タイトル・ID・対象で検索」） |
+| ステータス | ドロップダウン | `filter-status` | `all` / `active` / `draft` / `approved` / `archived` | `all` | API: `status` パラメータ。`active`（「archived を除く」、C3 で追加）は画面専用で、URL では `archived=false` に正規化する（JS 無効では `status=active` のまま送られ、サーバが同じに読む）。既定は「すべて」のまま（回帰が既定一覧で archived 行の一括アーカイブ / 復帰を確かめるため） |
+| 並び順 | ドロップダウン | `filter-sort` | 空（作成の新しい順）/ `confidence`（信頼度の低い順）/ `last_seen`（最終観測の新しい順） | 空 | C5、I-45。画面専用のクエリ `sort`（REST API の一覧には無い）。既定（`sort` なし）は従来どおり `created_at DESC, id DESC` で、既定一覧の URL・並び・回帰は変わらない。値の無い行（信頼度なし・観測されたことがない）は最後、同値は既定の順。キーセットのページ送り（`cursor` は並びごとの形式、他の形式は 1 ページ目）。トグル・チップ・ページ送りは `sort` を保ち、「すべて解除」は既定に戻す。詳細への `from` には `sort` とそのカーソルを入れない（レビューキューの「n / N」と「次へ」は既定の順のまま、戻り先はその絞り込みの 1 ページ目）。並べ替え中は「最終観測」列見出しに `aria-sort`（最終観測: descending、信頼度: ascending）、表の caption に並びを足す。ステータスの直後に置く |
+| drift トグル | リンク | `filter-drift` | — | オフ | C3 でドロップダウンからトグルに変更。`drift=true` を足す / 外すリンク（他の条件は保つ）。`drift=false` は URL とチップでだけ扱う |
+| stale トグル | リンク | `filter-stale` | — | オフ | 同上（`is_stale=true`） |
+| 自動取り込みトグル | リンク | `filter-machine` | — | オフ | `ownership=machine` を足す / 外す（C3） |
+| 詳細 | `<details>` | — | — | 閉 | 中身はカテゴリ・所有・対象。1101px 以上は CSS（`::details-content`）で行内に展開し summary を隠す（回帰が中の 3 つを直接操作する）。1100px 以下は summary「詳細（n）」+ ポップオーバー |
+| カテゴリ | ドロップダウン | `filter-category` | `all` / `normal` / `abnormal` / `boundary` / `error_handling` | `all` | 「詳細」の中。API: `category` パラメータ |
+| 所有権 | ドロップダウン | `filter-ownership` | `all` / `machine` / `human` | `all` | 「詳細」の中。API: `ownership` パラメータ |
+| target | テキスト入力 | `filter-target` | — | 空 | 「詳細」の中。部分一致検索。API: `target` パラメータ（互換で残す。`q` が対象も探す） |
+
+「詳細」（`<details class="filter-more">`）は 1101px 以上では中身を行内に出し、1100px 以下ではポップオーバーに畳む。ポップオーバーはフィルタのフォームに対して置く（761〜1100px は右端揃えで幅 300px まで、760px 以下はフォーム全幅のシート）。7 幅（320〜1440）で開いた状態でも横はみ出し 0（C4、I-37。C3 は 390 / 640 で 139 / 69px はみ出した）。JS 有効時は Esc（summary にフォーカスを戻す）・外側のクリック・フォーカスが外へ出たときに閉じる。JS 無効時は `<details>` の開閉だけ。
+| フリーテキスト検索 | テキスト入力 | `filter-search` | — | 空 | `[※]` 未実装（描画しない）。Given/When/Then の全文検索 |
+| フィルタ適用ボタン | ボタン | `btn-apply-filters` | — | — | フィルタフォーム（`filter-form`、GET）の送信。JS 無効時（`@media (scripting: none)`）だけ表示 |
+| 条件のチップ | リンク | `filter-chip-{key}` | — | — | 適用中の条件ごとに 1 つ（`filter-chips` の中）。押すとその条件だけを外した一覧へ |
+| フィルタクリアボタン | リンク | `btn-clear-filters` | — | — | 「すべて解除」。チップの行の末尾（条件があるときだけ表示）。全フィルタを既定値にリセット（クエリ無しの一覧へ遷移）。素の `<a>`（Void の Link は絞り込み無しの一覧で `aria-current` を付けるため。JS 有効時はクライアント遷移） |
 
 フィルタ変更時の挙動（実装）:
-- フィルタは GET フォーム。JS 有効時はドロップダウンを変えるとその場でクエリ付き URL へクライアント遷移し、`target` は適用ボタン（または Enter）で送信する。JS 無効時は `btn-apply-filters` で送信する
+- フィルタは GET フォーム。JS 有効時はドロップダウンを変えるとその場でクエリ付き URL へクライアント遷移し、検索・`target` は Enter で送信する。JS 無効時は `btn-apply-filters` で送信する。トグル・チップはリンクなので JS 無しでも 1 クリック
+- トグルで付けた `drift` / `is_stale` と画面専用の `unobserved` は隠し入力で引き継ぎ、select や検索の送信で消えない
 - カーソルをリセットして先頭ページから表示
 - URL のクエリパラメータにフィルタ状態を反映（ブラウザバック・共有対応）
 
@@ -81,48 +91,64 @@
 
 | 要素名 | 種別 | data-testid | 備考 |
 |---|---|---|---|
-| サマリーパネル | コンテナ | `sync-summary` | 最終同期データが存在しない場合は非表示 |
+| サマリーパネル | コンテナ | `sync-summary` | 最終同期データが無く、draft も 0 件のときは非表示 |
 | 最終同期日時 | テキスト表示 | `sync-last-time-{origin}` | origin ごとに 1 つ。epoch ms → 表示フォーマット変換 |
-| 新規件数 | クリッカブルテキスト | `sync-new-count` | クリックで `status=draft&ownership=machine` フィルタ適用 |
-| drift 件数 | クリッカブルテキスト | `sync-drift-count` | クリックで `drift=true` フィルタ適用 |
-| stale 件数 | クリッカブルテキスト | `sync-stale-count` | クリックで `is_stale=true` フィルタ適用 |
+| 要レビュー件数 | クリッカブルテキスト | `sync-review-count` | 表示名「要レビュー」（draft の青）。**draft の全件**（人が編集した下書き・手動作成を含む。C2、I-21）。クリックで `status=draft`。0 件のときは `is-zero` クラスが付く |
+| うち自動取り込み | リンク | `sync-new-count` | 「うち自動取り込み n」。要レビューのうち machine 所有の draft（= リンク先の件数）。クリックで `status=draft&ownership=machine`（回帰の契約）。直近同期で新規作成された件数は各 origin の `title`（新規 / 変更 / stale）に出す |
+| drift 件数 | クリッカブルテキスト | `sync-drift-count` | archived 以外の drift。クリックで `drift=true&archived=false` |
+| stale 件数 | クリッカブルテキスト | `sync-stale-count` | archived 以外の stale。クリックで `is_stale=true&archived=false` |
+| 観測なし件数 | クリッカブルテキスト | `sync-unobserved-count` | C3、I-30。「観測なし（承認済み）」: 承認済みで、TTL 内の識別子がすべて stale のケース（同期の rollup `rollupIsStale` と同じ条件。承認済みは rollup が `is_stale` を書かないので読み取りで判定）。`is_stale` の行は stale 側で数える。クリックで `unobserved=true`（画面専用）。0 件のときは出さない |
+
+右端に origin ごとの最終同期（緑の点 + 「origin: n分前」）。`role="group"` + `aria-label="エージェントの最終同期"`（C4、I-37。role のない div の aria-label をやめた）。
+
+`archived=false` は**ページ専用**の絞り込み（REST API には無い）。アーカイブしても drift / stale は消えないので、件数（archived 以外）とリンク先を一致させるために付ける。
+フィルタ行ではステータス select の「archived を除く」として表示し、チップ「archived を除く ×」で外せる。ステータスを選ぶと外れる。件数 = リンク先の「全 n 件」は `tests/db/projects-tokens.test.ts`（観測なしは `tests/db/testcase-list-signals.test.ts`）が固定する。
 
 ### 一括操作バー
 
 | 要素名 | 種別 | data-testid | 備考 |
 |---|---|---|---|
-| 全選択チェックボックス | チェックボックス | `checkbox-select-all` | 現在ページの全行を選択/解除。editor+ のみ表示 |
+| 全選択チェックボックス | チェックボックス | `checkbox-select-all` | C3 で表の見出しの選択セルへ移動（760px 以下は表の上の「すべて選択」の 1 行）。現在ページの全行を選択/解除、一部選択は indeterminate。JS 有効時だけ有効。editor+ のみ表示 |
+| 範囲選択 | — | — | JS 有効時、行のチェックボックスを Shift + クリックすると直前にクリックした行からその行までを同じ状態にする（I-35。10 件の一括承認は 13 → 5 クリック）。一括バーに「Shift + クリックで範囲を選択」の補足（未選択時。マウスのある環境 `(hover: hover) and (pointer: fine)` だけ。タッチでは出さない、C4、I-37） |
 | 選択件数表示 | テキスト表示 | `selected-count` | 「選択中: N件」形式 |
-| 一括操作メニュー | ドロップダウンボタン | `btn-bulk-action` | 選択件数が 0 のとき disabled |
-| 承認アクション | メニュー項目 | `bulk-action-approve` | `action: "approve"` |
-| アーカイブアクション | メニュー項目 | `bulk-action-archive` | `action: "archive"` |
-| 復帰アクション | メニュー項目 | `bulk-action-restore` | `action: "restore"` |
+| 一括操作メニュー | ボタン「一括操作 ▾」 | `btn-bulk-action` | 選択件数が 0 のとき disabled。押すと右に 3 アクションを並べる。サーバ描画とハイドレーション後で同じマークアップで、JS 無効時（`@media (scripting: none)`）はトグルを隠して 3 アクションを常に表示する |
+| 承認アクション | ボタン | `bulk-action-approve` | `action: "approve"` |
+| アーカイブアクション | ボタン | `bulk-action-archive` | `action: "archive"` |
+| 復帰アクション | ボタン | `bulk-action-restore` | `action: "restore"` |
 
 一括操作バーは editor+ のみ表示。viewer ロールでは一括操作バー全体が非表示。
+1 行以上を選択すると一括操作バーはスクロールに追従する（761px 以上は画面上端、760px 以下はカードの後ろに置き画面下端に固定。CSS `:has` で JS 不要。C5、I-42 で 390 の選択時に画面下端に出ることを実測）。
+
+`?flash=` 付きで着地したとき（キューの終端、一括操作の結果など）はプロジェクト見出しの h1（`project-context-name`）に `tabindex=-1` + `autofocus` を付け、JS 無効でもフォーカスが `<body>` に残らない（C5、I-42。詳細の h1 と同じ規則。JS 有効時は従来どおりクライアント側でも h1 へ）。
 
 ### テストケーステーブル
 
 | 要素名 | 種別 | data-testid | 備考 |
 |---|---|---|---|
-| テーブルコンテナ | テーブル | `testcase-table` | — |
+| 一覧へスキップ | リンク | `skip-to-rows` | C4、I-37。行が 1 件以上あるとき `main` の先頭に置く、フォーカスで現れるリンク（`.skip-link`）。`#testcase-rows`（`tbody`）へ移り、次の Tab で 1 行目。1 行目まで Tab 22 回 → Tab 6 回 + Enter + Tab |
+| テーブルコンテナ | テーブル | `testcase-table` | 視覚的に隠した `<caption>`（「テストケース一覧（絞り込み: …）」）、列見出しは `scope=col`。760px 以下のカードはタイトルのリンクがカード全体を覆い、チェックボックスは 44×44 の当たり判定（I-12）。カードの行は役割が決まっている（C5、I-42。C4 は 3 行で、理由が `title` なしで省略され、最終観測が折り返して 4 行目になるカードがあった）: タイトル（2 行まで、`title` に全文）/ ID · 対象（1 行で省略、`title` に全文）と右端に最終観測 · 信頼度 / 理由（ある時だけ。1 つにつき 1 行、2 行まで、`title` に全文）/ ステータス · 所有 · カテゴリ · 印（無ければ出さない）。最終観測はカードでは ID の行に出し、表の列のセルは隠す。ラベル・「—」・更新は出さない。高さはタイトルの行数と理由の有無だけで決まる（390 の自プロジェクト 19 件で 86 / 105 / 123px の 3 種。320 は所有のピルが長いと印が折り返す） |
 | テーブル行 | 行 | `testcase-row-{id}` | 行全体がクリッカブル（S-10 遷移）。id はテストケース UUID |
 | 行チェックボックス | チェックボックス | `checkbox-row-{id}` | editor+ のみ表示。行クリックのイベント伝播を stop |
-| タイトル列 | テキスト | `cell-title-{id}` | テストケース名。長い場合は省略表示（tooltip で全文） |
-| target 列 | テキスト | `cell-target-{id}` | クラス・メソッド名 |
-| カテゴリ列 | バッジ/アイコン | `cell-category-{id}` | 略称またはアイコン表示 |
+| タイトル列 | テキスト | `cell-title-{id}` | テストケース名。1101px 以上は 1 行で省略（tooltip で全文）、1100px 以下（カードを含む）は 2 行まで折り返し |
+| target | テキスト | `cell-target-{id}` | C3 で列をやめ、タイトルの下の行（ID 8 桁 · 対象 · 理由）に mono 11 で出す。対象の無い行には要素を出さない |
+| 理由 | テキスト | — | 表のセルでは 1 行で省略、カードでは 2 行まで。どちらも `title` に全文（C5、I-42）。drift は「Then に差分」（最新の確定観測と比べて変わったフィールド）、stale / 観測なしは「n日前から観測なし」（識別子の `last_seen_at` の最大。1 分未満は「直近の同期から観測なし」で、詳細と同じ `formatSinceLastSeen`） |
+| 最終観測列 | テキスト | — | 識別子の `last_seen_at` の最大（相対時刻、`title` に UTC と origin）+「信頼度 n%」。観測されたことのないケースは「—」 |
+| 印列 | マーカー | — | drift / stale / 観測なし のマーカー（下の 3 つ）。無ければ「—」 |
+| 観測なしバッジ | バッジ | `badge-unobserved-{id}` | 承認済みで観測されなくなったケース（I-30。サマリーの観測なし件数と同じ条件） |
+| カテゴリ列 | テキスト | `cell-category-{id}` | 「正常系」「異常系」「境界値」「エラーハンドリング」。1 行で省略し `title` に全名（列幅 128px。C3 は 1440 で「エラーハンドリン / グ」と 1 文字で改行した。C4、I-37） |
 | ステータス列 | バッジ | `cell-status-{id}` | draft/approved/archived をバッジ色で区別 |
-| 所有権アイコン | アイコン | `cell-ownership-{id}` | 👻 = machine, 人型アイコン = human |
+| 所有権アイコン | アイコン | `cell-ownership-{id}` | 列見出し「所有」。machine は origin 名（不明なら `machine`）、human は `human` のピル。👻 / 👤 は視覚的に隠して含む |
 | drift バッジ | バッジ | `badge-drift-{id}` | ⚡ drift=true の場合のみ表示 |
 | stale バッジ | バッジ | `badge-stale-{id}` | 🔺 is_stale=true の場合のみ表示 |
-| 更新日時列 | テキスト | `cell-updated-{id}` | 相対時刻表示（例: 2時間前） |
+| 更新日時列 | テキスト | `cell-updated-{id}` | 相対時刻表示（例: 2時間前）。列見出しは「更新」。1100px 以下の表とカードでは出さない（C4、I-37） |
 
 テーブルヘッダ:
 
 | 要素名 | 種別 | data-testid | 備考 |
 |---|---|---|---|
 | タイトル列ヘッダ | テキスト | `th-title` | ソート対応は MVP 後 |
-| target 列ヘッダ | テキスト | `th-target` | — |
-| カテゴリ列ヘッダ | テキスト | `th-category` | — |
+| target 列ヘッダ | テキスト | `th-target` | C3 で対象の列をやめたため、タイトル列見出しの中の補足「ID · 対象」に付く（回帰の契約で見える要素として残す） |
+| カテゴリ列ヘッダ | テキスト | `th-category` | 1100px 以下では列ごと隠す |
 | ステータス列ヘッダ | テキスト | `th-status` | — |
 | 更新日時列ヘッダ | テキスト | `th-updated` | — |
 
@@ -137,8 +163,12 @@
 
 | 要素名 | 種別 | data-testid | 備考 |
 |---|---|---|---|
-| 空状態メッセージ | テキスト表示 | `empty-state` | テストケースが 0 件のとき表示 |
-| 空状態（フィルタ適用時） | テキスト表示 | `empty-state-filtered` | フィルタ結果が 0 件のとき表示。「フィルタをクリア」リンク付き |
+| 空状態（はじめかた） | セクション | `empty-state` | テストケースが 0 件・絞り込みなしのとき。左寄せの案内（`EmptyState align="start"`、参照 `docs/design/juice/c2-brand-a.html`）: 見出し「テストケースがまだありません」+ 説明 + 枠付きの「はじめかた（3 ステップ）」（`onboarding-steps`、項目を罫線で区切る）。フィルタ行は出さない |
+| はじめかた 1: トークン発行 | リンク（副ボタン） | `onboarding-issue-token` | 「API トークンを発行」→ `/projects/:pid/tokens/new`。`token.manage`（admin）のみ。他のロールは「管理者が発行します」の説明だけ |
+| はじめかた 2: 同期の例 | コード | `onboarding-sync-example` | CLI は無いので、同期を始める REST 要求（`POST /api/v1/projects/:pid/sync/start`、`Authorization: Bearer <API トークン>`、`{"origin": …}`）を等幅で示す。「コピー」（`onboarding-sync-copy`、`.btn-sm`）は JS 有効時だけ現れる |
+| はじめかた 3 | テキスト | — | 「下書きをレビュー」 |
+| 手動作成 | リンク（副ボタン） | `empty-state-create` | 破線枠の中に「エージェントを使わずに…」+「手動でテストケースを作成」。editor+ |
+| 空状態（フィルタ適用時） | テキスト表示 | `empty-state-filtered` | 見出しに検索語（「「q」に一致するテストケースはありません」）。説明に絞り込みの要約（`empty-state-filtered-summary`）。「絞り込みをすべて解除」（`empty-state-clear-filters`）と、検索語とほかの条件があるときは「検索語だけ外す」（`empty-state-clear-q`） |
 
 ---
 
@@ -148,9 +178,9 @@
 |---|---|
 | viewer ロール | 新規作成ボタン・チェックボックス・一括操作バー非表示 |
 | editor+ ロール | 全要素表示 |
-| テストケース 0 件（フィルタなし） | 空状態メッセージ + 新規作成誘導 |
-| テストケース 0 件（フィルタあり） | 「該当するテストケースがありません」+ フィルタクリアリンク |
-| 同期データなし | 同期サマリーパネル非表示 |
+| テストケース 0 件（フィルタなし） | 「はじめかた」（トークン → 同期 → レビュー）+ 手動作成。フィルタ行は非表示 |
+| テストケース 0 件（フィルタあり） | 検索語・絞り込みの要約 + 解除リンク |
+| 同期データなし・draft 0 件 | 同期サマリーパネル非表示 |
 | 同期データあり | 同期サマリーパネル表示 |
 | 選択中テストケースあり | 一括操作メニューが enabled |
 | 選択中テストケースなし | 一括操作メニューが disabled |
@@ -172,7 +202,7 @@
 | アクション | 遷移先 | 備考 |
 |---|---|---|
 | 新規作成ボタン押下 | S-09 テストケース作成 | editor+ のみ |
-| テーブル行クリック | S-10 テストケース詳細 | `/projects/:pid/testcases/:id` |
+| テーブル行クリック | S-10 テストケース詳細 | `/projects/:pid/testcases/:id`。絞り込み・ページ送り中は `?from=<一覧のクエリ>` を付け、詳細のレビューキュー（n / N・前へ / 次へ・承認して次へ）と戻り先に使う |
 | 一括操作メニュー選択 | S-15 一括操作確認ダイアログ | ダイアログ表示 |
 | 戻るリンク押下 | S-06 プロジェクト一覧 | — |
 | 設定タブ（プロジェクトコンテキストヘッダ内） | S-16 API トークン一覧 | admin のみ表示 |

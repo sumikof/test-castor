@@ -20,14 +20,15 @@
 | S-02 ログイン | `/login` | `login.*` | `/login?login` | 303 `/projects` |
 | ログアウト（全画面のヘッダー） | — | `logout.*`（GET は 404） | `/logout?logout` | 303 `/login` |
 | S-06 プロジェクト一覧 | `/projects` | `projects/index.*` | — | — |
-| S-07 プロジェクト作成 | `/projects/new` | `projects/new.*` | `/projects/new?create` | 303 `/projects?flash=project_created` |
+| S-07 プロジェクト作成 | `/projects/new` | `projects/new.*` | `/projects/new?create` | 303 `/projects?flash=project_created#project-<id>`（新しい行へ。I-44） |
 | S-08 テストケース一覧 | `/projects/:pid/testcases`（フィルタはクエリ） | `projects/[pid]/testcases/index.*` | — | — |
 | S-15 一括操作の確認 | `…/testcases/bulk-confirm?action=…&ids[]=…` | `projects/[pid]/testcases/bulk-confirm.*` | `…/bulk-confirm?execute` | 303 一覧（結果は flash） |
 | S-09 テストケース作成 | `…/testcases/new` | `projects/[pid]/testcases/new.*` | `…/testcases/new?create` | 303 詳細 `?flash=testcase_created` |
 | S-10/12/13/14 詳細・Diff・Gherkin・履歴 | `…/testcases/:id`（`?tab=basic-info\|gherkin\|diff\|history\|identities`） | `projects/[pid]/testcases/[id]/index.*` | — | — |
-| S-11 テストケース編集 | `…/testcases/:id/edit` | `projects/[pid]/testcases/[id]/edit.*` | `…/edit?save` | 303 詳細 `?flash=testcase_updated`（machine→human 遷移時は `testcase_ownership_transitioned`）。競合は 200 + `occ-conflict-banner` |
-| 状態変更の確認（承認・差し戻し・アーカイブ・復帰） | `…/testcases/:id/status-confirm?to=…` | `projects/[pid]/testcases/[id]/status-confirm.*` | `…/status-confirm?changeStatus` | 303 詳細（flash は遷移ごと。競合は `occ_conflict`） |
-| fingerprint 採用（drift 解消）の確認 | `…/testcases/:id/accept-fingerprint-confirm` | `projects/[pid]/testcases/[id]/accept-fingerprint-confirm.*` | `…/accept-fingerprint-confirm?accept` | 303 詳細の Diff タブ |
+| S-11 テストケース編集 | `…/testcases/:id/edit` | `projects/[pid]/testcases/[id]/edit.*` | `…/edit?save` | 303 詳細 `?flash=testcase_updated`（machine→human 遷移時は `testcase_ownership_transitioned`）。drift が残れば詳細の Diff タブ。`from` を引き継ぐ。`?prefill=observed` で観測値の事前入力（I-08）。「保存して drift を解消」（`resolve=observed` + hidden `observation`）は保存と fingerprint の採用を 1 バッチで行い 303 詳細 `?flash=testcase_updated_drift_accepted`（`from` 付きなら一覧の次のケース。I-29）。競合は 200 + `occ-conflict-banner`、確認後に新しい観測が届いていれば 200 + フォームのエラー |
+| 状態変更の確認（承認・差し戻し・アーカイブ・復帰） | `…/testcases/:id/status-confirm?to=…` | `projects/[pid]/testcases/[id]/status-confirm.*` | `…/status-confirm?changeStatus` | 303 詳細（flash は遷移ごと。競合は `occ_conflict`）。承認して次へ（`next`）と、`from` 付きのアーカイブは一覧の次のケース（無ければ `from` の一覧）へ（I-01 / I-20） |
+| fingerprint 採用（drift 解消）の確認 | `…/testcases/:id/accept-fingerprint-confirm` | `projects/[pid]/testcases/[id]/accept-fingerprint-confirm.*` | `…/accept-fingerprint-confirm?accept` | 303 詳細の Diff タブ `?flash=testcase_drift_accepted`。`from` 付きなら一覧の次のケース（無ければ一覧）へ（I-20）。hidden `observation` で表示した観測を固定し、確認後に新しい観測が届いていれば `testcase_observation_changed`、version 競合は `occ_conflict`（どちらも何も変えない。I-27） |
+| 観測内容の採用の確認 | `…/testcases/:id/adopt-observation-confirm` | `projects/[pid]/testcases/[id]/adopt-observation-confirm.*` | `…/adopt-observation-confirm?adopt` | 303 詳細の Diff タブ `?flash=testcase_observation_adopted`（`from` 付きなら一覧の次のケース）。hidden `observation` で確認した観測を固定し、1 バッチで書く（I-27）。drift なしは `testcase_no_drift`、確認後に新しい観測が届いていれば `testcase_observation_changed`、version 競合は `occ_conflict`（どちらも何も変えない。I-08。S-12） |
 | S-16 API トークン一覧 | `/projects/:pid/tokens` | `projects/[pid]/tokens/index.*` | — | — |
 | S-17 トークン発行・発行結果 | `…/tokens/new` | `projects/[pid]/tokens/new.*` | `…/tokens/new?issue` | **200**（平文を 1 回だけ表示、`Cache-Control: no-store`。リダイレクトしない） |
 | トークン失効の確認 | `…/tokens/:id/revoke-confirm` | `projects/[pid]/tokens/[id]/revoke-confirm.*` | `…/revoke-confirm?revoke` | 303 `…/tokens?flash=token_revoked` |
@@ -39,6 +40,10 @@
 
 - 検証エラーはどのアクションも 200 で同じページを再描画し、フィールドの下にエラー（`aria-invalid` + testid `*-error`）と入力値を出す。
 - 未ログインは 302 `/login?flash=session_expired`、権限不足は 403 ページ（`page-403-title`）。別オリジンからの POST は 403。
+- エラーページ（C4、I-40、`docs/design/juice/c4-create-b.html`、`src/ui/components/error-page.tsx`）: 枠付きの 1 枚に状態コード（mono）とマーカー、h1、説明、事実の箱、「プロジェクト一覧へ」（`error-back-projects`）と JS 時だけ「前のページへ」（`error-back-history`、`history.back()`）。
+  - 404: h1「このページは観測されていません」（`page-404-title`）、説明（`page-404-message`）、事実（`page-404-facts`）はリクエストパス（パスだけ、クエリは出さない）と、テストケースの URL なら ID の前方一致で探すヒント。
+  - 403: h1「この領域を操作する権限がありません」（`page-403-title`）、説明（`page-403-message`）、事実（`page-403-roles`）は現在のロールと、ページのガードが能力を知っているとき必要なロール（`requirePageUser` は 403 の message に `insufficient role: <capability>` を入れ、`CAPABILITY_MIN_ROLE` から「編集者（editor）以上 — テストケースの作成・編集・承認」を作る）。
+  - その他（500 など）: h1「エラーが発生しました」（`page-error-title`）、説明（`page-error-message`）。ステータスコードは変えない（403 / 404 / 500 のまま）。
 - S-03/S-04（パスワードリセット）、S-05（ダッシュボード）、S-21（レポート）は未実装（ページが無いので 404）。
 
 ### 画面文書と実装の testid の差異（修正済み）
@@ -93,50 +98,66 @@
 
 ## 共通レイアウト
 
-### グローバルヘッダー `[※]`
+> **見た目の正本は [DESIGN.md](../DESIGN.md)**（2026-12 の UI 刷新。経緯は [design/decisions.md](design/decisions.md)）。以下は構成要素と testid の対応。
 
-全認証済みページに共通のヘッダー。
+### グローバルヘッダー（`global-header`）
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│ TMS ロゴ    [ダッシュボード] [プロジェクト]                  │
-│                                    [ユーザー管理(admin)]     │
-│                                    ○ 田中太郎 ▼             │
-│                                      ├ プロフィール         │
-│                                      └ ログアウト           │
-└─────────────────────────────────────────────────────────────┘
-```
-
-- ナビゲーション: ダッシュボード、プロジェクト一覧
-- ユーザー管理リンク（admin ロールのみ表示）
-- ユーザーメニュー（プロフィール、ログアウト）
-
-### プロジェクトコンテキストヘッダー `[※]`
-
-プロジェクト配下の画面に表示。プロジェクト内のナビゲーション。
+全認証済みページに共通のヘッダー（`src/ui/components/frame.tsx`）。
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│ ← プロジェクト一覧    payment-service                       │
-│ [テストケース] [API トークン(admin)] [設定(admin)]           │
-└─────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ ≫ TMS   プロジェクト  ユーザー管理(admin)                 (田) 田中太郎 ▾ │
+│                                                     ├ 田中太郎 / 管理者 │
+│                                                     ├ プロフィール      │
+│                                                     └ ログアウト        │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-### パンくずリスト `[※]`
+- ナビゲーション: プロジェクト（`nav-projects`）、ユーザー管理（`nav-admin-users`、admin のみ）
+- ユーザーメニュー（`<details>`、`user-menu-toggle` に表示名）: プロフィール、ログアウト。幅 760px 以下では主ナビをこのメニューの中に出す
+- ダッシュボード（S-05）は未実装のためリンクしない
 
-現在位置を示す。プロジェクト配下の深い階層で特に必要。
+### プロジェクト見出しブロック（`project-context-header`）
+
+プロジェクト配下の一覧画面（S-08、S-16）に表示。戻りリンク・プロジェクト名（h1）・画面の主操作・サブナビを 1 ブロックにまとめる。
 
 ```
-プロジェクト > payment-service > テストケース > 有効期限切れカードで決済を試みると...
+┌──────────────────────────────────────────────────────────────────────┐
+│ プロジェクト一覧                                                       │
+│ payment-service  (h1)                              [+ 新規テストケース] │
+│ テストケース  API トークン(admin)                                      │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-### 通知・トースト `[※]`
+- `project-context-back`（→ `/projects`。S-08 では中の文字に `link-back-to-project`）、`project-context-name`（h1。S-08 では中に `project-name`）、`nav-testcases`、`nav-tokens`（admin）
+- 旧実装の「設定」リンク（`nav-settings`、API トークンと同じ URL）は重複のため廃止した
 
-操作結果のフィードバック。画面右上に一時表示。
+### パンくずリスト（`breadcrumb`）
 
-- 成功: 「テストケースを承認しました」「トークンを発行しました」
-- エラー: 「更新が競合しました。最新の内容を確認してください」（OCC 409）
-- 警告: 「このテストケースを編集すると、以後 Discovery による自動更新が停止します」
+詳細・編集など深い階層の画面に表示し、戻り導線はパンくずに一本化する（プロジェクト見出しブロックは出さない）。
+
+```
+プロジェクト / payment-service / テストケース / 有効期限切れカードで決済を試みると...
+```
+
+- S-10/S-11 では「テストケース」の項目の文字に `link-back-to-list` が付く
+
+### 通知（フラッシュ、`toast`）
+
+操作結果のフィードバック。ページ見出しの直下にインラインで表示する（画面を覆わない）。JS 有効時は「閉じる」で隠せる。文言の正本は `src/ui/flash.ts`。
+
+- 成功: 「テストケースを承認しました」「トークンを発行しました」（緑）
+- エラー: 「更新が競合しました。最新の内容を確認してください」（OCC 409、赤、`role=alert`）
+- 警告: 「所有権が machine から human に変更されました…」（橙）
+- JS 有効時は `main` の外に常設の live region（role=status / alert）を置き、水和後に文言を書き込んで読み上げる。「閉じる」で本文の h1 へフォーカスを移し、URL の `?flash=` を消す
+
+### フォームエラー要約（`form-error-summary`）
+
+`ValidatedForm` を使う全フォーム（S-02、S-07、S-09、S-11、S-16 の発行、S-19、セットアップ）で、サーバ検証エラーで再描画されたときにフォーム先頭へ要約（`.banner-error`、`role=region` + 見出しへの `aria-labelledby`、「入力内容を確認してください（n 件）」）を出す。項目は欄の見える名前で書く（例「パラメータ 1 の期待値を入力してください」）。JS 有効時は要約にフォーカスし（`role=alert` は付けず読み上げは 1 回）、各項目は該当欄へのリンク（`href` は欄の実際の id）になる。クライアント検証で送信を止めたときは最初の不正な欄へフォーカスする。
+
+### フォーカス管理
+
+クライアント遷移でパスが変わったら本文の h1 へフォーカスする（同じパスのクエリ変更では動かさない）。ダイアログを Esc・✕・キャンセルで閉じたら開いた要素へ戻す。
 
 ---
 
@@ -290,8 +311,9 @@ S-10 テストケース詳細（drift バッジ表示）
   ↓ 構造化Diff タブ
 S-12 構造化Diffビュー（canonical vs 最新観測の差分表示）
   ↓ 判断分岐
-  ├─ コード側が正しい場合: accept-fingerprint → drift 解消 → S-10
-  ├─ テスト仕様の更新が必要: S-11 編集 → 保存 → accept-fingerprint → S-10
+  ├─ コード側が正しい（観測どおりに直す）: 観測内容を採用 → 確認 → 内容を置換 + drift 解消 → 一覧の次のケース
+  ├─ 観測を手直しして取り込む: 観測を基に編集（S-11、事前入力 + 参照ペイン）→ 保存 → Diff タブ → drift を解消 → 次のケース
+  ├─ 現在の仕様が正しい（観測を受け入れるだけ）: drift を解消（現在の仕様を維持）→ 次のケース
   └─ コード側がバグ: そのまま S-08 に戻る
 ```
 
@@ -356,6 +378,7 @@ S-08 テストケース一覧（トースト: 15件を承認しました）
 | S-10 テストケース詳細 | 構造化 Diff | canonical vs 最新観測の差分表示 | `GET .../testcases/:id/diff` |
 | S-11 テストケース編集 | machine→human 遷移の警告 | 不可逆遷移の意図しない発動を防止 | `PATCH .../testcases/:id` (ownership) |
 | S-12 構造化 Diff ビュー | accept-fingerprint | drift 解消操作 | `POST .../testcases/:id/accept-fingerprint` |
+| S-12 構造化 Diff ビュー | 観測内容を採用 | 4 フィールドの置換 + drift 解消（2 段の更新） | `PATCH .../testcases/:id` → `POST .../accept-fingerprint` |
 | S-13 Gherkin ビュー | コピー・エクスポートボタン | 仕様書としての共有に必要 | `GET .../testcases/:id?format=gherkin` |
 
 ### 共通要素の追加（UI 設計のみ）

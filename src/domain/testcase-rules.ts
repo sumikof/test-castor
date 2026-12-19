@@ -115,6 +115,18 @@ export function computeHumanPatch(
   };
 }
 
+/** What an approval would leave open: an unresolved drift (I-28) or a stale case (I-36). */
+export type ApprovalFlag = 'drift' | 'stale';
+
+/**
+ * The flags of a case an approval would keep (drift first). The single confirmation warns about them
+ * and starts on the safe step; the UI's bulk approval leaves flagged drafts out unless the user
+ * includes them explicitly (I-41). Same columns as the list's drift / stale signals.
+ */
+export function approvalFlags(tc: { drift: boolean; isStale: boolean }): Array<ApprovalFlag> {
+  return [...(tc.drift ? (['drift'] as const) : []), ...(tc.isStale ? (['stale'] as const) : [])];
+}
+
 export type BulkDecision =
   | { kind: 'update'; newStatus: Status; ownershipTransition: boolean }
   | { kind: 'skip' }

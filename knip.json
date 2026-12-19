@@ -16,5 +16,6 @@
     "{src,pages,routes,middleware,crons,durable-objects,db,tests/unit,tests/db,scripts}/**/*.{ts,tsx,mjs}",
     "*.ts"
   ],
-  "ignore": ["tests/regression/**"]
+  "ignore": ["tests/regression/**"],
+  "ignoreDependencies": ["@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono"]
 }

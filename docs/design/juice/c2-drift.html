@@ -1,0 +1,3312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TC-042 返金済みの決済に再度返金を要求すると 409 を返す — payment-service | TMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+      --bg-code: #fafafa;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Sync & Health */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-count: #146c3f;
+      --sync-dot: #2f9e6a;
+      --sync-border: #c5e8d4;
+
+      /* Status Pills */
+      --status-approved-bg: #f5f5f5;
+      --status-approved-ink: #525257;
+      --status-draft-bg: #f0f7ff;
+      --status-draft-ink: #1f5c94;
+      --status-archived-bg: #f7f6f5;
+      --status-archived-ink: #8f4f2d;
+
+      /* Ownership & Drift / Stale */
+      --agent-bg: #f7f6f5;
+      --agent-ink: #85582b;
+      --agent-dot: #b87a3c;
+      --human-bg: #f5f5f5;
+      --human-ink: #525257;
+      --human-dot: #8c8c91;
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+      --stale-bg: #f5f5f5;
+      --stale-ink: #525257;
+
+      /* Diff */
+      --diff-del-bg: #fef2f2;
+      --diff-del-ink: #991b1b;
+      --diff-del-gutter: #fde2e2;
+      --diff-add-bg: #ecfdf5;
+      --diff-add-ink: #146c3f;
+      --diff-add-gutter: #d1fae5;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+
+      /* Shadows (only menus and focus) */
+      --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      overflow-x: hidden;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--ink-active);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      text-decoration: none;
+      z-index: 100;
+    }
+    .skip-link:focus {
+      left: 16px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .sheet {
+      max-width: 1408px;
+      margin: 0 auto;
+      background: var(--bg-page);
+    }
+
+    /* Header / App Navigation */
+    .app-header {
+      height: 56px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+      gap: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.32px;
+      flex-shrink: 0;
+    }
+
+    .brand-svg {
+      width: 22px;
+      height: 18px;
+      display: block;
+      color: var(--brand-mark);
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      position: relative;
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      letter-spacing: -0.13px;
+      padding: 4px 0;
+      transition: color 140ms ease;
+    }
+
+    .nav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1px;
+      background: var(--ink-primary);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 180ms ease;
+    }
+
+    .nav-link:hover::after,
+    .nav-link[aria-current="page"]::after {
+      transform: scaleX(1);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    /* User Menu */
+    .user-menu {
+      position: relative;
+    }
+
+    .user-menu summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      border-radius: var(--radius-full);
+      padding: 2px;
+      color: var(--ink-secondary);
+    }
+
+    .user-menu summary:hover {
+      color: var(--ink-primary);
+    }
+
+    .user-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .menu-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 200px;
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-menu);
+      padding: 4px;
+      z-index: 40;
+    }
+
+    .menu-header {
+      padding: 6px 10px 8px;
+      border-bottom: 1px solid var(--line-hairline);
+      margin-bottom: 4px;
+    }
+
+    .menu-name {
+      display: block;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .menu-role {
+      display: block;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      text-decoration: none;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+    }
+
+    .menu-item:hover {
+      background: var(--bg-pill-hover);
+    }
+
+    /* Review Navigation Bar (Breadcrumb + Queue Pager) */
+    .review-topbar {
+      padding: 12px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-header-rule);
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      min-width: 0;
+    }
+
+    .breadcrumb a,
+    .breadcrumb-link-btn {
+      color: var(--ink-secondary);
+      text-decoration: none;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
+      transition: color 140ms ease;
+    }
+
+    .breadcrumb a:hover,
+    .breadcrumb-link-btn:hover {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .breadcrumb-sep {
+      color: var(--line-control);
+      user-select: none;
+    }
+
+    .breadcrumb-current {
+      color: var(--ink-primary);
+      font-weight: 500;
+      max-width: 380px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .review-pager {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .review-filter-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--drift-ink);
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      white-space: nowrap;
+      font-weight: 500;
+    }
+
+    .review-position {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      min-width: 36px;
+      text-align: center;
+    }
+
+    .pager-buttons {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Case Detail Header */
+    .case-head {
+      padding: 18px 10px 0;
+    }
+
+    .case-head-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px 24px;
+      flex-wrap: wrap;
+    }
+
+    .case-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 520px;
+    }
+
+    .case-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .case-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .case-h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    /* Labeled Attributes Row */
+    .attr-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+
+    .attr-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .attr-label {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .case-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #2b2b2e;
+    }
+
+    .btn-primary:active:not(:disabled) {
+      background: #000000;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-secondary:active:not(:disabled) {
+      background: var(--bg-pressed);
+    }
+
+    .btn-secondary:disabled {
+      color: var(--ink-icon-muted);
+      border-color: var(--line-hairline);
+      background: var(--bg-header-rule);
+      cursor: not-allowed;
+    }
+
+    .btn-secondary.is-compact {
+      height: 28px;
+      padding: 4px 9px;
+    }
+
+    .btn-drift {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-page);
+      color: var(--drift-ink);
+      border: 1px solid var(--drift-border);
+      border-radius: var(--radius-md);
+      padding: 5px 11px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-drift:hover:not(:disabled) {
+      border-color: var(--drift-ink);
+      background: #ffffff;
+    }
+
+    .btn-text {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .btn-text:hover {
+      background: var(--bg-pill-hover);
+      color: var(--ink-primary);
+    }
+
+    /* Dots, Pills & Tags */
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-new { background: var(--sync-dot); }
+    .dot-drift { background: var(--agent-dot); }
+    .dot-stale { background: var(--human-dot); }
+    .dot-approved { background: var(--human-dot); }
+    .dot-draft { background: #2467a5; }
+    .dot-archived { background: var(--agent-dot); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .pill-approved {
+      background: var(--status-approved-bg);
+      color: var(--status-approved-ink);
+    }
+
+    .pill-draft {
+      background: var(--status-draft-bg);
+      color: var(--status-draft-ink);
+    }
+
+    .pill-agent {
+      background: var(--agent-bg);
+      color: var(--agent-ink);
+    }
+
+    .pill-human {
+      background: var(--human-bg);
+      color: var(--human-ink);
+    }
+
+    .tag-drift {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      color: var(--drift-ink);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .tag-changed {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      color: var(--drift-ink);
+      font-size: 10.5px;
+      line-height: 14px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .tag-unchanged {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--bg-avatar);
+      color: var(--ink-secondary);
+      font-size: 10.5px;
+      line-height: 14px;
+      font-weight: 400;
+      flex-shrink: 0;
+    }
+
+    /* Flash Banner */
+    .banner-stack {
+      padding: 12px 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .flash-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--sync-bg);
+      border: 1px solid var(--sync-border);
+      color: var(--sync-ink);
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-banner[hidden] {
+      display: none;
+    }
+
+    .flash-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flash-close {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--sync-ink);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-close:hover {
+      background: rgba(20, 108, 63, 0.12);
+    }
+
+    /* Tabs */
+    .case-tabs {
+      padding: 16px 10px 0;
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      border-bottom: 1px solid var(--line-hairline);
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      position: relative;
+      appearance: none;
+      background: transparent;
+      border: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+      padding: 0 0 10px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 140ms ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink-primary);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 1.5px;
+      background: var(--ink-primary);
+    }
+
+    .tab-count {
+      font-size: 11px;
+      line-height: 14px;
+      padding: 1px 6px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tab Panels */
+    .tab-panel {
+      padding: 20px 10px 36px;
+    }
+
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    /* ============================================================
+       SCREEN 1: DIFF DECISION PANEL & FIELD DIFFS
+       ============================================================ */
+    .decision-card {
+      border: 1px solid var(--drift-border);
+      background: var(--drift-bg);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .decision-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px 20px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--drift-border);
+      margin-bottom: 12px;
+    }
+
+    .decision-summary {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .decision-title {
+      margin: 0;
+      font-size: 13px;
+      line-height: 19px;
+      font-weight: 500;
+      color: var(--drift-ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .decision-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    .decision-meta strong {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .decision-options {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .decision-option {
+      background: var(--bg-page);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .decision-option.is-primary {
+      border-color: var(--line-control);
+    }
+
+    .decision-option-desc {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    .decision-option-act {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .decision-option-act button {
+      width: 100%;
+    }
+
+    /* Diff Legend & Cards */
+    .diff-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .diff-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+      border: 1px solid transparent;
+    }
+
+    .legend-swatch.is-del {
+      background: var(--diff-del-bg);
+      border-color: var(--diff-del-gutter);
+    }
+
+    .legend-swatch.is-add {
+      background: var(--diff-add-bg);
+      border-color: var(--diff-add-gutter);
+    }
+
+    .diff-field-card {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .diff-field-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .diff-field-card.is-changed {
+      border-color: var(--line-control);
+    }
+
+    .diff-field-head {
+      padding: 7px 12px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      line-height: 16px;
+    }
+
+    .diff-field-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .diff-stat {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .diff-lines {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 18px;
+    }
+
+    .diff-line {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .diff-line:last-child {
+      border-bottom: 0;
+    }
+
+    .diff-sign {
+      text-align: center;
+      padding: 6px 0;
+      user-select: none;
+      font-weight: 500;
+    }
+
+    .diff-text {
+      padding: 6px 12px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .diff-line.is-ctx {
+      background: var(--bg-page);
+      color: var(--ink-secondary);
+    }
+
+    .diff-line.is-ctx .diff-sign {
+      background: var(--bg-header-rule);
+      color: var(--ink-secondary);
+    }
+
+    .diff-line.is-del {
+      background: var(--diff-del-bg);
+      color: var(--diff-del-ink);
+    }
+
+    .diff-line.is-del .diff-sign {
+      background: var(--diff-del-gutter);
+      color: var(--diff-del-ink);
+    }
+
+    .diff-line.is-add {
+      background: var(--diff-add-bg);
+      color: var(--diff-add-ink);
+    }
+
+    .diff-line.is-add .diff-sign {
+      background: var(--diff-add-gutter);
+      color: var(--diff-add-ink);
+    }
+
+    .diff-inline-del {
+      background: #fecaca;
+      border-radius: 3px;
+      padding: 0 3px;
+      font-weight: 500;
+    }
+
+    .diff-inline-add {
+      background: #bbf7d0;
+      border-radius: 3px;
+      padding: 0 3px;
+      font-weight: 500;
+    }
+
+    .empty-panel {
+      padding: 36px 16px;
+      text-align: center;
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      color: var(--ink-secondary);
+      font-size: 13px;
+      background: var(--bg-header-rule);
+    }
+
+    /* ============================================================
+       SCREEN 2: EDIT BASED ON OBSERVATION (TWO-PANE)
+       ============================================================ */
+    .edit-view[hidden],
+    .detail-view[hidden] {
+      display: none;
+    }
+
+    .edit-header {
+      padding: 16px 10px 14px;
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px 20px;
+      flex-wrap: wrap;
+    }
+
+    .edit-header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .edit-h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 24px;
+      font-weight: 500;
+      letter-spacing: -0.3px;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .edit-sub {
+      margin: 0;
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-secondary);
+    }
+
+    .edit-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .edit-workspace {
+      padding: 18px 10px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .edit-form {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .field-group {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      overflow: hidden;
+    }
+
+    .field-group.is-modified {
+      border-color: var(--drift-border);
+      box-shadow: inset 3px 0 0 var(--agent-dot);
+    }
+
+    .field-head {
+      padding: 8px 12px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .field-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .field-body {
+      padding: 10px 12px;
+    }
+
+    .text-input,
+    .text-area {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 19px;
+      color: var(--ink-primary);
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      transition: border-color 140ms ease;
+    }
+
+    .text-area {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 19px;
+      resize: vertical;
+      min-height: 82px;
+    }
+
+    .text-input:hover,
+    .text-area:hover {
+      border-color: var(--line-hover);
+    }
+
+    .text-input:focus,
+    .text-area:focus {
+      outline: none;
+      border-color: var(--line-focus);
+      box-shadow: 0 0 0 2px rgba(29, 92, 158, 0.14);
+    }
+
+    .field-hint {
+      margin: 6px 0 0;
+      font-size: 11px;
+      line-height: 15px;
+      color: var(--ink-secondary);
+    }
+
+    /* Editable Parameters Table */
+    .param-edit-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .param-edit-table thead th {
+      text-align: left;
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-header-rule);
+    }
+
+    .param-edit-table tbody td {
+      padding: 8px;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .param-edit-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .param-edit-table tbody tr.is-row-changed {
+      background: #fffcf8;
+    }
+
+    .param-input {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-xs);
+      padding: 5px 7px;
+    }
+
+    .param-input.is-mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      resize: vertical;
+      min-height: 52px;
+    }
+
+    .param-input:focus {
+      outline: none;
+      border-color: var(--line-focus);
+    }
+
+    .param-foot {
+      padding: 8px 12px;
+      background: var(--bg-header-rule);
+      border-top: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .form-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 6px;
+    }
+
+    /* Right Reference Pane */
+    .ref-pane {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      overflow: hidden;
+      position: sticky;
+      top: 16px;
+    }
+
+    .ref-pane-head {
+      padding: 10px 14px 0;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .ref-pane-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .ref-tabs {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .ref-tab-btn {
+      position: relative;
+      appearance: none;
+      background: transparent;
+      border: 0;
+      padding: 0 0 9px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ref-tab-btn:hover {
+      color: var(--ink-primary);
+    }
+
+    .ref-tab-btn[aria-selected="true"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .ref-tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 1.5px;
+      background: var(--ink-primary);
+    }
+
+    .ref-pane-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+    }
+
+    .ref-block {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .ref-block.is-changed {
+      border-color: var(--drift-border);
+    }
+
+    .ref-block-head {
+      padding: 6px 10px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .ref-block-body {
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--ink-primary);
+    }
+
+    .ref-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ref-list li {
+      overflow-wrap: anywhere;
+    }
+
+    .ref-list li.is-highlight-old {
+      background: var(--diff-del-bg);
+      color: var(--diff-del-ink);
+      padding: 3px 6px;
+      border-radius: var(--radius-xs);
+    }
+
+    .ref-list li.is-highlight-new {
+      background: var(--diff-add-bg);
+      color: var(--diff-add-ink);
+      padding: 3px 6px;
+      border-radius: var(--radius-xs);
+    }
+
+    .ref-param-item {
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line-hairline);
+      font-size: 11.5px;
+      line-height: 16px;
+    }
+
+    .ref-param-item:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .ref-param-item:first-child {
+      padding-top: 0;
+    }
+
+    /* ============================================================
+       SHARED DETAIL COMPONENTS (Basic, Gherkin, History, Identity)
+       ============================================================ */
+    .basic-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .basic-main {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+    }
+
+    .subblock-title {
+      margin: 0 0 10px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      letter-spacing: -0.1px;
+    }
+
+    .steps-list {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .step-row {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-page);
+    }
+
+    .step-row:last-child {
+      border-bottom: 0;
+    }
+
+    .step-keyword {
+      padding: 10px 12px;
+      background: var(--bg-header-rule);
+      border-right: 1px solid var(--line-hairline);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .step-keyword.is-given { color: #1f5c94; }
+    .step-keyword.is-when { color: #85582b; }
+    .step-keyword.is-then { color: #146c3f; }
+
+    .step-body {
+      padding: 10px 14px;
+      margin: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .step-body li {
+      font-size: 13px;
+      line-height: 19px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-xs);
+      padding: 1px 5px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .data-table-wrap {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .data-table thead th {
+      text-align: left;
+      font-size: 11px;
+      line-height: 15px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: var(--bg-header-rule);
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .data-table tbody tr {
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .data-table tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    .data-table tbody tr:hover {
+      background: var(--bg-row-hover);
+    }
+
+    .data-table tbody td {
+      padding: 9px 12px;
+      vertical-align: top;
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .mono-cell {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 17px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .json-snippet {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 16px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      color: var(--ink-primary);
+    }
+
+    .tag-list {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 14px;
+      font-family: var(--font-mono);
+    }
+
+    .prop-card {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      overflow: hidden;
+    }
+
+    .prop-card-head {
+      padding: 9px 14px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .prop-list {
+      margin: 0;
+      padding: 0;
+    }
+
+    .prop-row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 8px;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--line-hairline);
+      align-items: start;
+    }
+
+    .prop-row:last-child {
+      border-bottom: 0;
+    }
+
+    .prop-row dt {
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    .prop-row dd {
+      margin: 0;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .gherkin-card {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-code);
+    }
+
+    .gherkin-head {
+      padding: 8px 12px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .gherkin-filename {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    .gherkin-pre {
+      margin: 0;
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 19px;
+      color: var(--ink-primary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .timeline {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border-left: 1px solid var(--line-hairline);
+      margin-left: 8px;
+    }
+
+    .timeline-item {
+      position: relative;
+      padding: 0 0 18px 20px;
+    }
+
+    .timeline-item:last-child {
+      padding-bottom: 4px;
+    }
+
+    .timeline-dot {
+      position: absolute;
+      left: -4.5px;
+      top: 5px;
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-full);
+      background: var(--bg-page);
+      border: 1.5px solid var(--line-hover);
+    }
+
+    .timeline-dot.is-agent { border-color: var(--agent-dot); }
+    .timeline-dot.is-human { border-color: var(--ink-primary); }
+
+    .timeline-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-bottom: 6px;
+    }
+
+    .action-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+    }
+
+    .timeline-time {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .change-box {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-header-rule);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .change-row {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      font-size: 12px;
+      line-height: 17px;
+    }
+
+    .change-field {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      min-width: 110px;
+    }
+
+    .change-before {
+      color: var(--diff-del-ink);
+      background: var(--diff-del-bg);
+      padding: 1px 5px;
+      border-radius: var(--radius-xs);
+      text-decoration: line-through;
+      overflow-wrap: anywhere;
+    }
+
+    .change-after {
+      color: var(--diff-add-ink);
+      background: var(--diff-add-bg);
+      padding: 1px 5px;
+      border-radius: var(--radius-xs);
+      overflow-wrap: anywhere;
+    }
+
+    /* Responsive: Tablet (<= 1040px) */
+    @media (max-width: 1040px) {
+      .basic-grid,
+      .edit-workspace {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+
+      .ref-pane {
+        position: static;
+      }
+
+      .ref-pane-body {
+        max-height: none;
+      }
+
+      .decision-options {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Responsive: Mobile (<= 760px) */
+    @media (max-width: 760px) {
+      body {
+        padding: 10px;
+      }
+
+      .app-header {
+        padding: 0 4px;
+      }
+
+      .app-nav {
+        display: none;
+      }
+
+      .review-topbar,
+      .case-head,
+      .banner-stack,
+      .case-tabs,
+      .tab-panel,
+      .edit-header,
+      .edit-workspace {
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+
+      .review-topbar {
+        background: var(--bg-page);
+      }
+
+      .breadcrumb-current {
+        max-width: 210px;
+      }
+
+      .review-pager {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .case-actions,
+      .edit-header-actions {
+        width: 100%;
+      }
+
+      .edit-header-actions .btn-primary {
+        flex: 1 1 auto;
+      }
+
+      .step-row {
+        grid-template-columns: 1fr;
+      }
+
+      .step-keyword {
+        border-right: 0;
+        border-bottom: 1px solid var(--line-hairline);
+        padding: 6px 12px;
+      }
+
+      .data-table,
+      .data-table tbody,
+      .data-table tr,
+      .data-table td,
+      .param-edit-table,
+      .param-edit-table tbody,
+      .param-edit-table tr,
+      .param-edit-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .data-table thead,
+      .param-edit-table thead {
+        display: none;
+      }
+
+      .data-table tbody tr,
+      .param-edit-table tbody tr {
+        padding: 10px 8px;
+      }
+
+      .data-table tbody td,
+      .param-edit-table tbody td {
+        padding: 4px 0;
+        border-bottom: 0;
+      }
+
+      .data-table tbody td[data-label]::before,
+      .param-edit-table tbody td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 11px;
+        line-height: 14px;
+        color: var(--ink-secondary);
+        font-family: var(--font-sans);
+        margin-bottom: 3px;
+      }
+
+      .prop-row {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">メインコンテンツへ移動</a>
+
+  <div class="sheet">
+    <!-- App Navigation -->
+    <header class="app-header">
+      <div class="header-left">
+        <a href="#projects" class="brand" aria-label="TMS ホーム">
+          <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="5 6 12 12 19 6"></polyline>
+            <polyline points="5 13 12 19 19 13"></polyline>
+          </svg>
+          <span>TMS</span>
+        </a>
+        <nav class="app-nav" aria-label="アプリケーションナビゲーション">
+          <a href="#projects" class="nav-link" aria-current="page">プロジェクト</a>
+          <a href="#users" class="nav-link">ユーザー管理</a>
+        </nav>
+      </div>
+
+      <div class="header-right">
+        <details class="user-menu" id="user-menu">
+          <summary aria-label="ユーザーメニュー">
+            <span class="avatar" aria-hidden="true">佐</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+          <div class="menu-popover" role="menu">
+            <div class="menu-header">
+              <span class="menu-name">佐藤 美咲</span>
+              <span class="menu-role">QA 編集者</span>
+            </div>
+            <a href="#profile" class="menu-item" role="menuitem">プロフィール</a>
+            <button type="button" class="menu-item" role="menuitem" id="btn-logout">ログアウト</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Queue Bar: Breadcrumb + Drift Filter + Position + Prev / Next -->
+      <div class="review-topbar">
+        <nav aria-label="パンくずリスト">
+          <ol class="breadcrumb" id="breadcrumb-list">
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page" id="breadcrumb-title">返金済みの決済に再度返金を要求すると 409 を返す</li>
+          </ol>
+        </nav>
+
+        <div class="review-pager" role="navigation" aria-label="drift 対象の前へ・次へ">
+          <span class="review-filter-note">
+            <span class="dot dot-drift" aria-hidden="true"></span>
+            <span>絞り込み: drift</span>
+          </span>
+          <span class="review-position" id="review-position" aria-live="polite">2 / 3</span>
+          <div class="pager-buttons">
+            <button type="button" class="btn-secondary is-compact" id="btn-prev">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+              <span>前へ</span>
+            </button>
+            <button type="button" class="btn-secondary is-compact" id="btn-next">
+              <span>次へ</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Flash Banner (shared across screens) -->
+      <div class="banner-stack">
+        <div aria-live="polite" aria-atomic="true">
+          <div class="flash-banner" id="flash-banner" role="status" hidden>
+            <div class="flash-left">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span id="flash-text"></span>
+            </div>
+            <button type="button" class="flash-close" id="flash-close" aria-label="通知を閉じる">閉じる</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================
+           SCREEN 1: DETAIL VIEW (DIFF TAB ACTIVE)
+           ============================================================ -->
+      <div class="detail-view" id="screen-detail">
+        <!-- Case Detail Header -->
+        <section class="case-head" aria-labelledby="case-title">
+          <div class="case-head-top">
+            <div class="case-title-group">
+              <div class="case-title-row">
+                <span class="case-code" id="case-code">TC-042</span>
+                <h1 id="case-title" class="case-h1">返金済みの決済に再度返金を要求すると 409 を返す</h1>
+              </div>
+
+              <div class="attr-strip" aria-label="テストケースの属性">
+                <span class="attr-item">
+                  <span class="attr-label">ステータス</span>
+                  <span class="pill pill-approved" id="attr-status">
+                    <span class="dot dot-approved" aria-hidden="true"></span>
+                    <span id="attr-status-text">承認済 (approved)</span>
+                  </span>
+                </span>
+
+                <span class="attr-item">
+                  <span class="attr-label">作成元</span>
+                  <span class="pill pill-agent" id="attr-origin">
+                    <span class="dot dot-drift" aria-hidden="true"></span>
+                    <span id="attr-origin-text">discovery-e2e</span>
+                  </span>
+                </span>
+
+                <span class="attr-item">
+                  <span class="attr-label">所有</span>
+                  <span class="pill pill-human" id="attr-owner">
+                    <span class="dot dot-stale" aria-hidden="true"></span>
+                    <span id="attr-owner-text">human</span>
+                  </span>
+                </span>
+
+                <span class="tag-drift" id="attr-drift" title="承認後にエージェントの観測内容が変化しました">
+                  <span class="dot dot-drift" aria-hidden="true"></span>
+                  <span>drift</span>
+                </span>
+              </div>
+            </div>
+
+            <div class="case-actions" aria-label="テストケース操作">
+              <button type="button" class="btn-secondary" id="btn-header-edit">編集</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabs -->
+        <div class="case-tabs" role="tablist" aria-label="テストケース詳細タブ">
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-basic" aria-controls="panel-basic" aria-selected="false" data-tab="basic">基本情報</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-gherkin" aria-controls="panel-gherkin" aria-selected="false" data-tab="gherkin">Gherkin</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-diff" aria-controls="panel-diff" aria-selected="true" data-tab="diff">
+            <span>Diff</span>
+            <span class="dot dot-drift" aria-hidden="true" id="tab-diff-dot"></span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-history" aria-controls="panel-history" aria-selected="false" data-tab="history">
+            <span>変更履歴</span>
+            <span class="tab-count" id="tab-history-count">3</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-identity" aria-controls="panel-identity" aria-selected="false" data-tab="identity">
+            <span>Identity</span>
+            <span class="tab-count" id="tab-identity-count">1</span>
+          </button>
+        </div>
+
+        <!-- TAB PANEL: Diff (Primary focus of Screen 1) -->
+        <section class="tab-panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-btn-diff">
+          <div id="diff-content"></div>
+        </section>
+
+        <!-- TAB PANEL: 基本情報 -->
+        <section class="tab-panel" id="panel-basic" role="tabpanel" aria-labelledby="tab-btn-basic" hidden>
+          <div class="basic-grid">
+            <div class="basic-main">
+              <div>
+                <h2 class="subblock-title">テストステップ（Given / When / Then）</h2>
+                <div class="steps-list">
+                  <div class="step-row">
+                    <div class="step-keyword is-given">Given</div>
+                    <ul class="step-body" id="steps-given"></ul>
+                  </div>
+                  <div class="step-row">
+                    <div class="step-keyword is-when">When</div>
+                    <ul class="step-body" id="steps-when"></ul>
+                  </div>
+                  <div class="step-row">
+                    <div class="step-keyword is-then">Then</div>
+                    <ul class="step-body" id="steps-then"></ul>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h2 class="subblock-title">パラメータ</h2>
+                <div class="data-table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th style="width: 170px;">名前</th>
+                        <th style="width: auto;">入力 (JSON)</th>
+                        <th style="width: 260px;">期待値</th>
+                      </tr>
+                    </thead>
+                    <tbody id="params-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div>
+                <h2 class="subblock-title">タグ</h2>
+                <div class="tag-list" id="tag-list"></div>
+              </div>
+            </div>
+
+            <aside class="prop-card" aria-label="プロパティ">
+              <div class="prop-card-head">
+                <span>プロパティ</span>
+              </div>
+              <dl class="prop-list">
+                <div class="prop-row">
+                  <dt>対象</dt>
+                  <dd class="mono-cell" id="prop-target"></dd>
+                </div>
+                <div class="prop-row">
+                  <dt>カテゴリ</dt>
+                  <dd id="prop-category"></dd>
+                </div>
+                <div class="prop-row">
+                  <dt>ソース参照</dt>
+                  <dd class="mono-cell" id="prop-source-ref"></dd>
+                </div>
+                <div class="prop-row">
+                  <dt>バージョン</dt>
+                  <dd class="mono-cell" id="prop-version"></dd>
+                </div>
+                <div class="prop-row">
+                  <dt>更新日時</dt>
+                  <dd id="prop-updated"></dd>
+                </div>
+              </dl>
+            </aside>
+          </div>
+        </section>
+
+        <!-- TAB PANEL: Gherkin -->
+        <section class="tab-panel" id="panel-gherkin" role="tabpanel" aria-labelledby="tab-btn-gherkin" hidden>
+          <div class="gherkin-card">
+            <div class="gherkin-head">
+              <span class="gherkin-filename" id="gherkin-filename"></span>
+              <button type="button" class="btn-secondary is-compact" id="btn-copy-gherkin">コピー</button>
+            </div>
+            <pre class="gherkin-pre" id="gherkin-source"></pre>
+          </div>
+        </section>
+
+        <!-- TAB PANEL: 変更履歴 -->
+        <section class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-btn-history" hidden>
+          <ol class="timeline" id="history-timeline"></ol>
+        </section>
+
+        <!-- TAB PANEL: Identity -->
+        <section class="tab-panel" id="panel-identity" role="tabpanel" aria-labelledby="tab-btn-identity" hidden>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 170px;">origin</th>
+                  <th style="width: auto;">external_ref</th>
+                  <th style="width: 180px;">最終観測</th>
+                  <th style="width: 110px;">状態</th>
+                </tr>
+              </thead>
+              <tbody id="identity-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================================================
+           SCREEN 2: EDIT BASED ON OBSERVATION
+           ============================================================ -->
+      <div class="edit-view" id="screen-edit" hidden>
+        <div class="edit-header">
+          <div class="edit-header-left">
+            <h1 class="edit-h1">
+              <span class="case-code" id="edit-case-code">TC-042</span>
+              <span>観測を基に編集</span>
+              <span class="tag-drift"><span class="dot dot-drift" aria-hidden="true"></span>観測値で事前入力済</span>
+            </h1>
+            <p class="edit-sub" id="edit-sub-note">discovery-e2e の最新観測（18分前・fingerprint 9c1d）をフォームに反映しています。右の参照ペインで現在の仕様と見比べながら調整してください。</p>
+          </div>
+          <div class="edit-header-actions">
+            <button type="button" class="btn-secondary" id="btn-edit-cancel-top">キャンセル</button>
+            <button type="button" class="btn-primary" id="btn-edit-save-top">保存して drift を解消</button>
+          </div>
+        </div>
+
+        <div class="edit-workspace">
+          <!-- Left: Pre-filled Edit Form -->
+          <form class="edit-form" id="edit-form" novalidate>
+            <!-- Title -->
+            <div class="field-group" id="fg-title">
+              <div class="field-head">
+                <label for="input-title" class="field-label">
+                  <span>タイトル</span>
+                </label>
+                <span class="tag-unchanged" id="badge-title">変更なし</span>
+              </div>
+              <div class="field-body">
+                <input type="text" id="input-title" class="text-input" required>
+              </div>
+            </div>
+
+            <!-- Given -->
+            <div class="field-group" id="fg-given">
+              <div class="field-head">
+                <label for="input-given" class="field-label">
+                  <span class="mono-cell" style="color:#1f5c94;">Given</span>
+                  <span>前提条件（1行1ステップ）</span>
+                </label>
+                <span class="tag-unchanged" id="badge-given">変更なし</span>
+              </div>
+              <div class="field-body">
+                <textarea id="input-given" class="text-area" rows="3"></textarea>
+              </div>
+            </div>
+
+            <!-- When -->
+            <div class="field-group" id="fg-when">
+              <div class="field-head">
+                <label for="input-when" class="field-label">
+                  <span class="mono-cell" style="color:#85582b;">When</span>
+                  <span>操作・トリガー（1行1ステップ）</span>
+                </label>
+                <span class="tag-unchanged" id="badge-when">変更なし</span>
+              </div>
+              <div class="field-body">
+                <textarea id="input-when" class="text-area" rows="2"></textarea>
+              </div>
+            </div>
+
+            <!-- Then -->
+            <div class="field-group is-modified" id="fg-then">
+              <div class="field-head">
+                <label for="input-then" class="field-label">
+                  <span class="mono-cell" style="color:#146c3f;">Then</span>
+                  <span>期待結果（1行1ステップ）</span>
+                </label>
+                <span class="tag-changed" id="badge-then">観測値で更新あり</span>
+              </div>
+              <div class="field-body">
+                <textarea id="input-then" class="text-area" rows="4"></textarea>
+                <p class="field-hint">現在の承認済み仕様と異なる行があります。必要に応じて手動で修正してください。</p>
+              </div>
+            </div>
+
+            <!-- Parameters Table -->
+            <div class="field-group is-modified" id="fg-params">
+              <div class="field-head">
+                <span class="field-label">パラメータ</span>
+                <span class="tag-changed" id="badge-params">観測値で更新あり</span>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="param-edit-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 150px;">名前</th>
+                      <th style="width: auto;">入力 (JSON)</th>
+                      <th style="width: 210px;">期待値</th>
+                      <th style="width: 48px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="edit-params-tbody"></tbody>
+                </table>
+              </div>
+              <div class="param-foot">
+                <button type="button" class="btn-secondary is-compact" id="btn-add-param">+ パラメータを追加</button>
+                <span style="font-size:11px; color:var(--ink-secondary);">背景色のついた行は現在の仕様から変更があります</span>
+              </div>
+            </div>
+
+            <div class="form-footer-bar">
+              <button type="button" class="btn-secondary" id="btn-edit-cancel-bottom">キャンセル</button>
+              <button type="submit" class="btn-primary" id="btn-edit-save-bottom">保存して drift を解消</button>
+            </div>
+          </form>
+
+          <!-- Right: Reference Pane (Current Spec vs Latest Observation) -->
+          <aside class="ref-pane" aria-label="参照ペイン">
+            <div class="ref-pane-head">
+              <div class="ref-pane-kicker">
+                <span>参照ペイン（読み取り専用）</span>
+                <span class="mono-cell" id="ref-fp-label">3f2a → 9c1d</span>
+              </div>
+              <div class="ref-tabs" role="tablist" aria-label="参照内容の切替">
+                <button type="button" class="ref-tab-btn" role="tab" id="ref-tab-current" aria-selected="true" data-ref-tab="current">
+                  <span>現在の仕様</span>
+                  <span class="pill pill-approved" style="padding:1px 6px; font-size:10px;">承認済</span>
+                </button>
+                <button type="button" class="ref-tab-btn" role="tab" id="ref-tab-observed" aria-selected="false" data-ref-tab="observed">
+                  <span>最新の観測</span>
+                  <span class="pill pill-agent" style="padding:1px 6px; font-size:10px;" id="ref-origin-pill">discovery-e2e</span>
+                </button>
+              </div>
+            </div>
+            <div class="ref-pane-body" id="ref-pane-body"></div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const cases = [
+        {
+          pos: 1,
+          total: 3,
+          id: 'TC-029',
+          title: 'AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す',
+          status: 'approved',
+          origin: 'discovery-e2e',
+          owner: 'human',
+          drift: true,
+          target: 'POST /payments',
+          category: 'エラー処理',
+          sourceRef: 'tests/e2e/payment_limit.spec.ts:54',
+          version: 4,
+          updated: '2025-05-12 09:20（32分前）',
+          observedAt: '32分前',
+          fpOld: '8f4c',
+          fpNew: '3a7d',
+          tags: ['payment', 'http-402', 'amount-limit'],
+          gherkinFile: 'payment-service/TC-029_amount_too_large.feature',
+          current: {
+            title: 'AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す',
+            given: [
+              'マーチャントアカウント acct_jp_live_01 の1回あたり決済上限が 1,000,000 JPY に設定されている',
+              '有効な決済手段トークン pm_card_visa_valid とべき等キーが用意されている'
+            ],
+            when: [
+              '上限を超える金額（amount: 1500000）で POST /payments を送信する'
+            ],
+            then: [
+              'HTTP ステータス 402 Payment Required が返却され、エラーコードが AMOUNT_TOO_LARGE である',
+              'レスポンスボディにエラーメッセージのみが含まれる'
+            ],
+            params: [
+              {
+                name: 'JPY 上限超過（標準）',
+                input: '{"amount": 1500000, "currency": "jpy"}',
+                expected: '402 / AMOUNT_TOO_LARGE'
+              }
+            ]
+          },
+          observed: {
+            title: 'AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す',
+            given: [
+              'マーチャントアカウント acct_jp_live_01 の1回あたり決済上限が 1,000,000 JPY に設定されている',
+              '有効な決済手段トークン pm_card_visa_valid とべき等キーが用意されている'
+            ],
+            when: [
+              '上限を超える金額（amount: 1500000, currency: "jpy"）で POST /payments を送信する'
+            ],
+            then: [
+              'HTTP ステータス 402 Payment Required が返却され、エラーコードが AMOUNT_TOO_LARGE である',
+              'レスポンスボディに retry_guidance.action: "split_payment" と max_amount: 1000000 が含まれる'
+            ],
+            params: [
+              {
+                name: 'JPY 上限超過（標準）',
+                input: '{"amount": 1500000, "currency": "jpy"}',
+                expected: '402 / AMOUNT_TOO_LARGE / split_payment 案内あり'
+              }
+            ]
+          },
+          history: [
+            {
+              action: 'drift_detected',
+              actor: 'discovery-e2e',
+              actorType: 'agent',
+              time: '2025-05-12 09:20（32分前）',
+              changes: [
+                { field: 'fingerprint', before: '8f4c', after: '3a7d (drift)' }
+              ]
+            },
+            {
+              action: 'status_changed',
+              actor: '木村 健太',
+              actorType: 'human',
+              time: '2025-05-09 14:00',
+              changes: [
+                { field: 'status', before: '下書き (draft)', after: '承認済 (approved)' }
+              ]
+            }
+          ],
+          identities: [
+            {
+              origin: 'discovery-e2e',
+              ref: 'e2e://payment-service/tests/e2e/payment_limit.spec.ts#amount-too-large-402',
+              lastSeen: '2025-05-12 09:20（32分前）'
+            }
+          ]
+        },
+        {
+          pos: 2,
+          total: 3,
+          id: 'TC-042',
+          title: '返金済みの決済に再度返金を要求すると 409 を返す',
+          status: 'approved',
+          origin: 'discovery-e2e',
+          owner: 'human',
+          drift: true,
+          target: 'POST /payments/{id}/refunds',
+          category: 'エラー処理',
+          sourceRef: 'tests/e2e/refund.spec.ts:42',
+          version: 4,
+          updated: '2025-05-12 09:34（18分前）',
+          observedAt: '18分前',
+          fpOld: '3f2a',
+          fpNew: '9c1d',
+          tags: ['refund', 'http-409', 'idempotent', 'payment-state'],
+          gherkinFile: 'payment-service/TC-042_duplicate_refund_409.feature',
+          current: {
+            title: '返金済みの決済に再度返金を要求すると 409 を返す',
+            given: [
+              '決済 pay_jp_019283 がすでに全額返金済み（status: "refunded"）である',
+              '有効な認証トークンとべき等キーが用意されている'
+            ],
+            when: [
+              '同一の決済 ID に対して POST /payments/pay_jp_019283/refunds を送信する'
+            ],
+            then: [
+              'HTTP ステータス 409 Conflict が返却され、エラーコードが ALREADY_REFUNDED である',
+              'レスポンスボディに既存の返金 ID（existing_refund_id）が含まれる',
+              '新たな返金トランザクションは作成されない'
+            ],
+            params: [
+              {
+                name: '全額返金後の再要求',
+                input: '{"amount": 5000, "reason": "requested_by_customer", "idempotency_key": "ref_20250512_01"}',
+                expected: '409 / ALREADY_REFUNDED / existing_refund_id あり'
+              },
+              {
+                name: '部分返金指定での再要求',
+                input: '{"amount": 1000, "reason": "duplicate", "idempotency_key": "ref_20250512_02"}',
+                expected: '409 / ALREADY_REFUNDED / 残高 0'
+              }
+            ]
+          },
+          observed: {
+            title: '返金済みの決済に再度返金を要求すると 409 を返す',
+            given: [
+              '決済 pay_jp_019283 がすでに全額返金済み（status: "refunded"）である',
+              '有効な認証トークンとべき等キーが用意されている'
+            ],
+            when: [
+              '同一の決済 ID に対して POST /payments/pay_jp_019283/refunds を送信する'
+            ],
+            then: [
+              'HTTP ステータス 409 Conflict が返却され、エラーコードが PAYMENT_ALREADY_REFUNDED である',
+              'レスポンスボディに既存の返金 ID（existing_refund_id）が含まれる',
+              '新たな返金トランザクションは作成されない'
+            ],
+            params: [
+              {
+                name: '全額返金後の再要求',
+                input: '{"amount": 5000, "reason": "requested_by_customer", "idempotency_key": "ref_20250512_01"}',
+                expected: '409 / PAYMENT_ALREADY_REFUNDED / existing_refund_id あり'
+              },
+              {
+                name: '部分返金指定での再要求',
+                input: '{"amount": 1000, "reason": "duplicate", "idempotency_key": "ref_20250512_02"}',
+                expected: '409 / PAYMENT_ALREADY_REFUNDED / 残高 0'
+              }
+            ]
+          },
+          history: [
+            {
+              action: 'drift_detected',
+              actor: 'discovery-e2e',
+              actorType: 'agent',
+              time: '2025-05-12 09:34（18分前）',
+              changes: [
+                { field: 'fingerprint', before: '3f2a', after: '9c1d (drift)' },
+                { field: 'then[0]', before: 'ALREADY_REFUNDED', after: 'PAYMENT_ALREADY_REFUNDED' }
+              ]
+            },
+            {
+              action: 'status_changed',
+              actor: '佐藤 美咲',
+              actorType: 'human',
+              time: '2025-05-08 15:10',
+              changes: [
+                { field: 'status', before: '下書き (draft)', after: '承認済 (approved)' }
+              ]
+            },
+            {
+              action: 'created',
+              actor: 'discovery-e2e',
+              actorType: 'agent',
+              time: '2025-05-06 11:15',
+              changes: [
+                { field: 'version', before: '—', after: 'v1 初期インポート (tests/e2e/refund.spec.ts:42)' }
+              ]
+            }
+          ],
+          identities: [
+            {
+              origin: 'discovery-e2e',
+              ref: 'e2e://payment-service/tests/e2e/refund.spec.ts#duplicate-refund-returns-409',
+              lastSeen: '2025-05-12 09:34（18分前）'
+            }
+          ]
+        },
+        {
+          pos: 3,
+          total: 3,
+          id: 'TC-058',
+          title: '期限切れのべき等キーで再送すると新しい決済が作成される',
+          status: 'approved',
+          origin: 'discovery-e2e',
+          owner: 'human',
+          drift: true,
+          target: 'POST /payments',
+          category: '正常系',
+          sourceRef: 'tests/e2e/idempotency.spec.ts:71',
+          version: 2,
+          updated: '2025-05-12 08:50（1時間前）',
+          observedAt: '1時間前',
+          fpOld: 'a10e',
+          fpNew: '7b44',
+          tags: ['payment', 'idempotent', 'ttl'],
+          gherkinFile: 'payment-service/TC-058_idempotency_ttl.feature',
+          current: {
+            title: '期限切れのべき等キーで再送すると新しい決済が作成される',
+            given: [
+              'べき等キー idem_expired_01 が 24 時間以上前に使用されている'
+            ],
+            when: [
+              '同一のべき等キー idem_expired_01 で POST /payments を送信する'
+            ],
+            then: [
+              'HTTP ステータス 201 Created が返却され、新しい決済 ID が発行される'
+            ],
+            params: [
+              {
+                name: '24時間経過後の再送',
+                input: '{"amount": 3000, "idempotency_key": "idem_expired_01"}',
+                expected: '201 / 新規 payment_id'
+              }
+            ]
+          },
+          observed: {
+            title: '期限切れのべき等キーで再送すると新しい決済が作成される',
+            given: [
+              'べき等キー idem_expired_01 が 48 時間以上前に使用されている'
+            ],
+            when: [
+              '同一のべき等キー idem_expired_01 で POST /payments を送信する'
+            ],
+            then: [
+              'HTTP ステータス 201 Created が返却され、新しい決済 ID が発行される'
+            ],
+            params: [
+              {
+                name: '48時間経過後の再送',
+                input: '{"amount": 3000, "idempotency_key": "idem_expired_01"}',
+                expected: '201 / 新規 payment_id'
+              }
+            ]
+          },
+          history: [
+            {
+              action: 'drift_detected',
+              actor: 'discovery-e2e',
+              actorType: 'agent',
+              time: '2025-05-12 08:50（1時間前）',
+              changes: [
+                { field: 'fingerprint', before: 'a10e', after: '7b44 (drift)' }
+              ]
+            }
+          ],
+          identities: [
+            {
+              origin: 'discovery-e2e',
+              ref: 'e2e://payment-service/tests/e2e/idempotency.spec.ts#expired-key-creates-new',
+              lastSeen: '2025-05-12 08:50（1時間前）'
+            }
+          ]
+        }
+      ];
+
+      // Start at 2 / 3 (TC-042) as specified in the brief
+      let currentIndex = 1;
+      let activeTab = 'diff';
+      let currentScreen = 'detail'; // 'detail' | 'edit'
+      let refTab = 'current'; // 'current' | 'observed'
+
+      const el = {
+        breadcrumbList: document.getElementById('breadcrumb-list'),
+        reviewPosition: document.getElementById('review-position'),
+        btnPrev: document.getElementById('btn-prev'),
+        btnNext: document.getElementById('btn-next'),
+        flashBanner: document.getElementById('flash-banner'),
+        flashText: document.getElementById('flash-text'),
+        flashClose: document.getElementById('flash-close'),
+        screenDetail: document.getElementById('screen-detail'),
+        screenEdit: document.getElementById('screen-edit'),
+        caseCode: document.getElementById('case-code'),
+        caseTitle: document.getElementById('case-title'),
+        attrOriginText: document.getElementById('attr-origin-text'),
+        attrOwnerText: document.getElementById('attr-owner-text'),
+        attrDrift: document.getElementById('attr-drift'),
+        tabDiffDot: document.getElementById('tab-diff-dot'),
+        tabHistoryCount: document.getElementById('tab-history-count'),
+        tabIdentityCount: document.getElementById('tab-identity-count'),
+        diffContent: document.getElementById('diff-content'),
+        stepsGiven: document.getElementById('steps-given'),
+        stepsWhen: document.getElementById('steps-when'),
+        stepsThen: document.getElementById('steps-then'),
+        paramsTbody: document.getElementById('params-tbody'),
+        tagList: document.getElementById('tag-list'),
+        propTarget: document.getElementById('prop-target'),
+        propCategory: document.getElementById('prop-category'),
+        propSourceRef: document.getElementById('prop-source-ref'),
+        propVersion: document.getElementById('prop-version'),
+        propUpdated: document.getElementById('prop-updated'),
+        gherkinFilename: document.getElementById('gherkin-filename'),
+        gherkinSource: document.getElementById('gherkin-source'),
+        historyTimeline: document.getElementById('history-timeline'),
+        identityTbody: document.getElementById('identity-tbody'),
+        // Edit screen elements
+        editCaseCode: document.getElementById('edit-case-code'),
+        editSubNote: document.getElementById('edit-sub-note'),
+        inputTitle: document.getElementById('input-title'),
+        inputGiven: document.getElementById('input-given'),
+        inputWhen: document.getElementById('input-when'),
+        inputThen: document.getElementById('input-then'),
+        fgTitle: document.getElementById('fg-title'),
+        fgGiven: document.getElementById('fg-given'),
+        fgWhen: document.getElementById('fg-when'),
+        fgThen: document.getElementById('fg-then'),
+        fgParams: document.getElementById('fg-params'),
+        badgeTitle: document.getElementById('badge-title'),
+        badgeGiven: document.getElementById('badge-given'),
+        badgeWhen: document.getElementById('badge-when'),
+        badgeThen: document.getElementById('badge-then'),
+        badgeParams: document.getElementById('badge-params'),
+        editParamsTbody: document.getElementById('edit-params-tbody'),
+        refFpLabel: document.getElementById('ref-fp-label'),
+        refOriginPill: document.getElementById('ref-origin-pill'),
+        refPaneBody: document.getElementById('ref-pane-body')
+      };
+
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showFlash(msg) {
+        el.flashText.textContent = msg;
+        el.flashBanner.hidden = false;
+      }
+
+      el.flashClose.addEventListener('click', () => {
+        el.flashBanner.hidden = true;
+      });
+
+      function arraysEqual(a, b) {
+        return JSON.stringify(a) === JSON.stringify(b);
+      }
+
+      function getChangedFields(c) {
+        const changed = [];
+        if (c.current.title !== c.observed.title) changed.push('タイトル');
+        if (!arraysEqual(c.current.given, c.observed.given)) changed.push('given');
+        if (!arraysEqual(c.current.when, c.observed.when)) changed.push('when');
+        if (!arraysEqual(c.current.then, c.observed.then)) changed.push('then');
+        if (!arraysEqual(c.current.params, c.observed.params)) changed.push('パラメータ');
+        return changed;
+      }
+
+      function computeLineDiff(oldLines, newLines) {
+        const result = [];
+        const maxLen = Math.max(oldLines.length, newLines.length);
+        let dels = 0;
+        let adds = 0;
+        for (let i = 0; i < maxLen; i++) {
+          const o = oldLines[i];
+          const n = newLines[i];
+          if (o === n) {
+            result.push({ type: 'ctx', sign: ' ', text: esc(o) });
+          } else {
+            if (o !== undefined) {
+              dels++;
+              result.push({ type: 'del', sign: '-', text: highlightTokenDiff(o, n || '', 'del') });
+            }
+            if (n !== undefined) {
+              adds++;
+              result.push({ type: 'add', sign: '+', text: highlightTokenDiff(o || '', n, 'add') });
+            }
+          }
+        }
+        return { lines: result, dels, adds, changed: dels > 0 || adds > 0 };
+      }
+
+      function highlightTokenDiff(oldStr, newStr, mode) {
+        // Highlight key identifier changes like ALREADY_REFUNDED -> PAYMENT_ALREADY_REFUNDED
+        if (mode === 'del' && oldStr.includes('ALREADY_REFUNDED') && newStr.includes('PAYMENT_ALREADY_REFUNDED')) {
+          return esc(oldStr).replace('ALREADY_REFUNDED', '<span class="diff-inline-del">ALREADY_REFUNDED</span>');
+        }
+        if (mode === 'add' && oldStr.includes('ALREADY_REFUNDED') && newStr.includes('PAYMENT_ALREADY_REFUNDED')) {
+          return esc(newStr).replace('PAYMENT_ALREADY_REFUNDED', '<span class="diff-inline-add">PAYMENT_ALREADY_REFUNDED</span>');
+        }
+        return esc(mode === 'del' ? oldStr : newStr);
+      }
+
+      function renderBreadcrumb(c) {
+        if (currentScreen === 'edit') {
+          el.breadcrumbList.innerHTML = `
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><button type="button" class="breadcrumb-link-btn" id="bc-back-detail">${esc(c.id)}</button></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">観測を基に編集</li>
+          `;
+          document.getElementById('bc-back-detail').addEventListener('click', () => {
+            openDetailScreen();
+          });
+        } else {
+          el.breadcrumbList.innerHTML = `
+            <li><a href="#projects">プロジェクト</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#payment-service">payment-service</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li><a href="#test-cases">テストケース</a></li>
+            <li class="breadcrumb-sep" aria-hidden="true">/</li>
+            <li class="breadcrumb-current" aria-current="page">${esc(c.current.title)}</li>
+          `;
+        }
+      }
+
+      function switchTab(tabName) {
+        activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.setAttribute('aria-selected', btn.dataset.tab === tabName ? 'true' : 'false');
+        });
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.hidden = panel.id !== 'panel-' + tabName;
+        });
+      }
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      function renderDiffTab(c) {
+        if (!c.drift) {
+          el.diffContent.innerHTML = `
+            <div class="empty-panel">
+              <strong>drift は解消済みです。</strong><br>
+              現在の承認済み仕様と <span class="mono-cell">${esc(c.origin)}</span> の最新観測（fingerprint: <span class="mono-cell">${esc(c.fpNew)}</span>）は一致しています。
+            </div>
+          `;
+          return;
+        }
+
+        const changedFields = getChangedFields(c);
+        const givenDiff = computeLineDiff(c.current.given, c.observed.given);
+        const whenDiff = computeLineDiff(c.current.when, c.observed.when);
+        const thenDiff = computeLineDiff(c.current.then, c.observed.then);
+
+        const paramLinesOld = c.current.params.map(p => `[${p.name}] 入力: ${p.input}  |  期待値: ${p.expected}`);
+        const paramLinesNew = c.observed.params.map(p => `[${p.name}] 入力: ${p.input}  |  期待値: ${p.expected}`);
+        const paramDiff = computeLineDiff(paramLinesOld, paramLinesNew);
+
+        const renderFieldCard = (label, diffObj) => `
+          <div class="diff-field-card ${diffObj.changed ? 'is-changed' : ''}">
+            <div class="diff-field-head">
+              <span class="diff-field-name">
+                <span>${label}</span>
+                ${diffObj.changed
+                  ? '<span class="tag-changed">差分あり</span>'
+                  : '<span class="tag-unchanged">変更なし</span>'}
+              </span>
+              <span class="diff-stat">${diffObj.changed ? `-${diffObj.dels} / +${diffObj.adds}` : '0 変更'}</span>
+            </div>
+            <div class="diff-lines">
+              ${diffObj.lines.map(l => `
+                <div class="diff-line is-${l.type}">
+                  <span class="diff-sign">${l.sign === ' ' ? '&nbsp;' : l.sign}</span>
+                  <span class="diff-text">${l.text}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+        el.diffContent.innerHTML = `
+          <!-- Decision Summary & 3 Choices -->
+          <section class="decision-card" aria-label="drift の対応を選択">
+            <div class="decision-head">
+              <div class="decision-summary">
+                <h2 class="decision-title">
+                  <span class="dot dot-drift" aria-hidden="true"></span>
+                  <span>${changedFields.length} フィールドに差分があります（${changedFields.join('・')}）</span>
+                </h2>
+                <div class="decision-meta">
+                  <span>最新の観測: <span class="pill pill-agent" style="padding:2px 7px;"><span class="dot dot-drift" aria-hidden="true"></span>${esc(c.origin)}</span></span>
+                  <span>観測時刻: <strong>${esc(c.observedAt)}</strong></span>
+                  <span class="mono-cell">fingerprint: ${esc(c.fpOld)} → ${esc(c.fpNew)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="decision-options">
+              <div class="decision-option is-primary">
+                <p class="decision-option-desc"><strong>最新の観測をそのまま反映</strong><br>現在の仕様を最新の観測内容で上書きし、drift を解消します。</p>
+                <div class="decision-option-act">
+                  <button type="button" class="btn-primary" id="btn-adopt-observed">観測内容を採用</button>
+                </div>
+              </div>
+
+              <div class="decision-option">
+                <p class="decision-option-desc"><strong>観測値をたたき台にして調整</strong><br>最新の観測を事前入力した編集画面を開き、手動で直して保存します。</p>
+                <div class="decision-option-act">
+                  <button type="button" class="btn-secondary" id="btn-edit-from-observed">観測を基に編集</button>
+                </div>
+              </div>
+
+              <div class="decision-option">
+                <p class="decision-option-desc"><strong>現在の承認済み仕様を維持</strong><br>仕様は変更せず、現在の仕様を正として drift のみを解消します。</p>
+                <div class="decision-option-act">
+                  <button type="button" class="btn-secondary" id="btn-dismiss-drift">drift を解消（現在の仕様を維持）</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="diff-toolbar">
+            <span><strong>現在の仕様</strong>（承認済・<span class="mono-cell">${esc(c.fpOld)}</span>）と <strong>最新の観測</strong>（<span class="mono-cell">${esc(c.origin)}</span>・<span class="mono-cell">${esc(c.fpNew)}</span>）の行単位差分</span>
+            <span class="diff-legend">
+              <span class="legend-item"><span class="legend-swatch is-del"></span>現在の仕様（削除）</span>
+              <span class="legend-item"><span class="legend-swatch is-add"></span>最新の観測（追加）</span>
+            </span>
+          </div>
+
+          ${renderFieldCard('Given', givenDiff)}
+          ${renderFieldCard('When', whenDiff)}
+          ${renderFieldCard('Then', thenDiff)}
+          ${renderFieldCard('パラメータ', paramDiff)}
+        `;
+
+        document.getElementById('btn-adopt-observed').addEventListener('click', () => {
+          c.current = JSON.parse(JSON.stringify(c.observed));
+          c.title = c.current.title;
+          c.drift = false;
+          c.fpOld = c.fpNew;
+          c.version += 1;
+          c.history.unshift({
+            action: 'adopted_observation',
+            actor: '佐藤 美咲',
+            actorType: 'human',
+            time: 'たった今',
+            changes: [
+              { field: 'fingerprint', before: 'drift', after: `${c.fpNew} (観測内容を採用)` }
+            ]
+          });
+          renderAll();
+          showFlash(`${c.id} に最新の観測内容を採用し、drift を解消しました`);
+        });
+
+        document.getElementById('btn-edit-from-observed').addEventListener('click', () => {
+          openEditScreen();
+        });
+
+        document.getElementById('btn-dismiss-drift').addEventListener('click', () => {
+          c.drift = false;
+          c.fpOld = c.fpNew;
+          c.history.unshift({
+            action: 'drift_dismissed',
+            actor: '佐藤 美咲',
+            actorType: 'human',
+            time: 'たった今',
+            changes: [
+              { field: 'drift', before: 'drift', after: '解消（現在の仕様を維持）' }
+            ]
+          });
+          renderAll();
+          showFlash(`${c.id} の現在の仕様を維持したまま drift を解消しました`);
+        });
+      }
+
+      function renderAll() {
+        const c = cases[currentIndex];
+        renderBreadcrumb(c);
+
+        el.reviewPosition.textContent = `${c.pos} / ${c.total}`;
+        el.btnPrev.disabled = currentIndex === 0;
+        el.btnNext.disabled = currentIndex === cases.length - 1;
+
+        el.caseCode.textContent = c.id;
+        el.caseTitle.textContent = c.current.title;
+        el.attrOriginText.textContent = c.origin;
+        el.attrOwnerText.textContent = c.owner;
+        el.attrDrift.hidden = !c.drift;
+        el.tabDiffDot.hidden = !c.drift;
+        el.tabHistoryCount.textContent = c.history.length;
+        el.tabIdentityCount.textContent = c.identities.length;
+
+        // Diff tab
+        renderDiffTab(c);
+
+        // Basic tab
+        el.stepsGiven.innerHTML = c.current.given.map(s => `<li>${esc(s)}</li>`).join('');
+        el.stepsWhen.innerHTML = c.current.when.map(s => `<li>${esc(s)}</li>`).join('');
+        el.stepsThen.innerHTML = c.current.then.map(s => `<li>${esc(s)}</li>`).join('');
+        el.paramsTbody.innerHTML = c.current.params.map(p => `
+          <tr>
+            <td data-label="名前"><strong>${esc(p.name)}</strong></td>
+            <td data-label="入力 (JSON)"><pre class="json-snippet">${esc(p.input)}</pre></td>
+            <td data-label="期待値">${esc(p.expected)}</td>
+          </tr>
+        `).join('');
+        el.tagList.innerHTML = c.tags.map(t => `<span class="tag-chip">${esc(t)}</span>`).join('');
+        el.propTarget.textContent = c.target;
+        el.propCategory.textContent = c.category;
+        el.propSourceRef.textContent = c.sourceRef;
+        el.propVersion.textContent = `v${c.version}`;
+        el.propUpdated.textContent = c.updated;
+
+        // Gherkin
+        el.gherkinFilename.textContent = c.gherkinFile;
+        el.gherkinSource.textContent = [
+          `Feature: ${c.target}`,
+          ``,
+          `  Scenario: ${c.current.title}`,
+          ...c.current.given.map((g, i) => `    ${i === 0 ? 'Given' : 'And'} ${g}`),
+          ...c.current.when.map((w, i) => `    ${i === 0 ? 'When' : 'And'} ${w}`),
+          ...c.current.then.map((t, i) => `    ${i === 0 ? 'Then' : 'And'} ${t}`)
+        ].join('\n');
+
+        // History
+        el.historyTimeline.innerHTML = c.history.map(h => `
+          <li class="timeline-item">
+            <span class="timeline-dot is-${h.actorType}" aria-hidden="true"></span>
+            <div class="timeline-head">
+              <span class="action-tag">${esc(h.action)}</span>
+              <span class="pill ${h.actorType === 'agent' ? 'pill-agent' : 'pill-human'}">
+                <span class="dot ${h.actorType === 'agent' ? 'dot-drift' : 'dot-approved'}" aria-hidden="true"></span>${esc(h.actor)}
+              </span>
+              <span class="timeline-time">${esc(h.time)}</span>
+            </div>
+            <div class="change-box">
+              ${h.changes.map(ch => `
+                <div class="change-row">
+                  <span class="change-field">${esc(ch.field)}</span>
+                  <span class="change-before">${esc(ch.before)}</span>
+                  <span aria-hidden="true">→</span>
+                  <span class="change-after">${esc(ch.after)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </li>
+        `).join('');
+
+        // Identity
+        el.identityTbody.innerHTML = c.identities.map(id => `
+          <tr>
+            <td data-label="origin">
+              <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>${esc(id.origin)}</span>
+            </td>
+            <td data-label="external_ref" class="mono-cell">${esc(id.ref)}</td>
+            <td data-label="最終観測">${esc(id.lastSeen)}</td>
+            <td data-label="状態">
+              <span class="pill pill-approved"><span class="dot dot-new" aria-hidden="true"></span>有効</span>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      /* ============================================================
+         SCREEN 2: EDIT BASED ON OBSERVATION LOGIC
+         ============================================================ */
+      function setFieldModifiedState(groupEl, badgeEl, isModified) {
+        groupEl.classList.toggle('is-modified', isModified);
+        badgeEl.className = isModified ? 'tag-changed' : 'tag-unchanged';
+        badgeEl.textContent = isModified ? '現在の仕様から変更あり' : '変更なし';
+      }
+
+      function renderEditParamRows(params, currentParams) {
+        el.editParamsTbody.innerHTML = params.map((p, idx) => {
+          const cur = currentParams[idx];
+          const rowChanged = !cur || cur.name !== p.name || cur.input !== p.input || cur.expected !== p.expected;
+          return `
+            <tr class="${rowChanged ? 'is-row-changed' : ''}" data-param-row>
+              <td data-label="名前">
+                <input type="text" class="param-input" data-p-name value="${esc(p.name)}" aria-label="パラメータ名">
+              </td>
+              <td data-label="入力 (JSON)">
+                <textarea class="param-input is-mono" data-p-input rows="2" aria-label="入力 JSON">${esc(p.input)}</textarea>
+              </td>
+              <td data-label="期待値">
+                <textarea class="param-input is-mono" data-p-expected rows="2" aria-label="期待値">${esc(p.expected)}</textarea>
+              </td>
+              <td data-label="削除" style="text-align:right;">
+                <button type="button" class="btn-text" data-remove-param title="行を削除" aria-label="パラメータ行を削除">削除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        el.editParamsTbody.querySelectorAll('[data-remove-param]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            btn.closest('tr').remove();
+            syncEditBadges();
+          });
+        });
+
+        el.editParamsTbody.querySelectorAll('input, textarea').forEach(inp => {
+          inp.addEventListener('input', syncEditBadges);
+        });
+      }
+
+      function readFormParams() {
+        return Array.from(el.editParamsTbody.querySelectorAll('[data-param-row]')).map(tr => ({
+          name: tr.querySelector('[data-p-name]').value.trim(),
+          input: tr.querySelector('[data-p-input]').value.trim(),
+          expected: tr.querySelector('[data-p-expected]').value.trim()
+        })).filter(p => p.name || p.input || p.expected);
+      }
+
+      function syncEditBadges() {
+        const c = cases[currentIndex];
+        const titleVal = el.inputTitle.value.trim();
+        const givenVal = el.inputGiven.value.split('\n').map(s => s.trim()).filter(Boolean);
+        const whenVal = el.inputWhen.value.split('\n').map(s => s.trim()).filter(Boolean);
+        const thenVal = el.inputThen.value.split('\n').map(s => s.trim()).filter(Boolean);
+        const paramsVal = readFormParams();
+
+        setFieldModifiedState(el.fgTitle, el.badgeTitle, titleVal !== c.current.title);
+        setFieldModifiedState(el.fgGiven, el.badgeGiven, !arraysEqual(givenVal, c.current.given));
+        setFieldModifiedState(el.fgWhen, el.badgeWhen, !arraysEqual(whenVal, c.current.when));
+        setFieldModifiedState(el.fgThen, el.badgeThen, !arraysEqual(thenVal, c.current.then));
+        setFieldModifiedState(el.fgParams, el.badgeParams, !arraysEqual(paramsVal, c.current.params));
+      }
+
+      function renderRefPane() {
+        const c = cases[currentIndex];
+        const data = refTab === 'current' ? c.current : c.observed;
+        const other = refTab === 'current' ? c.observed : c.current;
+        const hlClass = refTab === 'current' ? 'is-highlight-old' : 'is-highlight-new';
+
+        const renderStepBlock = (label, list, otherList) => {
+          const changed = !arraysEqual(list, otherList);
+          return `
+            <div class="ref-block ${changed ? 'is-changed' : ''}">
+              <div class="ref-block-head">
+                <span>${label}</span>
+                ${changed ? '<span class="tag-changed">差分あり</span>' : '<span class="tag-unchanged">同一</span>'}
+              </div>
+              <div class="ref-block-body">
+                <ul class="ref-list">
+                  ${list.map((line, i) => `
+                    <li class="${otherList[i] !== line ? hlClass : ''}">${esc(line)}</li>
+                  `).join('')}
+                </ul>
+              </div>
+            </div>
+          `;
+        };
+
+        const paramsChanged = !arraysEqual(data.params, other.params);
+
+        el.refPaneBody.innerHTML = `
+          <div class="ref-block ${data.title !== other.title ? 'is-changed' : ''}">
+            <div class="ref-block-head">
+              <span>タイトル</span>
+              ${data.title !== other.title ? '<span class="tag-changed">差分あり</span>' : '<span class="tag-unchanged">同一</span>'}
+            </div>
+            <div class="ref-block-body">${esc(data.title)}</div>
+          </div>
+
+          ${renderStepBlock('Given', data.given, other.given)}
+          ${renderStepBlock('When', data.when, other.when)}
+          ${renderStepBlock('Then', data.then, other.then)}
+
+          <div class="ref-block ${paramsChanged ? 'is-changed' : ''}">
+            <div class="ref-block-head">
+              <span>パラメータ</span>
+              ${paramsChanged ? '<span class="tag-changed">差分あり</span>' : '<span class="tag-unchanged">同一</span>'}
+            </div>
+            <div class="ref-block-body">
+              ${data.params.map((p, i) => {
+                const op = other.params[i];
+                const expChanged = !op || op.expected !== p.expected;
+                return `
+                  <div class="ref-param-item">
+                    <div><strong>${esc(p.name)}</strong></div>
+                    <div class="mono-cell" style="color:var(--ink-secondary); margin:2px 0;">${esc(p.input)}</div>
+                    <div class="${expChanged ? hlClass : ''}" style="display:inline-block; margin-top:2px;">期待値: ${esc(p.expected)}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function openEditScreen() {
+        const c = cases[currentIndex];
+        currentScreen = 'edit';
+        el.screenDetail.hidden = true;
+        el.screenEdit.hidden = false;
+        el.flashBanner.hidden = true;
+
+        el.editCaseCode.textContent = c.id;
+        el.editSubNote.textContent = `${c.origin} の最新観測（${c.observedAt}・fingerprint ${c.fpNew}）をフォームに事前入力しています。右の参照ペインで現在の仕様と見比べながら調整してください。`;
+        el.refFpLabel.textContent = `${c.fpOld} → ${c.fpNew}`;
+        el.refOriginPill.textContent = c.origin;
+
+        // Pre-fill form with latest observed values
+        el.inputTitle.value = c.observed.title;
+        el.inputGiven.value = c.observed.given.join('\n');
+        el.inputWhen.value = c.observed.when.join('\n');
+        el.inputThen.value = c.observed.then.join('\n');
+        renderEditParamRows(c.observed.params, c.current.params);
+
+        syncEditBadges();
+        refTab = 'current';
+        document.querySelectorAll('.ref-tab-btn').forEach(b => {
+          b.setAttribute('aria-selected', b.dataset.refTab === 'current' ? 'true' : 'false');
+        });
+        renderRefPane();
+        renderBreadcrumb(c);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      function openDetailScreen() {
+        currentScreen = 'detail';
+        el.screenEdit.hidden = true;
+        el.screenDetail.hidden = false;
+        renderBreadcrumb(cases[currentIndex]);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      function saveEditedSpec(e) {
+        if (e) e.preventDefault();
+        const c = cases[currentIndex];
+        c.current = {
+          title: el.inputTitle.value.trim() || c.current.title,
+          given: el.inputGiven.value.split('\n').map(s => s.trim()).filter(Boolean),
+          when: el.inputWhen.value.split('\n').map(s => s.trim()).filter(Boolean),
+          then: el.inputThen.value.split('\n').map(s => s.trim()).filter(Boolean),
+          params: readFormParams()
+        };
+        c.title = c.current.title;
+        c.drift = false;
+        c.fpOld = c.fpNew;
+        c.version += 1;
+        c.history.unshift({
+          action: 'updated_from_observation',
+          actor: '佐藤 美咲',
+          actorType: 'human',
+          time: 'たった今',
+          changes: [
+            { field: 'spec', before: 'drift', after: '観測を基に編集して保存' }
+          ]
+        });
+
+        openDetailScreen();
+        renderAll();
+        showFlash(`${c.id} を保存し、drift を解消しました`);
+      }
+
+      [el.inputTitle, el.inputGiven, el.inputWhen, el.inputThen].forEach(inp => {
+        inp.addEventListener('input', syncEditBadges);
+      });
+
+      document.getElementById('btn-add-param').addEventListener('click', () => {
+        const c = cases[currentIndex];
+        const currentRows = readFormParams();
+        currentRows.push({ name: '', input: '{}', expected: '' });
+        renderEditParamRows(currentRows, c.current.params);
+        syncEditBadges();
+      });
+
+      document.querySelectorAll('.ref-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          refTab = btn.dataset.refTab;
+          document.querySelectorAll('.ref-tab-btn').forEach(b => {
+            b.setAttribute('aria-selected', b.dataset.refTab === refTab ? 'true' : 'false');
+          });
+          renderRefPane();
+        });
+      });
+
+      document.getElementById('btn-header-edit').addEventListener('click', openEditScreen);
+      document.getElementById('btn-edit-cancel-top').addEventListener('click', openDetailScreen);
+      document.getElementById('btn-edit-cancel-bottom').addEventListener('click', openDetailScreen);
+      document.getElementById('btn-edit-save-top').addEventListener('click', saveEditedSpec);
+      document.getElementById('edit-form').addEventListener('submit', saveEditedSpec);
+
+      el.btnPrev.addEventListener('click', () => {
+        if (currentIndex > 0) {
+          currentIndex--;
+          if (currentScreen === 'edit') openDetailScreen();
+          switchTab('diff');
+          renderAll();
+        }
+      });
+
+      el.btnNext.addEventListener('click', () => {
+        if (currentIndex < cases.length - 1) {
+          currentIndex++;
+          if (currentScreen === 'edit') openDetailScreen();
+          switchTab('diff');
+          renderAll();
+        }
+      });
+
+      document.getElementById('btn-copy-gherkin').addEventListener('click', () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(el.gherkinSource.textContent).catch(() => {});
+        }
+        showFlash('Gherkin をクリップボードにコピーしました');
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        document.getElementById('user-menu').open = false;
+        showFlash('ログアウトしました');
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

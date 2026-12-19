@@ -1,0 +1,1284 @@
+/* Screen layout: testcase-detail (S-09 create, S-10 detail tabs, S-11 edit, status / drift dialogs).
+ * Arranges shared components only; see DESIGN.md §6 and §10. Values follow docs/design/juice/c-detail.html. */
+
+/* ================= Heading: actions, drift banner ================= */
+
+/* One primary button + one bordered group of quiet controls on the same row (C3, I-31;
+ * docs/design/juice/c3-header-a.html). The group is as tall as the primary (26px controls + 1px
+ * padding + 1px border = --control-h). */
+.case-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.case-subactions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 1px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.case-subactions .btn,
+.case-subactions .select-compact {
+  height: 26px;
+  min-height: 26px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-micro);
+}
+
+.case-subactions .select-compact {
+  min-width: 112px;
+}
+
+.case-subactions .btn-secondary {
+  padding: 0 9px;
+}
+
+.case-actions .status-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.action-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--line-hairline);
+}
+
+.case-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px var(--inset) 0;
+}
+
+/* stale: the stale tokens (DESIGN §2.3) on the info banner */
+.case-tabs {
+  margin-top: 18px;
+}
+
+/* Short labels (Diff) still give a 24px target (WCAG 2.5.8) */
+.case-tabs a {
+  min-width: 24px;
+  justify-content: center;
+}
+
+/* ================= 基本情報: main column + properties ================= */
+
+.case-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 312px;
+  gap: 28px;
+  align-items: start;
+}
+
+.case-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* Given / When / Then */
+.steps {
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.step-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.step-row:last-child {
+  border-bottom: 0;
+}
+
+.step-keyword {
+  padding: 10px 12px;
+  border-right: 1px solid var(--line-hairline);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  line-height: 18px;
+  font-weight: var(--weight-medium);
+}
+
+.step-keyword.is-given {
+  color: var(--step-given);
+}
+.step-keyword.is-when {
+  color: var(--step-when);
+}
+.step-keyword.is-then {
+  color: var(--step-then);
+}
+
+.step-body {
+  min-width: 0;
+  padding: 10px 14px;
+  font-size: var(--text-body);
+  line-height: 19px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Small tables (parameters, metadata, identity): fixed column widths */
+.col-param-name {
+  width: 170px;
+}
+.col-param-expected {
+  width: 240px;
+}
+.col-meta-key {
+  width: 200px;
+}
+.col-identity-origin {
+  width: 170px;
+}
+.col-identity-seen {
+  width: 150px;
+}
+.col-identity-state {
+  width: 96px;
+}
+
+.param-name {
+  font-weight: var(--weight-medium);
+}
+
+.stack-table td {
+  white-space: pre-wrap;
+}
+
+/* Pills that carry free text (stack frames, history actors) wrap instead of overflowing. */
+.stack-table .pill,
+.timeline-head .pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Properties: values wrap anywhere (long targets, source refs) */
+.case-props .pill {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ================= Gherkin ================= */
+
+.code-card {
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.code-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--bg-subtle);
+}
+
+.code-card-label {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: var(--leading-small);
+  color: var(--ink-secondary);
+}
+
+.gherkin-code {
+  padding: 14px 16px;
+  background: var(--bg-page);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: 19px;
+}
+
+.gherkin-line {
+  min-height: 19px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.gh-kw {
+  color: var(--step-given);
+  font-weight: var(--weight-medium);
+}
+
+/* ================= Diff (docs/design/juice/c2-drift.html) ================= */
+
+/* Drift decision: summary, observation meta, three choices */
+.decision-card {
+  margin-bottom: 18px;
+  padding: 14px var(--space-4);
+  border: 1px solid var(--drift-border);
+  border-radius: var(--radius-md);
+  background: var(--drift-bg);
+}
+
+.decision-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--drift-border);
+}
+
+.decision-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--drift-ink);
+  font-size: var(--text-body);
+  line-height: 19px;
+  font-weight: var(--weight-medium);
+}
+
+.decision-title .dot {
+  background: var(--drift-dot);
+}
+
+.decision-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.decision-meta-item {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.decision-meta strong {
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+.decision-fp-value {
+  color: var(--ink-primary);
+  font-size: var(--text-small);
+}
+
+.decision-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.decision-options.is-single {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 420px;
+}
+
+.decision-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 11px var(--space-3);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+}
+
+.decision-option.is-primary {
+  border-color: var(--line-control);
+}
+
+.decision-option-desc {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  line-height: var(--leading-small);
+}
+
+.decision-option-desc strong {
+  display: block;
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+.decision-option .btn {
+  width: 100%;
+}
+
+/* I-43: what adopting the observation costs on a human-edited case */
+.decision-option-loss {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+/* Line diff */
+.diff-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: 10px;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.diff-toolbar strong {
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+.diff-legend {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: 11.5px;
+}
+
+.diff-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.diff-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+}
+
+.diff-swatch.is-del {
+  border-color: var(--diff-del-gutter);
+  background: var(--diff-del-bg);
+}
+
+.diff-swatch.is-add {
+  border-color: var(--diff-add-gutter);
+  background: var(--diff-add-bg);
+}
+
+.diff-cards {
+  gap: 12px;
+}
+
+.diff-card {
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.diff-card.is-changed {
+  border-color: var(--line-control);
+}
+
+.diff-card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 差分あり / 変更なし (同一): small state tags of a compared field */
+.diff-tag {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: var(--bg-avatar);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  line-height: var(--leading-micro);
+  font-weight: var(--weight-regular);
+}
+
+.diff-tag.is-changed {
+  border-color: var(--drift-border);
+  background: var(--drift-bg);
+  color: var(--drift-ink);
+  font-weight: var(--weight-medium);
+}
+
+.diff-inline {
+  padding: 0 3px;
+  border-radius: 3px;
+  color: inherit;
+  font-weight: var(--weight-medium);
+}
+
+.diff-line.is-del .diff-inline {
+  background: var(--diff-del-emph);
+}
+
+.diff-line.is-add .diff-inline {
+  background: var(--diff-add-emph);
+}
+
+.diff-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+}
+
+.diff-stat {
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-regular);
+  color: var(--ink-secondary);
+}
+
+.diff-lines {
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: 18px;
+}
+
+.diff-line {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.diff-line:last-child {
+  border-bottom: 0;
+}
+
+.diff-sign {
+  padding: 5px 0;
+  text-align: center;
+  font-weight: var(--weight-medium);
+  user-select: none;
+}
+
+.diff-text {
+  min-width: 0;
+  padding: 5px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.diff-line.is-ctx {
+  color: var(--ink-secondary);
+}
+.diff-line.is-ctx .diff-sign {
+  background: var(--bg-subtle);
+}
+.diff-line.is-del {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-ink);
+}
+.diff-line.is-del .diff-sign {
+  background: var(--diff-del-gutter);
+}
+.diff-line.is-add {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-ink);
+}
+.diff-line.is-add .diff-sign {
+  background: var(--diff-add-gutter);
+}
+/* A collapsed run of unchanged lines and the note under a cut field (I-36). */
+.diff-line.is-gap {
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+}
+.diff-rest {
+  margin: 0;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line-hairline);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: var(--text-micro);
+}
+
+/* ================= History timeline ================= */
+
+.timeline {
+  margin: 0 0 0 8px;
+  padding: 0;
+  list-style: none;
+  border-left: 1px solid var(--line-hairline);
+}
+
+.timeline-item {
+  position: relative;
+  min-width: 0;
+  padding: 0 0 18px 20px;
+}
+
+.timeline-item:last-child {
+  padding-bottom: 4px;
+}
+
+.timeline-dot {
+  position: absolute;
+  left: -4.5px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--line-hover);
+  border-radius: var(--radius-full);
+  background: var(--bg-page);
+}
+
+.timeline-dot.is-agent {
+  border-color: var(--agent-dot);
+}
+.timeline-dot.is-human {
+  border-color: var(--ink-primary);
+}
+
+.timeline-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.action-tag {
+  padding: 2px 6px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-avatar);
+  font-size: var(--text-micro);
+  line-height: var(--leading-micro);
+  font-weight: var(--weight-medium);
+}
+
+.timeline-time {
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.change-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.change-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+  font-size: var(--text-small);
+  line-height: 17px;
+}
+
+.change-field {
+  min-width: 110px;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+}
+
+.change-before,
+.change-after {
+  min-width: 0;
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.change-before {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-ink);
+  text-decoration: line-through;
+}
+
+.change-after {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-ink);
+}
+
+.change-before.is-empty {
+  background: transparent;
+  color: var(--ink-secondary);
+  text-decoration: none;
+}
+
+.change-arrow {
+  color: var(--ink-secondary);
+  user-select: none;
+}
+
+.timeline-foot {
+  margin-top: 14px;
+  padding-left: 28px;
+}
+
+/* ================= Dialogs over the detail page ================= */
+
+/* ================= Edit: reference pane (its place in the page: testcase-form.css) ================= */
+
+.ref-pane {
+  position: sticky;
+  top: var(--space-4);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  overflow: hidden;
+}
+
+.ref-pane-head {
+  padding: 10px 14px 10px;
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--bg-subtle);
+}
+
+.ref-pane.has-switch .ref-pane-head {
+  padding-bottom: 0;
+}
+
+.ref-pane-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  color: var(--ink-secondary);
+  font-size: var(--text-micro);
+  line-height: var(--leading-micro);
+}
+
+.ref-pane.has-switch .ref-pane-kicker {
+  margin-bottom: var(--space-2);
+}
+
+.ref-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ref-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 0 9px;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  cursor: pointer;
+}
+
+.ref-tab:hover {
+  color: var(--ink-primary);
+}
+
+.ref-tab-note {
+  font-size: var(--text-micro);
+}
+
+/* The checked radio (in the tabs' fieldset) marks its tab and shows its panel. Without :has() support
+   both panels stay visible, one under the other. */
+.ref-pane:has(.ref-view-current:checked) .ref-tab-current,
+.ref-pane:has(.ref-view-observed:checked) .ref-tab-observed {
+  color: var(--ink-primary);
+  font-weight: var(--weight-medium);
+}
+
+.ref-pane:has(.ref-view-current:checked) .ref-tab-current::after,
+.ref-pane:has(.ref-view-observed:checked) .ref-tab-observed::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 1.5px;
+  background: var(--ink-primary);
+}
+
+.ref-view:focus-visible + .ref-tab {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.ref-pane:has(.ref-view-current:checked) .ref-panel-observed-wrap,
+.ref-pane:has(.ref-view-observed:checked) .ref-panel-current {
+  display: none;
+}
+
+.ref-pane-body {
+  max-height: calc(100vh - 140px);
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.ref-panel,
+.ref-panel-observed-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ref-pane-note {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.ref-block {
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.ref-block.is-changed {
+  border-color: var(--drift-border);
+}
+
+.ref-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+}
+
+.ref-block-body {
+  margin: 0;
+  padding: var(--space-2) 10px;
+  font-size: var(--text-small);
+  line-height: 18px;
+}
+
+.ref-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+}
+
+.ref-list li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ref-list li.is-current,
+.ref-list li.is-observed {
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+}
+
+.ref-list li.is-current {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-ink);
+}
+
+.ref-list li.is-observed {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-ink);
+}
+
+.ref-list li.is-gap,
+.ref-rest {
+  color: var(--ink-secondary);
+  font-size: var(--text-micro);
+}
+
+.ref-rest {
+  margin: 0;
+  padding: 0 10px var(--space-2);
+}
+
+.form-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.form-section {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form-section-title {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line-hairline);
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: var(--weight-medium);
+}
+
+.form-section-hint {
+  margin: -4px 0 12px;
+}
+
+.form-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.form-grid-target {
+  grid-template-columns: minmax(0, 1fr) 200px;
+}
+
+/* Parameter rows: name / inputs / expected / remove */
+.param-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.param-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(0, 1fr) 56px;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.param-head {
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+}
+
+.param-cell {
+  gap: 4px;
+}
+
+.field .param-json {
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+
+.tag-remove {
+  appearance: none;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tag-remove:hover {
+  background: var(--bg-pill-hover);
+  color: var(--ink-primary);
+}
+
+.tag-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tag-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ================= Responsive ================= */
+
+@media (max-width: 1100px) {
+  .case-grid {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+
+@media (max-width: 860px) {
+  .case-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  /* Single column: steps, parameters and tags first, then the properties (the body is what is reviewed) */
+}
+
+@media (max-width: 760px) {
+  /* The drift choices stack below 761px (side by side at 834 and up, I-43) */
+  .decision-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The five tabs and their counts fit in 390px without scrolling */
+  .case-tabs {
+    gap: var(--space-4);
+  }
+
+  /* 390: the primary is a full-width row, the group a full-width row below it */
+  .case-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .case-actions > .btn-primary {
+    width: 100%;
+    height: 36px;
+  }
+
+  .case-subactions {
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px;
+  }
+
+  .case-subactions .btn,
+  .case-subactions .select-compact {
+    height: var(--control-h-sm);
+    min-height: var(--control-h-sm);
+  }
+
+  .case-actions .status-form {
+    flex: 1 1 auto;
+  }
+
+  .case-actions .status-form .select-compact {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .action-divider {
+    display: none;
+  }
+
+  .step-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .step-keyword {
+    padding: 6px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line-hairline);
+  }
+
+  /* Small tables become labelled stacks */
+  .stack-table .data-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .stack-table colgroup,
+  .stack-table thead {
+    display: none;
+  }
+
+  .stack-table .data-table tbody tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line-hairline);
+  }
+
+  .stack-table .data-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .stack-table .data-table td {
+    padding: 4px 0;
+    border-bottom: 0;
+  }
+
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: var(--text-micro);
+    line-height: var(--leading-micro);
+    font-weight: var(--weight-regular);
+  }
+
+  .form-grid-target {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The column labels move into each cell */
+  .param-head {
+    display: none;
+  }
+
+  .param-cell[data-label]::before {
+    content: attr(data-label);
+    color: var(--ink-secondary);
+    font-size: var(--text-micro);
+    line-height: var(--leading-micro);
+    font-weight: var(--weight-medium);
+  }
+
+  .param-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px;
+    border: 1px solid var(--line-hairline);
+    border-radius: var(--radius-md);
+  }
+
+  .param-cell-action:empty {
+    display: none;
+  }
+}
+
+/* ================= Review queue bar (docs/design/juice/c1-review-b.html .review-topbar) =================
+ * PageFrame's breadcrumb row places it (breadcrumbAside): at the right of the breadcrumb on desktop, on
+ * its own line under it on phones. */
+
+.case-queue {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2) 10px;
+}
+
+.queue-filter {
+  padding: 3px 8px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
+  color: var(--ink-secondary);
+  font-size: var(--text-micro);
+  line-height: var(--leading-micro);
+  white-space: nowrap;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-position {
+  min-width: 44px;
+  text-align: center;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-steps {
+  display: inline-flex;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .case-queue {
+    justify-content: space-between;
+  }
+
+  .queue-filter {
+    display: none;
+  }
+
+  .queue-position {
+    text-align: left;
+  }
+}
+
+/* ================= Title row: short id + h1, labelled attributes ================= */
+
+.case-short-id {
+  flex-shrink: 0;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.case-attrs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 2px 0 0;
+}
+
+.case-attr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.case-attr dt,
+.status-form-label {
+  color: var(--ink-secondary);
+  font-size: var(--text-micro);
+  line-height: var(--leading-micro);
+  white-space: nowrap;
+}
+
+.case-attr dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+/* Viewers: one quiet read-only badge where the actions would be */
+.case-readonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: var(--control-h);
+  padding: 0 12px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+/* The 観測 trace (drift / stale / 信頼度 / アーカイブ済 / 手動管理) on the attribute row */
+.case-attr .marker .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.case-attr .marker-drift .dot {
+  background: var(--drift-dot);
+}
+
+.case-attr .marker-stale .dot {
+  background: var(--stale-dot);
+}
+
+.marker-confidence {
+  background: var(--sync-bg);
+  border-color: var(--sync-border);
+  color: var(--sync-ink);
+  font-weight: var(--weight-regular);
+}
+
+.marker-confidence .dot {
+  background: var(--sync-dot);
+}
+
+.marker-confidence .tabular {
+  font-family: var(--font-mono);
+}
+
+.marker-quiet {
+  background: var(--stale-bg);
+  color: var(--stale-ink);
+  font-weight: var(--weight-regular);
+}
+
+/* ================= Properties: header note, confidence meter ================= */
+
+.case-props .props-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.props-head-note {
+  color: var(--ink-secondary);
+  font-size: var(--text-micro);
+  line-height: var(--leading-micro);
+  font-weight: var(--weight-regular);
+}
+
+.confidence {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.confidence-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.confidence-meter {
+  width: 64px;
+  height: 4px;
+}
+
+.confidence-track {
+  fill: var(--line-hairline);
+}
+
+.confidence-bar {
+  fill: var(--sync-dot);
+}
+
+.confidence-origin {
+  color: var(--ink-secondary);
+  font-size: var(--text-micro);
+  line-height: var(--leading-micro);
+}

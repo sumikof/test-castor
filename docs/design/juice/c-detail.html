@@ -1,0 +1,2208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TC-029 AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す — payment-service | TMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-header-rule: #fafafa;
+      --bg-avatar: #f6f6f6;
+      --bg-row-hover: #faf9f9;
+      --bg-menu-hover: #fcfcfc;
+      --bg-pressed: #eeeeee;
+      --bg-pill-hover: #f0f0f0;
+      --bg-code: #fafafa;
+
+      /* Ink */
+      --ink-primary: #171717;
+      --ink-active: #111111;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #6e6e73;
+      --ink-icon-muted: #76767b;
+
+      /* Lines */
+      --line-hairline: #e6e6e8;
+      --line-control: #d4d4d8;
+      --line-hover: #b8b8be;
+      --line-focus: #1d5c9e;
+
+      /* Sync & Health */
+      --sync-bg: #e8f6ee;
+      --sync-ink: #146c3f;
+      --sync-count: #146c3f;
+      --sync-dot: #2f9e6a;
+      --sync-border: #c5e8d4;
+
+      /* Status Pills */
+      --status-approved-bg: #f5f5f5;
+      --status-approved-ink: #525257;
+      --status-draft-bg: #f0f7ff;
+      --status-draft-ink: #1f5c94;
+      --status-archived-bg: #f7f6f5;
+      --status-archived-ink: #8f4f2d;
+
+      /* Ownership & Drift / Stale */
+      --agent-bg: #f7f6f5;
+      --agent-ink: #85582b;
+      --agent-dot: #b87a3c;
+      --human-bg: #f5f5f5;
+      --human-ink: #525257;
+      --human-dot: #8c8c91;
+      --drift-bg: #fff6ec;
+      --drift-ink: #94512c;
+      --drift-border: #f3dec6;
+      --stale-bg: #f5f5f5;
+      --stale-ink: #525257;
+
+      /* Diff */
+      --diff-del-bg: #fef2f2;
+      --diff-del-ink: #991b1b;
+      --diff-del-gutter: #fde2e2;
+      --diff-add-bg: #ecfdf5;
+      --diff-add-ink: #146c3f;
+      --diff-add-gutter: #d1fae5;
+
+      /* Brand & Accents */
+      --brand-mark: #1d5c9e;
+      --focus-ring: #1d5c9e;
+
+      /* Type */
+      --font-sans: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Radii */
+      --radius-xs: 4px;
+      --radius-sm: 5px;
+      --radius-md: 6px;
+      --radius-lg: 7px;
+      --radius-card: 10px;
+      --radius-full: 9999px;
+
+      /* Shadows (only menus and focus) */
+      --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      overflow-x: hidden;
+    }
+
+    /* Skip link */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--ink-active);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      text-decoration: none;
+      z-index: 100;
+    }
+    .skip-link:focus {
+      left: 16px;
+    }
+
+    /* Focus styles (WCAG 2.2 AA visible focus) */
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sheet {
+      max-width: 1408px;
+      margin: 0 auto;
+      background: var(--bg-page);
+    }
+
+    /* Header / App Navigation */
+    .app-header {
+      height: 56px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-hairline);
+      gap: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.32px;
+      flex-shrink: 0;
+    }
+
+    .brand-svg {
+      width: 22px;
+      height: 18px;
+      display: block;
+      color: var(--brand-mark);
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      position: relative;
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      letter-spacing: -0.13px;
+      padding: 4px 0;
+      transition: color 140ms ease;
+    }
+
+    .nav-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1px;
+      background: var(--ink-primary);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 180ms ease;
+    }
+
+    .nav-link:hover::after,
+    .nav-link[aria-current="page"]::after {
+      transform: scaleX(1);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-shrink: 0;
+    }
+
+    /* User Menu */
+    .user-menu {
+      position: relative;
+    }
+
+    .user-menu summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      border-radius: var(--radius-full);
+      padding: 2px;
+      color: var(--ink-secondary);
+    }
+
+    .user-menu summary:hover {
+      color: var(--ink-primary);
+    }
+
+    .user-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .menu-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 180px;
+      background: var(--bg-page);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-menu);
+      padding: 4px;
+      z-index: 40;
+    }
+
+    .menu-header {
+      padding: 6px 10px 8px;
+      border-bottom: 1px solid var(--line-hairline);
+      margin-bottom: 4px;
+    }
+
+    .menu-name {
+      display: block;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .menu-role {
+      display: block;
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .menu-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      text-decoration: none;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+    }
+
+    .menu-item:hover {
+      background: var(--bg-pill-hover);
+    }
+
+    /* Breadcrumb */
+    .breadcrumb-bar {
+      padding: 16px 10px 0;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    .breadcrumb a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+      transition: color 140ms ease;
+    }
+
+    .breadcrumb a:hover {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .breadcrumb-sep {
+      color: var(--line-control);
+      user-select: none;
+    }
+
+    .breadcrumb [aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Case Detail Header */
+    .case-head {
+      padding: 12px 10px 0;
+    }
+
+    .case-head-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px 24px;
+      flex-wrap: wrap;
+    }
+
+    .case-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 480px;
+    }
+
+    .case-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .case-code {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .case-h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .case-markers {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+    }
+
+    /* Actions Bar */
+    .case-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-form {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .action-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--line-hairline);
+      margin: 0 2px;
+    }
+
+    /* Buttons & Selects (exact reference system) */
+    .btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--ink-active);
+      color: #ffffff;
+      border: 1px solid var(--ink-active);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: #2b2b2e;
+    }
+
+    .btn-primary:active {
+      background: #000000;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      padding: 5px 11px;
+      height: 30px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--line-hover);
+      background: var(--bg-row-hover);
+    }
+
+    .btn-secondary:active:not(:disabled) {
+      background: var(--bg-pressed);
+    }
+
+    .btn-secondary:disabled {
+      color: var(--ink-icon-muted);
+      border-color: var(--line-hairline);
+      background: var(--bg-header-rule);
+      cursor: not-allowed;
+    }
+
+    .btn-drift {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-page);
+      color: var(--drift-ink);
+      border: 1px solid var(--drift-border);
+      border-radius: var(--radius-md);
+      padding: 5px 11px;
+      height: 28px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-drift:hover:not(:disabled) {
+      border-color: var(--drift-ink);
+      background: #ffffff;
+    }
+
+    .btn-text {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      padding: 5px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-text:hover {
+      background: var(--bg-pill-hover);
+    }
+
+    .select-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .filter-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      padding: 5px 28px 5px 10px;
+      border: 1px solid var(--line-control);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      height: 30px;
+      min-width: 112px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .filter-select:hover {
+      border-color: var(--line-hover);
+      background: var(--bg-menu-hover);
+    }
+
+    .filter-select:focus {
+      border-color: var(--line-focus);
+    }
+
+    .select-caret {
+      position: absolute;
+      right: 8px;
+      width: 12px;
+      height: 12px;
+      color: var(--ink-secondary);
+      pointer-events: none;
+    }
+
+    /* Dots, Pills & Tags */
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-new { background: var(--sync-dot); }
+    .dot-drift { background: var(--agent-dot); }
+    .dot-stale { background: var(--human-dot); }
+    .dot-approved { background: var(--human-dot); }
+    .dot-draft { background: #2467a5; }
+    .dot-archived { background: var(--agent-dot); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .pill-approved {
+      background: var(--status-approved-bg);
+      color: var(--status-approved-ink);
+    }
+
+    .pill-draft {
+      background: var(--status-draft-bg);
+      color: var(--status-draft-ink);
+    }
+
+    .pill-archived {
+      background: var(--status-archived-bg);
+      color: var(--status-archived-ink);
+    }
+
+    .pill-agent {
+      background: var(--agent-bg);
+      color: var(--agent-ink);
+    }
+
+    .pill-human {
+      background: var(--human-bg);
+      color: var(--human-ink);
+    }
+
+    .tag-drift {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      color: var(--drift-ink);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .tag-stale {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--stale-bg);
+      color: var(--stale-ink);
+      border: 1px solid var(--line-control);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      flex-shrink: 0;
+    }
+
+    /* Drift Notice & Flash Banner */
+    .banner-stack {
+      padding: 14px 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .drift-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 8px 12px;
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      color: var(--drift-ink);
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      line-height: 16px;
+    }
+
+    .drift-banner[hidden] {
+      display: none;
+    }
+
+    .drift-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .drift-banner-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .flash-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--sync-bg);
+      border: 1px solid var(--sync-border);
+      color: var(--sync-ink);
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-banner[hidden] {
+      display: none;
+    }
+
+    .flash-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flash-close {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--sync-ink);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+    }
+
+    .flash-close:hover {
+      background: rgba(20, 108, 63, 0.12);
+    }
+
+    /* Tabs as plain links (matching project-subnav) */
+    .case-tabs {
+      padding: 18px 10px 0;
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      border-bottom: 1px solid var(--line-hairline);
+      overflow-x: auto;
+    }
+
+    .tab-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+      padding-bottom: 10px;
+      white-space: nowrap;
+      transition: color 140ms ease;
+    }
+
+    .tab-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .tab-link[aria-current="page"] {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .tab-link[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 1.5px;
+      background: var(--ink-primary);
+    }
+
+    .tab-count {
+      font-size: 11px;
+      line-height: 14px;
+      padding: 1px 6px;
+      border-radius: var(--radius-full);
+      background: var(--bg-avatar);
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Detail Grid (基本情報) */
+    .tab-section {
+      padding: 22px 10px 28px;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .tab-section:last-of-type {
+      border-bottom: 0;
+    }
+
+    .section-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .section-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-h2 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 20px;
+      font-weight: 500;
+      letter-spacing: -0.2px;
+      color: var(--ink-primary);
+    }
+
+    .section-badge {
+      font-size: 11px;
+      line-height: 14px;
+      color: var(--ink-secondary);
+      background: var(--bg-header-rule);
+      border: 1px solid var(--line-hairline);
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+    }
+
+    .basic-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 312px;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .basic-main {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+    }
+
+    .subblock-title {
+      margin: 0 0 10px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      letter-spacing: -0.1px;
+    }
+
+    /* Given / When / Then Steps */
+    .steps-list {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .step-row {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      border-bottom: 1px solid var(--line-hairline);
+      background: var(--bg-page);
+    }
+
+    .step-row:last-child {
+      border-bottom: 0;
+    }
+
+    .step-keyword {
+      padding: 10px 12px;
+      background: var(--bg-header-rule);
+      border-right: 1px solid var(--line-hairline);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .step-keyword.is-given { color: #1f5c94; }
+    .step-keyword.is-when { color: #85582b; }
+    .step-keyword.is-then { color: #146c3f; }
+
+    .step-body {
+      padding: 10px 14px;
+      margin: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .step-body li {
+      font-size: 13px;
+      line-height: 19px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-xs);
+      padding: 1px 5px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    /* Data Tables (Parameters, Metadata, Identity) */
+    .data-table-wrap {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .data-table thead th {
+      text-align: left;
+      font-size: 11px;
+      line-height: 15px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: var(--bg-header-rule);
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .data-table tbody tr {
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .data-table tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    .data-table tbody tr:hover {
+      background: var(--bg-row-hover);
+    }
+
+    .data-table tbody td {
+      padding: 9px 12px;
+      vertical-align: top;
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .mono-cell {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 17px;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .json-snippet {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 16px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      color: var(--ink-primary);
+    }
+
+    /* Tags */
+    .tag-list {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+      font-size: 11px;
+      line-height: 14px;
+      font-family: var(--font-mono);
+    }
+
+    /* Side Column: Properties */
+    .prop-card {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      overflow: hidden;
+    }
+
+    .prop-card-head {
+      padding: 9px 14px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .prop-list {
+      margin: 0;
+      padding: 0;
+    }
+
+    .prop-row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 8px;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--line-hairline);
+      align-items: start;
+    }
+
+    .prop-row:last-child {
+      border-bottom: 0;
+    }
+
+    .prop-row dt {
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-weight: 400;
+    }
+
+    .prop-row dd {
+      margin: 0;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .confidence-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .confidence-bar {
+      width: 56px;
+      height: 5px;
+      border-radius: var(--radius-full);
+      background: var(--line-hairline);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .confidence-fill {
+      display: block;
+      height: 100%;
+      width: 94%;
+      background: var(--sync-dot);
+      border-radius: var(--radius-full);
+    }
+
+    /* Diff View */
+    .diff-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 10px 14px;
+      background: var(--drift-bg);
+      border: 1px solid var(--drift-border);
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--drift-ink);
+    }
+
+    .diff-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+
+    .diff-field-card {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .diff-field-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .diff-field-head {
+      padding: 7px 12px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .diff-stat {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--ink-secondary);
+    }
+
+    .diff-lines {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 18px;
+    }
+
+    .diff-line {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      border-bottom: 1px solid var(--line-hairline);
+    }
+
+    .diff-line:last-child {
+      border-bottom: 0;
+    }
+
+    .diff-sign {
+      text-align: center;
+      padding: 5px 0;
+      user-select: none;
+      font-weight: 500;
+    }
+
+    .diff-text {
+      padding: 5px 12px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .diff-line.is-ctx {
+      background: var(--bg-page);
+      color: var(--ink-secondary);
+    }
+
+    .diff-line.is-ctx .diff-sign {
+      background: var(--bg-header-rule);
+      color: var(--ink-secondary);
+    }
+
+    .diff-line.is-del {
+      background: var(--diff-del-bg);
+      color: var(--diff-del-ink);
+    }
+
+    .diff-line.is-del .diff-sign {
+      background: var(--diff-del-gutter);
+      color: var(--diff-del-ink);
+    }
+
+    .diff-line.is-add {
+      background: var(--diff-add-bg);
+      color: var(--diff-add-ink);
+    }
+
+    .diff-line.is-add .diff-sign {
+      background: var(--diff-add-gutter);
+      color: var(--diff-add-ink);
+    }
+
+    /* History Timeline */
+    .timeline {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border-left: 1px solid var(--line-hairline);
+      margin-left: 8px;
+    }
+
+    .timeline-item {
+      position: relative;
+      padding: 0 0 18px 20px;
+    }
+
+    .timeline-item:last-child {
+      padding-bottom: 4px;
+    }
+
+    .timeline-item[hidden] {
+      display: none;
+    }
+
+    .timeline-dot {
+      position: absolute;
+      left: -4.5px;
+      top: 5px;
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-full);
+      background: var(--bg-page);
+      border: 1.5px solid var(--line-hover);
+    }
+
+    .timeline-dot.is-agent { border-color: var(--agent-dot); }
+    .timeline-dot.is-human { border-color: var(--ink-primary); }
+
+    .timeline-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-bottom: 6px;
+    }
+
+    .action-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--bg-avatar);
+      border: 1px solid var(--line-hairline);
+      color: var(--ink-primary);
+    }
+
+    .timeline-time {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .change-box {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-header-rule);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .change-row {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      font-size: 12px;
+      line-height: 17px;
+    }
+
+    .change-field {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      min-width: 110px;
+    }
+
+    .change-before {
+      color: var(--diff-del-ink);
+      background: var(--diff-del-bg);
+      padding: 1px 5px;
+      border-radius: var(--radius-xs);
+      text-decoration: line-through;
+      overflow-wrap: anywhere;
+    }
+
+    .change-arrow {
+      color: var(--ink-secondary);
+      user-select: none;
+    }
+
+    .change-after {
+      color: var(--diff-add-ink);
+      background: var(--diff-add-bg);
+      padding: 1px 5px;
+      border-radius: var(--radius-xs);
+      overflow-wrap: anywhere;
+    }
+
+    .timeline-foot {
+      margin-top: 14px;
+      padding-left: 28px;
+    }
+
+    /* Gherkin Code Block */
+    .gherkin-card {
+      border: 1px solid var(--line-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-code);
+    }
+
+    .gherkin-head {
+      padding: 8px 12px;
+      background: var(--bg-header-rule);
+      border-bottom: 1px solid var(--line-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .gherkin-filename {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .gherkin-pre {
+      margin: 0;
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 19px;
+      color: var(--ink-primary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .gh-kw {
+      color: #1f5c94;
+      font-weight: 500;
+    }
+
+    .gh-tag {
+      color: #85582b;
+    }
+
+    .gh-str {
+      color: #146c3f;
+    }
+
+    /* Responsive: Tablet (<= 1020px) */
+    @media (max-width: 1020px) {
+      .basic-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+    }
+
+    /* Responsive: Mobile (<= 760px) */
+    @media (max-width: 760px) {
+      body {
+        padding: 10px;
+      }
+
+      .app-header {
+        padding: 0 4px;
+      }
+
+      .app-nav {
+        display: none;
+      }
+
+      .breadcrumb-bar,
+      .case-head,
+      .banner-stack,
+      .case-tabs,
+      .tab-section {
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+
+      .case-actions {
+        width: 100%;
+      }
+
+      .action-divider {
+        display: none;
+      }
+
+      .step-row {
+        grid-template-columns: 1fr;
+      }
+
+      .step-keyword {
+        border-right: 0;
+        border-bottom: 1px solid var(--line-hairline);
+        padding: 6px 12px;
+      }
+
+      /* Stack data tables into cards on mobile to avoid horizontal scroll */
+      .data-table,
+      .data-table tbody,
+      .data-table tr,
+      .data-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .data-table thead {
+        display: none;
+      }
+
+      .data-table tbody tr {
+        padding: 10px 12px;
+      }
+
+      .data-table tbody td {
+        padding: 4px 0;
+      }
+
+      .data-table tbody td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 11px;
+        line-height: 14px;
+        color: var(--ink-secondary);
+        font-family: var(--font-sans);
+        margin-bottom: 2px;
+      }
+
+      .prop-row {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+      html {
+        scroll-behavior: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">メインコンテンツへ移動</a>
+
+  <div class="sheet">
+    <!-- App Navigation -->
+    <header class="app-header">
+      <div class="header-left">
+        <a href="#projects" class="brand" aria-label="TMS ホーム">
+          <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="5 6 12 12 19 6"></polyline>
+            <polyline points="5 13 12 19 19 13"></polyline>
+          </svg>
+          <span>TMS</span>
+        </a>
+        <nav class="app-nav" aria-label="アプリケーションナビゲーション">
+          <a href="#projects" class="nav-link" aria-current="page">プロジェクト</a>
+          <a href="#users" class="nav-link">ユーザー管理</a>
+        </nav>
+      </div>
+
+      <div class="header-right">
+        <details class="user-menu">
+          <summary aria-label="ユーザーメニュー">
+            <span class="avatar" aria-hidden="true">木</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+          <div class="menu-popover" role="menu">
+            <div class="menu-header">
+              <span class="menu-name">木村 健太</span>
+              <span class="menu-role">管理者</span>
+            </div>
+            <a href="#profile" class="menu-item" role="menuitem">プロフィール</a>
+            <button type="button" class="menu-item" role="menuitem" id="btn-logout">ログアウト</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Breadcrumb -->
+      <nav class="breadcrumb-bar" aria-label="パンくずリスト">
+        <ol class="breadcrumb">
+          <li><a href="#projects">プロジェクト</a></li>
+          <li class="breadcrumb-sep" aria-hidden="true">/</li>
+          <li><a href="#payment-service">payment-service</a></li>
+          <li class="breadcrumb-sep" aria-hidden="true">/</li>
+          <li><a href="#test-cases">テストケース</a></li>
+          <li class="breadcrumb-sep" aria-hidden="true">/</li>
+          <li aria-current="page">TC-029</li>
+        </ol>
+      </nav>
+
+      <!-- Case Detail Header -->
+      <section class="case-head" aria-labelledby="case-title">
+        <div class="case-head-top">
+          <div class="case-title-group">
+            <div class="case-title-row">
+              <span class="case-code">TC-029</span>
+              <h1 id="case-title" class="case-h1">AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す</h1>
+            </div>
+            <div class="case-markers" aria-label="ステータスとマーカー">
+              <span class="pill pill-draft" id="status-pill">
+                <span class="dot dot-draft" aria-hidden="true"></span>
+                <span id="status-pill-label">下書き</span>
+              </span>
+              <span class="tag-drift" id="drift-marker">
+                <span class="dot dot-drift" aria-hidden="true"></span>
+                <span>drift</span>
+              </span>
+              <span class="pill pill-agent">
+                <span class="dot dot-drift" aria-hidden="true"></span>
+                <span>Discovery agent</span>
+              </span>
+              <span class="pill pill-human" title="所有区分: machine (エージェント同期対象)">
+                <span class="dot dot-stale" aria-hidden="true"></span>
+                <span>machine 所有</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Role-based Actions (Editors / Admins) -->
+          <div class="case-actions" role="region" aria-label="テストケース操作">
+            <a href="#edit-tc-029" class="btn-primary" id="btn-edit">編集</a>
+
+            <span class="action-divider" aria-hidden="true"></span>
+
+            <!-- Works without JS: native select + submit -->
+            <form class="status-form" id="status-form" method="post" action="#update-status" aria-label="ステータス変更">
+              <label for="status-select" class="sr-only">ステータス</label>
+              <div class="select-wrap">
+                <select id="status-select" name="status" class="filter-select">
+                  <option value="draft" selected>下書き</option>
+                  <option value="approved">承認済</option>
+                  <option value="archived">アーカイブ</option>
+                </select>
+                <svg class="select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+              <button type="submit" class="btn-secondary">変更</button>
+            </form>
+
+            <span class="action-divider" aria-hidden="true"></span>
+
+            <form method="post" action="#archive" style="display:inline-flex; gap:6px;">
+              <button type="submit" class="btn-secondary" id="btn-archive">アーカイブ</button>
+              <button type="submit" class="btn-secondary" id="btn-restore" disabled>復帰</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Drift Notice & Flash Message -->
+      <div class="banner-stack">
+        <div class="drift-banner" id="drift-banner" role="region" aria-label="drift 検出通知">
+          <div class="drift-banner-left">
+            <span class="dot dot-drift" aria-hidden="true"></span>
+            <span><strong>drift 検出:</strong> Discovery agent が 12分前 に仕様差分を観測しました（<span class="mono-cell">then</span> の期待レスポンスが更新されています）。</span>
+          </div>
+          <div class="drift-banner-actions">
+            <a href="#tab-diff" class="btn-text">Diff を確認</a>
+            <form method="post" action="#adopt-fingerprint" class="adopt-form">
+              <button type="submit" class="btn-drift" data-adopt-fp>fingerprint を採用</button>
+            </form>
+          </div>
+        </div>
+
+        <div aria-live="polite" aria-atomic="true">
+          <div class="flash-banner" id="flash-banner" role="status" hidden>
+            <div class="flash-left">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span id="flash-text"></span>
+            </div>
+            <button type="button" class="flash-close" id="flash-close" aria-label="通知を閉じる">閉じる</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Plain-Link Tabs -->
+      <nav class="case-tabs" aria-label="テストケース詳細タブ">
+        <a href="#tab-basic" class="tab-link" aria-current="page">基本情報</a>
+        <a href="#tab-gherkin" class="tab-link">Gherkin</a>
+        <a href="#tab-diff" class="tab-link">
+          <span>Diff</span>
+          <span class="dot dot-drift" aria-hidden="true" id="tab-diff-dot"></span>
+        </a>
+        <a href="#tab-history" class="tab-link">
+          <span>変更履歴</span>
+          <span class="tab-count">4</span>
+        </a>
+        <a href="#tab-identity" class="tab-link">
+          <span>Identity</span>
+          <span class="tab-count">2</span>
+        </a>
+      </nav>
+
+      <!-- TAB 1: 基本情報 -->
+      <section class="tab-section" id="tab-basic" aria-labelledby="heading-basic">
+        <div class="section-kicker">
+          <div class="section-title-group">
+            <h2 id="heading-basic" class="section-h2">基本情報</h2>
+          </div>
+        </div>
+
+        <div class="basic-grid">
+          <div class="basic-main">
+            <!-- Given / When / Then -->
+            <div>
+              <h3 class="subblock-title">テストステップ（Given / When / Then）</h3>
+              <div class="steps-list">
+                <div class="step-row">
+                  <div class="step-keyword is-given">Given</div>
+                  <ul class="step-body">
+                    <li>マーチャントアカウント <span class="inline-code">acct_jp_live_01</span> の1回あたり決済上限が <span class="inline-code">1,000,000 JPY</span> に設定されている</li>
+                    <li>有効な決済手段トークン <span class="inline-code">pm_card_visa_valid</span> とべき等キーが用意されている</li>
+                  </ul>
+                </div>
+                <div class="step-row">
+                  <div class="step-keyword is-when">When</div>
+                  <ul class="step-body">
+                    <li>上限を超える金額（<span class="inline-code">amount: 1500000</span>, <span class="inline-code">currency: "jpy"</span>）で <span class="inline-code">POST /payments</span> を送信する</li>
+                  </ul>
+                </div>
+                <div class="step-row">
+                  <div class="step-keyword is-then">Then</div>
+                  <ul class="step-body">
+                    <li>HTTP ステータス <span class="inline-code">402 Payment Required</span> が返却され、エラーコードが <span class="inline-code">AMOUNT_TOO_LARGE</span> である</li>
+                    <li>レスポンスボディに <span class="inline-code">retry_guidance.action: "split_payment"</span> と <span class="inline-code">max_amount: 1000000</span> が含まれる</li>
+                    <li>決済トランザクションレコードは作成されず、カード枠のオーソリも実行されない</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- パラメータ -->
+            <div>
+              <h3 class="subblock-title">パラメータ</h3>
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 170px;">名前</th>
+                      <th style="width: auto;">入力 (JSON)</th>
+                      <th style="width: 240px;">期待値</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td data-label="名前"><strong>JPY 上限超過（標準）</strong></td>
+                      <td data-label="入力 (JSON)">
+                        <pre class="json-snippet">{"amount": 1500000, "currency": "jpy", "payment_method": "pm_card_visa_valid", "idempotency_key": "idem_20250512_001"}</pre>
+                      </td>
+                      <td data-label="期待値">402 / <span class="inline-code">AMOUNT_TOO_LARGE</span> / <span class="inline-code">split_payment</span> 案内あり</td>
+                    </tr>
+                    <tr>
+                      <td data-label="名前"><strong>境界値 +1 JPY</strong></td>
+                      <td data-label="入力 (JSON)">
+                        <pre class="json-snippet">{"amount": 1000001, "currency": "jpy", "payment_method": "pm_card_visa_valid", "idempotency_key": "idem_20250512_002"}</pre>
+                      </td>
+                      <td data-label="期待値">402 / <span class="inline-code">AMOUNT_TOO_LARGE</span> / <span class="inline-code">max_amount: 1000000</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- タグ -->
+            <div>
+              <h3 class="subblock-title">タグ</h3>
+              <div class="tag-list">
+                <span class="tag-chip">payment</span>
+                <span class="tag-chip">http-402</span>
+                <span class="tag-chip">amount-limit</span>
+                <span class="tag-chip">retry-guidance</span>
+                <span class="tag-chip">idempotent</span>
+              </div>
+            </div>
+
+            <!-- メタデータ -->
+            <div>
+              <h3 class="subblock-title">メタデータ</h3>
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 200px;">キー</th>
+                      <th>値</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td data-label="キー" class="mono-cell">error_code</td>
+                      <td data-label="値" class="mono-cell">AMOUNT_TOO_LARGE</td>
+                    </tr>
+                    <tr>
+                      <td data-label="キー" class="mono-cell">http_status</td>
+                      <td data-label="値" class="mono-cell">402</td>
+                    </tr>
+                    <tr>
+                      <td data-label="キー" class="mono-cell">retryable</td>
+                      <td data-label="値" class="mono-cell">true (with_modified_amount)</td>
+                    </tr>
+                    <tr>
+                      <td data-label="キー" class="mono-cell">spec_document</td>
+                      <td data-label="値" class="mono-cell">https://spec.internal.example/payment-service/v2/errors#amount-too-large-retry-guidance</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Side Column: Properties -->
+          <aside class="prop-card" aria-label="プロパティ">
+            <div class="prop-card-head">プロパティ</div>
+            <dl class="prop-list">
+              <div class="prop-row">
+                <dt>対象</dt>
+                <dd class="mono-cell">POST /payments</dd>
+              </div>
+              <div class="prop-row">
+                <dt>カテゴリ</dt>
+                <dd>エラー処理</dd>
+              </div>
+              <div class="prop-row">
+                <dt>作成元</dt>
+                <dd>
+                  <span class="pill pill-agent">
+                    <span class="dot dot-drift" aria-hidden="true"></span>Discovery agent
+                  </span>
+                </dd>
+              </div>
+              <div class="prop-row">
+                <dt>所有</dt>
+                <dd>
+                  <span class="pill pill-human">
+                    <span class="dot dot-stale" aria-hidden="true"></span>machine
+                  </span>
+                </dd>
+              </div>
+              <div class="prop-row">
+                <dt>confidence</dt>
+                <dd>
+                  <span class="confidence-wrap">
+                    <span>0.94</span>
+                    <span class="confidence-bar" aria-hidden="true"><span class="confidence-fill"></span></span>
+                  </span>
+                </dd>
+              </div>
+              <div class="prop-row">
+                <dt>source_ref</dt>
+                <dd class="mono-cell">services/payment/internal/handlers/charge_amount_validator.go:L142-L189#handleAmountTooLarge</dd>
+              </div>
+              <div class="prop-row">
+                <dt>version</dt>
+                <dd class="mono-cell">v4</dd>
+              </div>
+              <div class="prop-row">
+                <dt>作成日時</dt>
+                <dd>2025-05-08 14:22</dd>
+              </div>
+              <div class="prop-row">
+                <dt>更新日時</dt>
+                <dd>2025-05-12 09:48（12分前）</dd>
+              </div>
+            </dl>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 2: Diff -->
+      <section class="tab-section" id="tab-diff" aria-labelledby="heading-diff">
+        <div class="section-kicker">
+          <div class="section-title-group">
+            <h2 id="heading-diff" class="section-h2">Diff</h2>
+            <span class="section-badge">タブ表示例</span>
+          </div>
+        </div>
+
+        <div class="diff-header-bar">
+          <div class="diff-meta">
+            <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>Discovery agent</span>
+            <span>観測日時: <strong>2025-05-12 09:48（12分前）</strong></span>
+            <span class="mono-cell">fingerprint: sha256:8f4c...e91b → 3a7d...c204</span>
+          </div>
+          <form method="post" action="#adopt-fingerprint" class="adopt-form">
+            <button type="submit" class="btn-drift" data-adopt-fp>fingerprint を採用</button>
+          </form>
+        </div>
+
+        <div class="diff-field-card">
+          <div class="diff-field-head">
+            <span>given</span>
+            <span class="diff-stat">変更なし</span>
+          </div>
+          <div class="diff-lines">
+            <div class="diff-line is-ctx">
+              <span class="diff-sign">&nbsp;</span>
+              <span class="diff-text">マーチャントアカウント acct_jp_live_01 の1回あたり決済上限が 1,000,000 JPY に設定されている</span>
+            </div>
+            <div class="diff-line is-ctx">
+              <span class="diff-sign">&nbsp;</span>
+              <span class="diff-text">有効な決済手段トークン pm_card_visa_valid とべき等キーが用意されている</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="diff-field-card">
+          <div class="diff-field-head">
+            <span>when</span>
+            <span class="diff-stat">-1 / +1</span>
+          </div>
+          <div class="diff-lines">
+            <div class="diff-line is-del">
+              <span class="diff-sign">-</span>
+              <span class="diff-text">上限を超える金額（amount: 1500000）で POST /payments を送信する</span>
+            </div>
+            <div class="diff-line is-add">
+              <span class="diff-sign">+</span>
+              <span class="diff-text">上限を超える金額（amount: 1500000, currency: "jpy"）で POST /payments を送信する</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="diff-field-card">
+          <div class="diff-field-head">
+            <span>then</span>
+            <span class="diff-stat">-1 / +2</span>
+          </div>
+          <div class="diff-lines">
+            <div class="diff-line is-ctx">
+              <span class="diff-sign">&nbsp;</span>
+              <span class="diff-text">HTTP ステータス 402 Payment Required が返却され、エラーコードが AMOUNT_TOO_LARGE である</span>
+            </div>
+            <div class="diff-line is-del">
+              <span class="diff-sign">-</span>
+              <span class="diff-text">レスポンスボディにエラーメッセージのみが含まれる</span>
+            </div>
+            <div class="diff-line is-add">
+              <span class="diff-sign">+</span>
+              <span class="diff-text">レスポンスボディに retry_guidance.action: "split_payment" と max_amount: 1000000 が含まれる</span>
+            </div>
+            <div class="diff-line is-add">
+              <span class="diff-sign">+</span>
+              <span class="diff-text">決済トランザクションレコードは作成されず、カード枠のオーソリも実行されない</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 変更履歴 -->
+      <section class="tab-section" id="tab-history" aria-labelledby="heading-history">
+        <div class="section-kicker">
+          <div class="section-title-group">
+            <h2 id="heading-history" class="section-h2">変更履歴</h2>
+            <span class="section-badge">タブ表示例</span>
+          </div>
+        </div>
+
+        <ol class="timeline" id="history-timeline">
+          <li class="timeline-item">
+            <span class="timeline-dot is-agent" aria-hidden="true"></span>
+            <div class="timeline-head">
+              <span class="action-tag">imported</span>
+              <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>Discovery agent</span>
+              <span class="timeline-time">2025-05-12 09:48（12分前）</span>
+            </div>
+            <div class="change-box">
+              <div class="change-row">
+                <span class="change-field">fingerprint</span>
+                <span class="change-before">sha256:8f4c...e91b</span>
+                <span class="change-arrow" aria-hidden="true">→</span>
+                <span class="change-after">sha256:3a7d...c204 (drift)</span>
+              </div>
+              <div class="change-row">
+                <span class="change-field">then[1]</span>
+                <span class="change-before">エラーメッセージのみ</span>
+                <span class="change-arrow" aria-hidden="true">→</span>
+                <span class="change-after">retry_guidance.action: "split_payment" と max_amount: 1000000 を含む</span>
+              </div>
+            </div>
+          </li>
+
+          <li class="timeline-item">
+            <span class="timeline-dot is-human" aria-hidden="true"></span>
+            <div class="timeline-head">
+              <span class="action-tag">status_changed</span>
+              <span class="pill pill-human"><span class="dot dot-approved" aria-hidden="true"></span>木村 健太</span>
+              <span class="timeline-time">2025-05-10 16:15</span>
+            </div>
+            <div class="change-box">
+              <div class="change-row">
+                <span class="change-field">status</span>
+                <span class="change-before">承認済 (approved)</span>
+                <span class="change-arrow" aria-hidden="true">→</span>
+                <span class="change-after">下書き (draft)</span>
+              </div>
+            </div>
+          </li>
+
+          <li class="timeline-item">
+            <span class="timeline-dot is-human" aria-hidden="true"></span>
+            <div class="timeline-head">
+              <span class="action-tag">updated</span>
+              <span class="pill pill-human"><span class="dot dot-approved" aria-hidden="true"></span>佐藤 美咲</span>
+              <span class="timeline-time">2025-05-09 11:04</span>
+            </div>
+            <div class="change-box">
+              <div class="change-row">
+                <span class="change-field">parameters[1]</span>
+                <span class="change-before">（なし）</span>
+                <span class="change-arrow" aria-hidden="true">→</span>
+                <span class="change-after">境界値 +1 JPY (amount: 1000001) を追加</span>
+              </div>
+            </div>
+          </li>
+
+          <li class="timeline-item">
+            <span class="timeline-dot is-agent" aria-hidden="true"></span>
+            <div class="timeline-head">
+              <span class="action-tag">created</span>
+              <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>Discovery agent</span>
+              <span class="timeline-time">2025-05-08 14:22</span>
+            </div>
+            <div class="change-box">
+              <div class="change-row">
+                <span class="change-field">version</span>
+                <span class="change-before">—</span>
+                <span class="change-arrow" aria-hidden="true">→</span>
+                <span class="change-after">v1 初期インポート (source_ref: charge_amount_validator.go)</span>
+              </div>
+            </div>
+          </li>
+
+          <li class="timeline-item" id="history-extra" hidden>
+            <span class="timeline-dot is-agent" aria-hidden="true"></span>
+            <div class="timeline-head">
+              <span class="action-tag">imported</span>
+              <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>Discovery agent</span>
+              <span class="timeline-time">2025-05-08 14:20</span>
+            </div>
+            <div class="change-box">
+              <div class="change-row">
+                <span class="change-field">external_ref</span>
+                <span class="change-before">—</span>
+                <span class="change-arrow" aria-hidden="true">→</span>
+                <span class="change-after">openapi://payment-service/v2/POST/payments#AMOUNT_TOO_LARGE</span>
+              </div>
+            </div>
+          </li>
+        </ol>
+
+        <div class="timeline-foot">
+          <button type="button" class="btn-secondary" id="btn-load-more">さらに読み込む</button>
+        </div>
+      </section>
+
+      <!-- TAB 4: Gherkin -->
+      <section class="tab-section" id="tab-gherkin" aria-labelledby="heading-gherkin">
+        <div class="section-kicker">
+          <div class="section-title-group">
+            <h2 id="heading-gherkin" class="section-h2">Gherkin</h2>
+            <span class="section-badge">タブ表示例</span>
+          </div>
+        </div>
+
+        <div class="gherkin-card">
+          <div class="gherkin-head">
+            <span class="gherkin-filename">payment-service/TC-029_amount_too_large.feature</span>
+            <button type="button" class="btn-secondary" id="btn-copy-gherkin">コピー</button>
+          </div>
+          <pre class="gherkin-pre" id="gherkin-source"><span class="gh-tag">@payment @error_handling @TC-029</span>
+<span class="gh-kw">Feature:</span> POST /payments 金額上限バリデーション
+
+  <span class="gh-kw">Scenario Outline:</span> AMOUNT_TOO_LARGE エラー時に 402 とリトライ案内を返す
+    <span class="gh-kw">Given</span> マーチャントアカウント <span class="gh-str">"acct_jp_live_01"</span> の1回あたり決済上限が <span class="gh-str">1000000</span> JPY である
+    <span class="gh-kw">And</span> 有効な決済手段トークン <span class="gh-str">"pm_card_visa_valid"</span> が用意されている
+    <span class="gh-kw">When</span> 金額 <span class="gh-str">&lt;amount&gt;</span> 通貨 <span class="gh-str">"&lt;currency&gt;"</span> で <span class="gh-str">POST /payments</span> を送信する
+    <span class="gh-kw">Then</span> ステータスコード <span class="gh-str">402</span> とエラーコード <span class="gh-str">"AMOUNT_TOO_LARGE"</span> が返却される
+    <span class="gh-kw">And</span> レスポンスに <span class="gh-str">retry_guidance.action = "split_payment"</span> が含まれる
+    <span class="gh-kw">And</span> レスポンスに <span class="gh-str">max_amount = 1000000</span> が含まれる
+
+    <span class="gh-kw">Examples:</span>
+      | case_name        | amount  | currency | expected_action |
+      | JPY上限超過標準  | 1500000 | jpy      | split_payment   |
+      | 境界値+1JPY      | 1000001 | jpy      | split_payment   |</pre>
+        </div>
+      </section>
+
+      <!-- TAB 5: Identity -->
+      <section class="tab-section" id="tab-identity" aria-labelledby="heading-identity">
+        <div class="section-kicker">
+          <div class="section-title-group">
+            <h2 id="heading-identity" class="section-h2">Identity</h2>
+            <span class="section-badge">タブ表示例</span>
+          </div>
+        </div>
+
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 170px;">origin</th>
+                <th style="width: auto;">external_ref</th>
+                <th style="width: 170px;">最終観測</th>
+                <th style="width: 110px;">stale</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="origin">
+                  <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>Discovery agent</span>
+                </td>
+                <td data-label="external_ref" class="mono-cell">openapi://payment-service/v2/POST/payments#responses.402.AMOUNT_TOO_LARGE</td>
+                <td data-label="最終観測">2025-05-12 09:48（12分前）</td>
+                <td data-label="stale">
+                  <span class="pill pill-approved"><span class="dot dot-new" aria-hidden="true"></span>有効</span>
+                </td>
+              </tr>
+              <tr>
+                <td data-label="origin">
+                  <span class="pill pill-agent"><span class="dot dot-drift" aria-hidden="true"></span>Webhook agent</span>
+                </td>
+                <td data-label="external_ref" class="mono-cell">legacy-spec://payment-service/v1/charges/limit-exceeded-402-legacy-handler</td>
+                <td data-label="最終観測">2025-04-28 18:10（14日前）</td>
+                <td data-label="stale">
+                  <span class="tag-stale">stale</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const flashBanner = document.getElementById('flash-banner');
+      const flashText = document.getElementById('flash-text');
+      const flashClose = document.getElementById('flash-close');
+      const statusForm = document.getElementById('status-form');
+      const statusSelect = document.getElementById('status-select');
+      const statusPill = document.getElementById('status-pill');
+      const statusPillLabel = document.getElementById('status-pill-label');
+      const btnArchive = document.getElementById('btn-archive');
+      const btnRestore = document.getElementById('btn-restore');
+      const driftBanner = document.getElementById('drift-banner');
+      const driftMarker = document.getElementById('drift-marker');
+      const tabDiffDot = document.getElementById('tab-diff-dot');
+
+      const statusMeta = {
+        draft: { label: '下書き', pill: 'pill-draft', dot: 'dot-draft' },
+        approved: { label: '承認済', pill: 'pill-approved', dot: 'dot-approved' },
+        archived: { label: 'アーカイブ', pill: 'pill-archived', dot: 'dot-archived' }
+      };
+
+      function showFlash(msg) {
+        flashText.textContent = msg;
+        flashBanner.hidden = false;
+      }
+
+      flashClose.addEventListener('click', () => {
+        flashBanner.hidden = true;
+      });
+
+      function applyStatus(next) {
+        const meta = statusMeta[next];
+        if (!meta) return;
+        statusSelect.value = next;
+        statusPill.className = 'pill ' + meta.pill;
+        statusPill.querySelector('.dot').className = 'dot ' + meta.dot;
+        statusPillLabel.textContent = meta.label;
+        btnArchive.disabled = next === 'archived';
+        btnRestore.disabled = next !== 'archived';
+      }
+
+      statusForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const next = statusSelect.value;
+        applyStatus(next);
+        showFlash('ステータスを「' + statusMeta[next].label + '」に変更しました');
+      });
+
+      btnArchive.addEventListener('click', (e) => {
+        e.preventDefault();
+        applyStatus('archived');
+        showFlash('TC-029 をアーカイブしました');
+      });
+
+      btnRestore.addEventListener('click', (e) => {
+        e.preventDefault();
+        applyStatus('draft');
+        showFlash('TC-029 を下書きに復帰しました');
+      });
+
+      document.querySelectorAll('[data-adopt-fp]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          driftBanner.hidden = true;
+          driftMarker.hidden = true;
+          if (tabDiffDot) tabDiffDot.hidden = true;
+          document.querySelectorAll('[data-adopt-fp]').forEach((b) => {
+            b.disabled = true;
+            b.textContent = '採用済';
+          });
+          showFlash('最新の fingerprint を採用し、drift を解消しました');
+        });
+      });
+
+      const btnLoadMore = document.getElementById('btn-load-more');
+      const historyExtra = document.getElementById('history-extra');
+      btnLoadMore.addEventListener('click', () => {
+        historyExtra.hidden = false;
+        btnLoadMore.disabled = true;
+        btnLoadMore.textContent = 'すべての履歴を表示中';
+      });
+
+      const btnCopyGherkin = document.getElementById('btn-copy-gherkin');
+      const gherkinSource = document.getElementById('gherkin-source');
+      btnCopyGherkin.addEventListener('click', () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(gherkinSource.textContent).catch(() => {});
+        }
+        showFlash('Gherkin をクリップボードにコピーしました');
+      });
+
+      document.getElementById('btn-edit').addEventListener('click', (e) => {
+        e.preventDefault();
+        showFlash('TC-029 の編集画面を開きます');
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        showFlash('ログアウトしました');
+      });
+
+      // Highlight active tab on click
+      const tabLinks = Array.from(document.querySelectorAll('.tab-link'));
+      tabLinks.forEach((link) => {
+        link.addEventListener('click', () => {
+          tabLinks.forEach((l) => l.removeAttribute('aria-current'));
+          link.setAttribute('aria-current', 'page');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

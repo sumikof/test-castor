@@ -1,12 +1,9 @@
 import { LIMITS } from '../../../src/schemas/limit-values';
-import { ROLES } from '../../../src/schemas/enums';
 import { CancelLink, Dialog, DialogActions, SubmitButton } from '../../../src/ui/components/dialog';
 import { SelectField, TextField, ValidatedForm, useFieldErrors } from '../../../src/ui/components/fields';
-import { UsersPage } from '../../../src/ui/components/users';
+import { ROLE_OPTIONS, UsersPage } from '../../../src/ui/components/users';
 import { USER_MSG } from '../../../src/ui/messages';
 import type { Props } from './new.server';
-
-const ROLE_OPTIONS = ROLES.map((r) => ({ value: r, label: r }));
 
 export default function NewUser({ users, values }: Props) {
   const errors = useFieldErrors();
@@ -19,13 +16,14 @@ export default function NewUser({ users, values }: Props) {
         closeHref="/admin/users"
         closeTestId="user-create-dialog-close"
       >
-        <ValidatedForm action="?create" testId="user-create-form">
+        <ValidatedForm action="?create" testId="user-create-form" className="form-stack">
           <TextField
             id="user-email-input"
             errorId="user-email-error"
             name="email"
             type="email"
             label="メールアドレス"
+            autoComplete="off"
             defaultValue={values.email}
             required
             maxLength={LIMITS.email}
@@ -49,6 +47,11 @@ export default function NewUser({ users, values }: Props) {
             label="ロール"
             options={ROLE_OPTIONS}
             defaultValue={values.role}
+            required
+            hint={{
+              testId: 'role-select-hint',
+              text: '管理者: すべての操作 / 編集者: テストケースの作成・編集・承認 / 閲覧者: 閲覧のみ',
+            }}
           />
           <TextField
             id="user-password-input"
@@ -62,6 +65,10 @@ export default function NewUser({ users, values }: Props) {
             maxLength={LIMITS.passwordMax}
             error={errors.password}
             rules={{ required: USER_MSG.passwordRequired, tooShort: USER_MSG.passwordTooShort }}
+            hint={{
+              testId: 'user-password-hint',
+              text: `${LIMITS.passwordMin}文字以上。本人に安全な方法で伝え、ログイン後に変更してもらってください。`,
+            }}
           />
           <DialogActions>
             <CancelLink href="/admin/users" testId="user-dialog-cancel" />
